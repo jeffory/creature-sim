@@ -65,6 +65,9 @@ export interface HabitatParams {
   wall: boolean
   /** How many degrees warmer the left side is than the right. */
   contrast: number
+  /** Share of the depth that is lost at low tide, and seconds from one high tide to the next. */
+  tide: number
+  tideLength: number
   /** Random upheavals per 1,000 seconds. */
   upheavals: number
 }
@@ -73,7 +76,7 @@ export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120, sand: 0, deepest: 20, maxBuried: 120, darters: 0, swiftest: 1.1, maxDarters: 200,
   mutation: MUTATION_RATE, coldBlood: false, solid: false,
-  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, upheavals: 0,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, tide: 0, tideLength: 900, upheavals: 0,
 }
 
 /** How far a creature can sense food. */
@@ -177,6 +180,8 @@ export class Habitat {
       this.upheave(this.fate.pick(UPHEAVALS.filter(k => k !== 'darkness' || light > 0)), this.fate.range(...SPELL))
     }
     this.blow()
+    // Whatever drifts goes down with the tide.
+    if (this.params.tide) for (const p of [...this.food, ...this.darters.map(d => d.pos)]) p[1] = Math.min(p[1], this.surface)
   }
 
   /** Brings the weather into line with the upheaval under way. */
@@ -194,15 +199,24 @@ export class Habitat {
     return p
   }
 
-  anywhere(): Vec3 { return this.params.size.map(s => this.rng.range(0, s)) as Vec3 }
+  anywhere(): Vec3 { return this.params.size.map((s, k) => this.rng.range(0, k === 1 ? this.surface : s)) as Vec3 }
+
+  /** Height of the water now. */
+  get surface(): number {
+    const { size, tide, tideLength } = this.params
+    return tide ? size[1] * (1 - tide * (1 - Math.cos(2 * Math.PI * this.time / tideLength)) / 2) : size[1]
+  }
+
+  /** Whether the tide has left a point above the water. */
+  dry(p: Vec3): boolean { return p[1] > this.surface }
 
   /** How much the season warms or cools the water now. */
   seasonal(): number { return this.params.season * Math.sin(2 * Math.PI * this.time / this.params.seasonLength) }
 
   /** Temperature of open water at a height, away from any vent. */
   waterAt(y: number): number {
-    const { temp, gradient, size } = this.params
-    return temp + this.now.heat + this.seasonal() + gradient * (y / size[1] - 0.5)
+    const { temp, gradient } = this.params
+    return temp + this.now.heat + this.seasonal() + gradient * (y / this.surface - 0.5)
   }
 
   /** Speed of the current at the surface, which a wall stops. */
@@ -210,8 +224,8 @@ export class Habitat {
 
   /** Speed at which the water at a point moves, always along x. */
   flowAt(p: Vec3): number {
-    const { size, weed } = this.params
-    return this.flowing * p[1] / size[1] * (weed.length && inWeed(p, weed) ? THROUGH_WEED : 1)
+    const { weed } = this.params
+    return this.flowing * p[1] / this.surface * (weed.length && inWeed(p, weed) ? THROUGH_WEED : 1)
   }
 
   private get middle(): number { return this.params.size[0] / 2 }
@@ -282,7 +296,7 @@ export class Habitat {
   warmer(p: Vec3): Vec3 {
     const { contrast, wall } = this.params
     if (!this.params.vents && (!contrast || wall)) return [0, 1, 0]
-    const way: Vec3 = [wall ? 0 : -contrast / 2 * (1 - this.coldward(p) ** 2) / BLEND, this.params.gradient / this.params.size[1], 0]
+    const way: Vec3 = [wall ? 0 : -contrast / 2 * (1 - this.coldward(p) ** 2) / BLEND, this.params.gradient / this.surface, 0]
     for (const v of this.vents()) {
       const pull = this.plume(p, v) / PLUME ** 2
       way[0] += pull * (v[0] - p[0]); way[1] += pull * (v[1] - p[1]) / 1.6 ** 2; way[2] += pull * (v[2] - p[2])
@@ -306,12 +320,12 @@ export class Habitat {
 
   /** Energy per second that leaves make for each creature, in the same order. Leaves shade their neighbours. */
   sunlight(creatures: Creature[]): number[] {
-    const { size } = this.params, light = this.shining
+    const { size } = this.params, light = this.shining, top = this.surface
     if (!light) return creatures.map(() => 0)
     const wide = Math.ceil(size[0] / PLOT), deep = Math.ceil(size[2] / PLOT), leaves = new Float64Array(wide * deep)
     const plot = (c: Creature) => Math.min(wide - 1, Math.floor(c.pos[0] / PLOT)) + wide * Math.min(deep - 1, Math.floor(c.pos[2] / PLOT))
     for (const c of creatures) leaves[plot(c)] += c.form.leaves
-    return creatures.map(c => light * c.form.leaves * Math.exp((c.pos[1] - size[1]) / MURK) / (1 + leaves[plot(c)] / (SHADE * PLOT * PLOT)))
+    return creatures.map(c => light * c.form.leaves * Math.exp((c.pos[1] - top) / MURK) / (1 + leaves[plot(c)] / (SHADE * PLOT * PLOT)))
   }
 
   /** Kills everything near a point except those already gone, and returns who died. Removing them is up to the caller. */
@@ -394,7 +408,7 @@ export class Habitat {
     return { everywhere: () => room[0] < 1 && room[1] < 1, take: p => room[+this.rightOf(p)] >= 1 && room[+this.rightOf(p)]-- >= 1 }
   }
 
-  keepInside(p: Vec3): void { this.params.size.forEach((s, k) => { p[k] = Math.min(s, Math.max(0, p[k])) }) }
+  keepInside(p: Vec3): void { this.params.size.forEach((s, k) => { p[k] = Math.min(k === 1 ? this.surface : s, Math.max(0, p[k])) }) }
 
   /** Records what happened to a creature; returns its newborn, if any. Removing the dead is up to the caller. */
   apply(c: Creature, o: Outcome): Creature | null {

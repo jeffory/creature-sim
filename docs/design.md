@@ -376,7 +376,19 @@ After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320
 
 ## Feeding by hand
 
-The player can drop a handful of 25 pieces round a point, at any speed or while paused. It is ordinary drifting food, so all the usual rules apply: a wide mouth wastes part of it, weed shelters it, currents carry it off and glass keeps it on its side. The water holds at most twice the usual limit of drifting food. While it is above that limit, no food arrives by itself. How feeding steers evolution has not been tested.
+The player can drop a handful of 25 pieces round a point, at any speed or while paused. It is ordinary drifting food, so all the usual rules apply: a wide mouth wastes part of it, weed shelters it, currents carry it off and glass keeps it on its side. The water holds at most twice the usual limit of drifting food. While it is above the usual limit, no drifting food arrives by itself. How feeding steers evolution has not been tested.
+
+## Tides
+
+The surface can fall and rise again in a slow, regular swing. All that drifts or swims goes down with it, so creatures and food crowd together. Light is measured from the surface, so at low tide it reaches everyone. Plants stay where they grew, and those above the water cannot be eaten until it returns. Weed keeps its place too.
+
+In a bright Food web, tides made little difference in exploration (seeds 5501–5504). In dim, deep water with little food they set a rhythm: leaves starve at high tide and thrive at low. That became *Tidal pools*, which loses 80% of its depth every 20 minutes. The settings were chosen on seeds 5511–5515, then fixed.
+
+**Formal test**, seeds 5521–5530, an hour each, not counting the first 20 minutes. The bar, set beforehand, was at least 20% more alive around low tide than around high in 8 of 10, and none extinct. **Passed**, 10 of 10: 23% to 73% more. On average 44% lived on light at low tide, against 23% at high. The same water without tides shows no such rhythm. Tides did not make bodies bigger, and variety was 5.7 kinds against 4.5, too close to call.
+
+**Both speeds**, seeds 4791–4800, medians: food in fast-forward was 0.90 of live around both low and high tide, and births 0.75 and 0.77. Food web has the same shortfall.
+
+With tides off, results are identical to those before they were added.
 
 ## Third review
 

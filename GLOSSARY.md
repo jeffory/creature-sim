@@ -140,6 +140,9 @@ _Avoid_: Gradient (which is from bottom to surface), season
 A steady flow across a habitat that brings food in on one side and carries off whatever reaches the other.
 _Avoid_: River (the name of a scenario), wind
 
+**Tide**:
+The slow, regular fall and rise of the water. It returns by itself and is the same every time, unlike an upheaval.
+
 **Upheaval**:
 A passing spell of trouble or plenty, such as a cold snap or a feast, that strikes a habitat at random or at the player's bidding.
 _Avoid_: Disaster, event, weather

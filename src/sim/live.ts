@@ -105,7 +105,7 @@ export class Live {
     }
     const strength = pull(a.creature), depth = h.plants.length ? dig(a.creature) : 0
     for (const plant of h.plants) {
-      if (plant.tough > (plant.buried ? depth : strength) || (out && inWeed(plant.pos, weed)) || h.parted(a.creature.pos, plant.pos)) continue
+      if (plant.tough > (plant.buried ? depth : strength) || (out && inWeed(plant.pos, weed)) || h.dry(plant.pos) || h.parted(a.creature.pos, plant.pos)) continue
       const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f; a.plant = plant }
     }

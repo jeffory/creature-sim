@@ -13,7 +13,7 @@ const area = (weed: Weed[]) => weed.reduce((sum, w) => sum + Math.PI * w.r ** 2,
 
 export const inWeed = (p: Vec3, weed: Weed[]): boolean => weed.some(w => Math.hypot(p[0] - w.x, p[2] - w.z) < w.r)
 export const fits = (c: Creature): boolean => c.form.cells <= GAP
-export const weedVolume = (size: Vec3, weed: Weed[]): number => area(weed) * size[1]
+export const weedVolume = (depth: number, weed: Weed[]): number => area(weed) * depth
 
 /** Scatters clumps that together cover a share of the floor. */
 export function plantWeed(size: Vec3, share: number, rng: Rng): Weed[] {

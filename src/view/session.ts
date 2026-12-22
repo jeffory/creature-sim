@@ -58,7 +58,7 @@ export interface Frame {
   buried: Float32Array
   /** Position, top speed and heading of each darter. */
   darters: Float32Array
-  weed: Weed[]; vents: readonly Vec3[]; upheaval: Upheaval | null; light: number; acid: number; current: number; seasonal: number; wall: boolean; contrast: number; scars: Habitat['scars']
+  weed: Weed[]; vents: readonly Vec3[]; upheaval: Upheaval | null; light: number; acid: number; current: number; seasonal: number; surface: number; wall: boolean; contrast: number; scars: Habitat['scars']
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
   story: readonly Entry[]
@@ -226,8 +226,8 @@ export class Session {
       livings: livings(h), newcomers: views.filter(v => v.creature.line).length / Math.max(1, views.length), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
-      plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0, buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
-      water: h.waterAt(h.params.size[1] / 2), plenty: h.plenty(),
+      plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0, buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
+      water: h.waterAt(h.surface / 2), plenty: h.plenty(),
       story: this.chronicle.entries, history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
     }

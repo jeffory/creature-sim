@@ -6,19 +6,20 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
-- **The viewer has 17 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **The viewer has 18 scenarios, and settings you can change while it runs.** You can also strike with lightning.
 - **Creatures evolve to swim, even in plain warm water.** That appeared once I corrected fast-forward, which had undervalued swimming. Darters, food that flees, add only a little: in the latest repeat they raised the share of tails in 18 of 20 pairs, but in only 8 by the 10 points my test required, so that test **failed**. *Shoals* has them.
-- **Reef and Seabed are the liveliest habitats.** They mix light, plants, darters and hunting, and Seabed adds deep sand. In a survey of all 17 scenarios, only Radioactive held as many kinds of body: about 12 each, against 9 in Chaos.
+- **Reef and Seabed are the liveliest habitats.** They mix light, plants, darters and hunting, and Seabed adds deep sand. In a survey of the 17 scenarios there were then, only Radioactive held as many kinds of body: about 12 each, against 9 in Chaos.
 - **You can introduce creatures from one habitat to the other.** Click a creature, then send it across, alone or with up to nine of its nearest relatives. The story tells whether their line took over or died out.
 - **Creatures adapt to their own water, though not overwhelmingly.** I moved ten creatures at a time between Warm, Cold, Shoals and Reef. Those from the same kind of water beat outsiders in 50 of 96 match-ups, lost 13 and drew 33.
 - **The chart shows what was done and when.** Bars above the lines mark upheavals, settings you changed, lightning and creatures moved. Point near one to read what it was.
 - **Creatures push past each other** in live, instead of passing through. The *Solid bodies* switch turns it off.
 - **Sand is in, and it makes muscle evolve.** Some food lies buried, and only muscle can dig it out. In *Dunes*, muscle grew from 2% to 38% of the body, in 20 of 20 pairs of runs. *Seabed* is a rich habitat over deep sand, where muscle reaches 18% of the body, against 3% in Reef.
+- **There are tides.** In *Tidal pools* the water drains to a shallow pool and fills again every 20 minutes. Low tide is the good time there: more light reaches the leaves, and in all 10 test runs at least 20% more creatures were alive than at high tide. Tall plants are left standing dry, out of reach.
 - **You can drop food in by hand.** Choose Food next to Lightning, then click in the water. Each click drops 25 pieces. It works at any speed, and keeps a starving population going.
 - **You can pet and bully creatures.** Click one while in live. Bold creatures are calmed by petting, and timid ones are frightened by it. One player's touches are too few to tame a whole population. A robot making eight a second did it. *To decide:* should a touch reach everyone nearby?
 - **Habitats survive a reload.** The page keeps both in the browser every 10 seconds while time runs, and when you pause. Settings can also save one to a file, or open a file on either side. To begin again, use Restart or New seed.
 - **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.
-- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
+- **New environment modifiers:** tides, light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
 - **New tissues:** leaf, armour and spike.
 
 ## Worth trying first
@@ -59,5 +60,5 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 
 - Muscle is rare without sand, and tails are rare in River, where I had hoped currents would favour them.
 - Without a wall, populations rarely split into separate species.
-- In settled populations, fast-forward finds about as much food as live in plain and dim water, and 9% less in living water. In Food web it finds about 15% less, and has about a quarter fewer births. With very few creatures and little food, it finds up to 44% too much.
+- In settled populations, fast-forward finds about as much food as live in plain and dim water, and 9% less in living water. In Food web it finds about 15% less, and has about a quarter fewer births. Tidal pools is about the same. With very few creatures and little food, it finds up to 44% too much.
 - Creatures still pass through plants and weed, though no longer through each other.

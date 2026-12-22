@@ -47,6 +47,7 @@ export class Scenery {
   readonly group = new THREE.Group()
   private water: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private wall: THREE.Group
+  private top: THREE.Mesh
   private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
   private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
@@ -74,6 +75,9 @@ export class Scenery {
     const strips = new THREE.BoxGeometry(w - 2 * FLOOR, h - 2 * FLOOR, d - 2 * FLOOR, STRIPS, 1, 1)
     strips.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * strips.getAttribute('position').count), 3))
     this.water = new THREE.Mesh(strips, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false }))
+    // Only a moving surface needs showing: a full tank ends at its rim.
+    this.top = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * FLOOR, d - 2 * FLOOR).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }))
+    this.top.visible = false
     const pane = new THREE.PlaneGeometry(d - 2 * FLOOR, h - 2 * FLOOR).rotateY(Math.PI / 2)
     this.wall = new THREE.Group().add(
       new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ color: '#dff3f5', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })),
@@ -96,7 +100,7 @@ export class Scenery {
     this.mounds.setColorAt(0, SHALLOW)
     this.darters.setColorAt(0, SLOW)
     this.blast.visible = false
-    this.group.add(this.water, this.wall, this.glow, edges, base, this.bed, this.mounds, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
+    this.group.add(this.top, this.water, this.wall, this.glow, edges, base, this.bed, this.mounds, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
@@ -104,6 +108,10 @@ export class Scenery {
 
   show(f: Frame, light: number, acid: number, now: number): void {
     this.wall.visible = f.wall
+    const [w, h, d] = this.size
+    for (const m of [this.water, this.glow]) { m.scale.y = f.surface / h; m.position.y = f.surface / 2 }
+    this.top.visible = f.surface < h - 0.05
+    this.top.position.set(w / 2, f.surface, d / 2)
     this.tint(f, acid)
     this.glow.visible = light > 0
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)

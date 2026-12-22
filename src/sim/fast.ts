@@ -211,9 +211,9 @@ export class FastForward {
 
   /** Sorts food and creatures into those in open water and those among the weed, if there is any. */
   private zones(): { open: Zone; sheltered: Zone | null } {
-    const { creatures, food, plants, darters, params: { size, weed } } = this.habitat, volume = size[0] * size[1] * size[2]
+    const { creatures, food, plants, darters, params: { size, weed } } = this.habitat, depth = this.habitat.surface, volume = size[0] * depth * size[2]
     if (!weed.length) return { open: { volume, food, plants, darters, creatures }, sheltered: null }
-    const inside = weedVolume(size, weed), out = <T>(list: T[], at: (x: T) => boolean) => list.filter(x => !at(x))
+    const inside = weedVolume(depth, weed), out = <T>(list: T[], at: (x: T) => boolean) => list.filter(x => !at(x))
     return {
       open: { volume: volume - inside, food: out(food, p => inWeed(p, weed)), plants: out(plants, p => inWeed(p.pos, weed)), darters: out(darters, d => inWeed(d.pos, weed)), creatures: out(creatures, c => this.hidden(c)) },
       sheltered: { volume: inside, food: food.filter(p => inWeed(p, weed)), plants: plants.filter(p => inWeed(p.pos, weed)), darters: darters.filter(d => inWeed(d.pos, weed)), creatures: creatures.filter(c => this.hidden(c)) },
@@ -242,7 +242,7 @@ export class FastForward {
       const split = wall && k === 0, from = split && right ? size[0] / 2 : 0, to = split && !right ? size[0] / 2 : size[k]
       return Math.max(1, Math.min(to, at[k] + PATCH) - Math.max(from, at[k] - PATCH))
     }
-    const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => near(p.pos) && (p.buried ? p.tough <= depth && at[1] < SENSE : p.tough <= strength))
+    const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => near(p.pos) && !this.habitat.dry(p.pos) && (p.buried ? p.tough <= depth && at[1] < SENSE : p.tough <= strength))
     const darters = zone.darters.filter(d => d.speed < MARGIN * speed && near(d.pos))
     const n = crumbs.length + plants.length + darters.length, buried = plants.reduce((k, x) => k + (x.buried ? 1 : 0), 0), rooted = plants.length - buried
     let rivals = 0
@@ -252,8 +252,8 @@ export class FastForward {
       const zeal = Math.min(KEENEST, q.can.speed * q.food / speed)
       rivals += zeal * (crumbs.length + (rooted && rooted * Math.min(1, q.pull / strength)) + (buried && buried * Math.min(1, q.dig / depth)) + darters.length * Math.min(1, q.can.speed / p.can.speed)) / n ** 2
     }
-    const share = zone.volume / (size[0] * size[1] * size[2])
-    return { crumbs, plants, darters, rivals, density: n / (span(0) * span(2) * size[1] * share) }
+    const top = this.habitat.surface, share = zone.volume / (size[0] * top * size[2])
+    return { crumbs, plants, darters, rivals, density: n / (span(0) * span(2) * top * share) }
   }
 
   /** Decides how every creature splits its effort this second. */

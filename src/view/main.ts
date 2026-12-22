@@ -240,10 +240,13 @@ function drawReport(t: TankState, f: Frame): void {
   t.report.querySelector('.causes')!.scrollTop = scroll
 }
 
+/** How far the tide has gone out, from 0 to 1. */
+const fallen = (f: Frame, tide: number) => (1 - f.surface / TANK.size[1]) / tide
 function drawTag(t: TankState, f: Frame): void {
-  const { season } = t.params, notes = [`${clock(f.time)} passed`]
+  const { season, tide } = t.params, notes = [`${clock(f.time)} passed`]
   if (f.upheaval) notes.push(f.upheaval)
   if (season && Math.abs(f.seasonal) > season / 2) notes.push(f.seasonal > 0 ? 'summer' : 'winter')
+  if (tide && Math.abs(fallen(f, tide) - 0.5) > 0.3) notes.push(fallen(f, tide) > 0.5 ? 'low tide' : 'high tide')
   if (Math.abs(f.plenty - 1) > 0.3 && f.upheaval !== 'famine' && f.upheaval !== 'feast') notes.push(f.plenty > 1 ? 'food plentiful' : 'food scarce')
   t.tag.querySelector('b')!.textContent = `${t.scenario.name}${t.changed ? ', changed' : ''}, ${Math.round(f.water)}°`
   t.tag.querySelector('span')!.textContent = notes.join(', ')
