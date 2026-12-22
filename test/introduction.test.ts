@@ -61,11 +61,60 @@ test('the story follows the line of newcomers, whether it takes over or dies out
   const child = h.apply(h.creatures.at(-1)!, { offspring: h.creatures.at(-1)!.genome })!
   expect(child.line).toBe(line)
   expect(b.frame().newcomers).toBeCloseTo(1 / h.creatures.length)
-  for (const c of h.creatures) c.line = line
+  for (const c of h.creatures) Object.assign(c, { line, parent: 1 })
   while (h.time < 80) b.tick(33)
   expect(texts()).toContain('Descendants of the newcomers took over.')
   for (const c of h.creatures) c.line = 0
   while (h.time < 100) b.tick(33)
   expect(texts()).toContain('The line of the newcomers died out.')
   expect(texts().filter(t => /line of the newcomers/.test(t))).toHaveLength(1)
+})
+
+test('arrivals are not taken for their descendants, and a line takes over only once', () => {
+  const a = begin(1, 'paused'), b = begin(2, 'fast', { founders: 12 }), h = inside(b), told = () => b.frame().story.filter(e => /took over/.test(e.text)).length
+  const until = (t: number) => { while (h.time < t) b.tick(33) }
+  h.creatures.splice(4)
+  b.receive(a.send(inside(a).creatures[0].id, true))
+  for (const c of h.creatures) if (c.line) c.parent = 0
+  h.rules = { ...h.rules, mortal: false, fertile: false }
+  until(80)
+  expect(told()).toBe(0)
+  for (const c of h.creatures) if (c.line) c.parent = 1
+  until(100)
+  expect(told()).toBe(1)
+  b.receive(a.send(inside(a).creatures.at(-1)!.id, false))
+  until(120)
+  expect(told()).toBe(1)
+})
+
+test('sending creatures away is never told as deaths', () => {
+  const a = begin(1, 'fast'), h = inside(a), told = () => a.frame().story.map(e => e.text).join(' ')
+  h.rules = { ...h.rules, mortal: false, fertile: false }
+  const from = h.creatures.length
+  a.upheave('famine')
+  a.tick(33)
+  while (h.creatures.length - h.doomed.size > 10) a.send(h.creatures.find(c => !h.doomed.has(c.id))!.id, false)
+  while (h.time < 260) a.tick(33)
+  expect(from).toBeGreaterThan(15)
+  expect(told()).toMatch(/famine passed without much harm/)
+  while (h.creatures.length - h.doomed.size) a.send(h.creatures.find(c => !h.doomed.has(c.id))!.id, false)
+  while (h.time < 280) a.tick(33)
+  expect(told()).not.toMatch(/died out|crashed/)
+})
+
+test('a newcomer sent home again has not died out', () => {
+  const a = begin(1, 'paused'), b = begin(2, 'fast')
+  const id = b.receive(a.send(inside(a).creatures[0].id, false))
+  b.send(id, false)
+  const until = inside(b).time + 20
+  while (inside(b).time < until) b.tick(33)
+  expect(b.frame().story.map(e => e.text).join(' ')).not.toMatch(/line of the newcomers/)
+})
+
+test('what a creature has just swallowed goes with it', () => {
+  const s = begin(1, 'live'), h = inside(s), live = (s as unknown as { live: { actors: { creature: object; eaten: number }[] } }).live, c = h.creatures[0]
+  c.energy = 10
+  live.actors.find(a => a.creature === c)!.eaten = 5
+  const before = c.eaten, [sent] = s.send(c.id, false)
+  expect([sent.energy, sent.eaten]).toEqual([15, before + 5])
 })

@@ -89,6 +89,9 @@ export class AbilityCache {
     }
     return a
   }
+  /** Whether `now` can answer without a trial. */
+  knows(c: Creature): boolean { return c.form.cells === 1 || this.known.has(JSON.stringify(c.genome.genes)) }
+
   /** What a creature can do now, given how far it has grown and how warm it is. */
   now(c: Creature): Ability {
     const can = this.warm(c), v = Math.min(1, c.vigour)

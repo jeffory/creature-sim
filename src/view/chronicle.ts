@@ -1,4 +1,5 @@
 import type { Habitat } from '../sim/habitat.ts'
+import type { Creature } from '../sim/life.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import type { Upheaval } from '../sim/upheaval.ts'
 
@@ -70,17 +71,29 @@ export class Chronicle {
     this.slider = name
   }
 
-  sent(h: Habitat, n: number): void { this.add(h, n === 1 ? 'One creature was sent to the other habitat.' : `${n} creatures were sent to the other habitat.`); this.recent = [] }
-  arrived(h: Habitat, n: number): void {
+  sent(h: Habitat, n: number, left: readonly Creature[]): void {
+    this.add(h, n === 1 ? 'One creature was sent to the other habitat.' : `${n} creatures were sent to the other habitat.`)
+    // Those sent away are not dead, so nothing that follows may count them as lost.
+    this.recent = []
+    if (this.trial) { this.trial.before -= n; this.trial.low -= n; this.trial.high -= n }
+    for (const t of this.common) if (!left.some(c => c.body.cells.some(x => x.tissue === t))) this.common.delete(t)
+    if (!left.some(c => c.line)) this.newcomers = 'none'
+    if (!left.length) this.alive = false
+  }
+
+  /** `natives` is how many already lived here. */
+  arrived(h: Habitat, n: number, natives: number): void {
     if (!n) return
     this.add(h, n === 1 ? 'A newcomer arrived from the other habitat.' : `${n} newcomers arrived from the other habitat.`)
     // Newcomers to an empty habitat bring it back to life; that needs no second telling.
-    this.newcomers = 'here'; this.alive = true
+    // Where nobody lived, there is nobody to take over from.
+    if (this.newcomers === 'none') this.newcomers = natives ? 'here' : 'over'
+    this.alive = true
   }
 
   putBack(h: Habitat): void { this.add(h, 'Settings put back.') }
 
-  struck(h: Habitat, killed: number): void { this.add(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.') }
+  struck(h: Habitat, killed: number): void { this.add(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }
 
   private add(h: Habitat, text: string): void {
     this.slider = ''
@@ -92,7 +105,7 @@ export class Chronicle {
     const now = h.upheaval, t = this.trial
     if (t) { t.low = Math.min(t.low, n); t.high = Math.max(t.high, n) }
     if (t && now?.kind === t.kind && now.until === t.until) return
-    if (t) {
+    if (t && t.before > 0) {
       const spell = `A ${t.kind}`.replace(/^A (?=[aeiou])/, 'An ').replace('An acid', 'Acid').replace('A darkness', 'Darkness')
       if (t.kind === 'feast') this.add(h, t.high > 1.2 * t.before ? `${spell} raised the population from ${t.before} to ${t.high}.` : `${spell} passed without much gain.`)
       else this.add(h, t.low < 0.8 * t.before ? `${spell} cut the population from ${t.before} to ${t.low}.` : `${spell} passed without much harm.`)
@@ -105,8 +118,8 @@ export class Chronicle {
 
   private lineage(h: Habitat, n: number): void {
     if (this.newcomers === 'none') return
-    const share = h.creatures.filter(c => c.line).length / n
-    if (!share) { this.newcomers = 'none'; this.add(h, 'The line of the newcomers died out.') }
+    const line = h.creatures.filter(c => c.line), share = line.filter(c => c.parent).length / n
+    if (!line.length) { this.newcomers = 'none'; this.add(h, 'The line of the newcomers died out.') }
     else if (this.newcomers === 'here' && n >= CROWD && share > 0.6) { this.newcomers = 'over'; this.add(h, 'Descendants of the newcomers took over.') }
   }
 

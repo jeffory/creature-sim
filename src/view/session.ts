@@ -104,7 +104,7 @@ export class Session {
 
   setMode(mode: Mode): void {
     // Pausing keeps the live world, so creatures resume mid-stroke.
-    if (mode === 'fast') { this.live?.dispose(); this.live = null; this.fast ??= new FastForward(this.habitat, this.abilities) }
+    if (mode === 'fast') { this.live?.settle(); this.live?.dispose(); this.live = null; this.fast ??= new FastForward(this.habitat, this.abilities) }
     if (mode === 'live') this.live ??= new Live(this.habitat, this.abilities)
     this.mode = mode
     this.owed = 0
@@ -143,15 +143,15 @@ export class Session {
     const kin = here.filter(c => c !== first && relatives).map(c => ({ c, near: relatedness(first.genome, c.genome) })).filter(k => k.near > KIN).sort((a, b) => b.near - a.near)
     const going = [first, ...kin.slice(0, PARTY - 1).map(k => k.c)]
     for (const c of going) this.habitat.doomed.add(c.id)
-    this.chronicle.sent(this.habitat, going.length)
+    this.chronicle.sent(this.habitat, going.length, here.filter(c => !going.includes(c)))
     return going.map(packCreature)
   }
 
   /** Takes in creatures from elsewhere, and returns the number of the first. */
   receive(creatures: readonly SavedCreature[]): number {
-    const came = this.habitat.welcome(creatures)
+    const natives = this.habitat.creatures.filter(c => !this.habitat.doomed.has(c.id)).length, came = this.habitat.welcome(creatures)
     if (this.live) this.live.admit(came); else this.habitat.creatures = [...this.habitat.creatures, ...came]
-    this.chronicle.arrived(this.habitat, came.length)
+    this.chronicle.arrived(this.habitat, came.length, natives)
     return came[0]?.id ?? 0
   }
 

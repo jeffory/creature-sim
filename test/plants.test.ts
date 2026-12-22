@@ -47,9 +47,16 @@ test('tough plants feed only creatures strong enough to tear them, in both speed
 test('plants replace drifting food without adding energy', () => {
   const supply = (plants: number) => {
     const h = new Habitat({ ...TANK, plants, maxFood: 1e9, maxPlants: 1e9, founders: 0 } as HabitatParams, 2)
-    h.food = []; h.plants = []
-    for (let t = 0; t < 20_000; t++) h.addFood(1)
-    return { crumbs: h.food.length * TANK.foodEnergy, plants: h.plants.reduce((s, p) => s + plantEnergy(p.tough), 0), tough: h.plants.map(p => p.tough) }
+    let crumbs = 0
+    const tough: number[] = []
+    // Counted and cleared as it comes, since adding to a great pile is slow.
+    for (let t = 0; t < 20_000; t++) {
+      h.food = []; h.plants = []
+      h.addFood(1)
+      crumbs += h.food.length
+      tough.push(...h.plants.map(p => p.tough))
+    }
+    return { crumbs: crumbs * TANK.foodEnergy, plants: tough.reduce((s, t) => s + plantEnergy(t), 0), tough }
   }
   const none = supply(0), half = supply(0.5)
   expect(none.plants).toBe(0)

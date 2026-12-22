@@ -174,7 +174,7 @@ export class Habitat {
   private blow(): void {
     if (!this.upheaval && this.now === CALM) return
     const { kind, from, until } = this.upheaval ?? { kind: 'feast', from: 0, until: 0 }
-    this.now = this.upheaval ? effect(kind, Math.sin(Math.PI * (this.time - from) / (until - from)) ** 0.5) : CALM
+    this.now = this.upheaval ? effect(kind, Math.max(0, Math.sin(Math.PI * (this.time - from) / (until - from))) ** 0.5) : CALM
     this.rules = { ...this.rules, acid: this.params.acid + this.now.acid }
   }
 

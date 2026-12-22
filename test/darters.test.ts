@@ -99,3 +99,32 @@ test('plants and darters together never bring more food than the habitat is due'
   expect(energy / 30000).toBeGreaterThan(0.93)
   expect(energy / 30000).toBeLessThan(1.07)
 })
+
+test('in fast-forward a creature that gives only part of its effort to food catches fewer darters', () => {
+  const catches = (light: number) => {
+    let n = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const h = water({ light: 0.01 }, seed)
+      for (let i = 0; i < 120; i++) h.darters.push({ pos: h.anywhere(), speed: 0.9, way: [1, 0, 0] })
+      const c = put(h, TAIL, [20, 10, 20])
+      Object.assign(c, { genome: { ...c.genome, instincts: { ...c.genome.instincts, light } } })
+      run(h, false, 60)
+      n += h.caught
+    }
+    return n
+  }
+  expect(catches(0)).toBeGreaterThan(10)
+  expect(catches(1)).toBe(0)
+})
+
+test('opening a habitat of many kinds in live does not try out every body at once', () => {
+  const h = water(), cache = new AbilityCache()
+  h.darters.push({ pos: [1, 1, 1], speed: 0.5, way: [1, 0, 0] })
+  for (let i = 0; i < 20; i++) put(h, [gene({ size: [1 + i % 4, 1 + (i >> 2), 1] })], h.anywhere())
+  const l = new Live(h, cache)
+  l.run(0.5)
+  expect(cache.trials).toBeLessThanOrEqual(3)
+  for (let t = 0; t < 8; t++) { for (const c of h.creatures) c.energy = 8; l.run(1) }
+  expect(cache.trials).toBe(20)
+  l.dispose()
+})

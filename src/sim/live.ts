@@ -12,6 +12,8 @@ import { fits, inWeed, towardsWeed } from './weed.ts'
 const LIFE_STEPS = 30
 /** Physics steps between choices of target, and between looks at the target. */
 const CHOOSE_STEPS = 12, LOOK_STEPS = 4
+/** Physics steps between trials of bodies not seen before. */
+const TRIAL_STEPS = 12
 
 const NOWHERE: Vec3 = [0, 0, 0]
 
@@ -45,6 +47,7 @@ export class Live {
   private world: World = newWorld()
   private actors: Actor[] = []
   private ticks = 0
+  private nextTrial = 0
 
   private abilities: AbilityCache
 
@@ -105,7 +108,7 @@ export class Live {
       if (d < best) { best = d; a.target = f; a.plant = plant }
     }
     // It leaves alone any that it could not run down.
-    const speed = h.darters.length ? MARGIN * this.abilities.now(a.creature).speed : 0
+    const speed = h.darters.length ? MARGIN * this.speedOf(a.creature) : 0
     for (const darter of h.darters) {
       if (darter.speed >= speed || (out && inWeed(darter.pos, weed)) || h.parted(a.creature.pos, darter.pos)) continue
       const f = darter.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
@@ -113,6 +116,15 @@ export class Live {
     }
     if (h.params.swallowing || h.params.biting) this.sizeUp(a, p, hidden)
     else a.prey = a.threat = null
+  }
+
+  /** How fast a creature can swim, or 0 while that is not known. Bodies are tried out one by one, since each trial takes a moment. */
+  private speedOf(c: Creature): number {
+    if (!this.abilities.knows(c)) {
+      if (this.ticks < this.nextTrial) return 0
+      this.nextTrial = this.ticks + TRIAL_STEPS
+    }
+    return this.abilities.now(c).speed
   }
 
   private hidden(a: Actor): boolean { return fits(a.creature) && inWeed(a.swimmer.position(), this.habitat.params.weed) }
@@ -300,9 +312,13 @@ export class Live {
     this.habitat.creatures = this.actors.map(a => a.creature)
   }
 
-  /** Notes where every creature has swum to since the rules of life were last applied, for saving. */
+  /** Brings creatures up to date with where they swam and what they ate since the rules of life were last applied, before they are saved or sent. */
   settle(): void {
-    for (const { creature: c, swimmer } of this.actors) {
+    for (const a of this.actors) {
+      const { creature: c, swimmer } = a
+      c.energy = Math.min(c.form.store, c.energy + a.eaten)
+      c.eaten += a.eaten
+      a.eaten = 0
       const right = this.habitat.rightOf(c.pos), at = [...swimmer.position()] as Vec3
       this.habitat.keepInside(at)
       this.habitat.keepToSide(at, right)

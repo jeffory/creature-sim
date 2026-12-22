@@ -136,11 +136,11 @@ export class FastForward {
       const right = h.rightOf(c.pos)
       let goal: Vec3 | null = null
       if (p.food > 0) {
-        const { food, plants, darters } = p.zone, pace = p.can.speed * p.food, near = this.around(c, p.zone, p.can.speed), n = near.crumbs.length + near.plants.length + near.darters.length
+        const { food, plants, darters } = p.zone, pace = p.can.speed * p.food, near = this.around(c, p.zone, pace), n = near.crumbs.length + near.plants.length + near.darters.length
         const richness = near.plants.reduce((sum, x) => sum + plantEnergy(x.tough), near.darters.reduce((sum, x) => sum + darterEnergy(x.speed), 0))
         const chew = c.chewTime() / c.vigour * (near.crumbs.length + richness / params.foodEnergy) / Math.max(1, n)
         // A darter has to be run down once it takes fright.
-        const chase = near.darters.reduce((sum, d) => sum + (SHY - REACH) / Math.max(0.05, p.can.speed - d.speed), 0) / Math.max(1, n)
+        const chase = near.darters.reduce((sum, d) => sum + (SHY - REACH) / Math.max(0.05, pace - d.speed), 0) / Math.max(1, n)
         for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase))); bites > 0; bites--) {
           const m = nearestOf(c.pos, near)
           if (!m) break

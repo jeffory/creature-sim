@@ -92,3 +92,16 @@ test('only the latest entries are kept', () => {
   expect(s.c.entries.length).toBeLessThanOrEqual(100)
   expect(s.texts().at(-1)).toBe('Your lightning killed 499.')
 })
+
+test('an empty habitat has nothing to tell of upheavals', () => {
+  const s = story()
+  s.at(0, some(20)); s.at(10, [])
+  s.h.upheave('famine', 60); s.at(20, []); s.at(90, []); s.h.upheave('feast', 60); s.at(100, []); s.at(170, [])
+  expect(s.texts()).toEqual(['The population died out.'])
+})
+
+test('those killed by the player are not told again as a crash', () => {
+  const s = story()
+  s.at(0, some(90)); s.c.struck(s.h, 80); s.at(10, some(10))
+  expect(s.texts()).toEqual(['Your lightning killed 80.'])
+})

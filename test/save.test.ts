@@ -82,3 +82,10 @@ test('saving in the middle of live keeps creatures where they are drawn', () => 
   for (const c of unpack(again(pack(h))).creatures) c.pos.forEach((v, k) => expect(v).toBeCloseTo(at.get(c.id)![k], 1))
   l.dispose()
 })
+
+test('a save made just as an upheaval ends reopens with sound weather', () => {
+  const h = new Habitat({ ...TANK, light: 0.3 }, 2)
+  h.upheave('darkness', 10); h.time = 5; h.weather(0); h.time = 10.5
+  const copy = unpack(again(pack(h)))
+  for (const v of [copy.waterAt(10), copy.shining, copy.plenty()]) expect(v).not.toBeNaN()
+})
