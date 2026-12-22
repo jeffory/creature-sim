@@ -107,15 +107,42 @@ for (const t of TISSUE_ORDER) {
   get('key').append(li)
 }
 
-const trait = get<HTMLSelectElement>('trait'), asTable = get<HTMLButtonElement>('as-table'), trend = new Trend(get('plot'))
+const trait = get<HTMLSelectElement>('trait'), trend = new Trend(get('plot'))
 SHOWN.forEach((s, i) => trait.add(new Option(s.name, String(i))))
-asTable.onclick = () => {
-  const on = asTable.getAttribute('aria-pressed') !== 'true'
-  asTable.setAttribute('aria-pressed', String(on))
-  asTable.textContent = on ? 'Show as chart' : 'Show as table'
+let view = 'chart'
+const views = [...document.querySelectorAll<HTMLButtonElement>('#views button')]
+for (const b of views) b.onclick = () => {
+  view = b.dataset.view!
+  views.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
+  for (const id of ['story', 'story-title']) get(id).hidden = view !== 'story'
+  for (const id of ['plot', 'which']) get(id).hidden = view === 'story'
   drawDock()
 }
 trait.onchange = drawDock
+
+/** What each habitat's list was last built from, so that reading or scrolling it is not disturbed for nothing. */
+const told = ['', '']
+function drawStory(): void {
+  tanks.forEach((t, i) => {
+    const entries = t.frame?.story ?? [], key = `${t.run} ${entries.length} ${entries.at(-1)?.time} ${entries.at(-1)?.text}`
+    if (told[i] === key) return
+    told[i] = key
+    const list = document.createElement('ol'), old = get('story').children[i] as HTMLElement | undefined
+    list.setAttribute('aria-label', `Story of the ${t.side} habitat, latest first`)
+    list.tabIndex = 0
+    for (const e of entries.toReversed()) {
+      const li = document.createElement('li'), time = document.createElement('time')
+      time.textContent = clock(e.time)
+      li.append(time, e.text)
+      list.append(li)
+    }
+    if (!entries.length) list.append(Object.assign(document.createElement('li'), { className: 'none', textContent: 'Nothing to tell yet.' }))
+    // Someone reading further down keeps their place as new entries arrive above.
+    const down = old && old.scrollTop > 0 ? old.scrollHeight - old.scrollTop : 0
+    if (old) old.replaceWith(list); else get('story').append(list)
+    if (down) list.scrollTop = list.scrollHeight - down
+  })
+}
 
 /** The first four are always listed; the rest only when they happen. */
 const CAUSES: [Death, string][] = [
@@ -183,8 +210,9 @@ function drawDock(): void {
     if (t.failed) t.report.textContent = t.failed
     else if (t.frame) { drawReport(t, t.frame); drawTag(t, t.frame) }
   }
+  if (view === 'story') { drawStory(); return }
   const same = tanks[0].scenario === tanks[1].scenario
-  trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [] })), Number(trait.value), asTable.getAttribute('aria-pressed') === 'true')
+  trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [] })), Number(trait.value), view === 'table')
 }
 
 tanks.forEach(start)

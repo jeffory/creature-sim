@@ -1,0 +1,120 @@
+import type { Habitat } from '../sim/habitat.ts'
+import type { Tissue } from '../sim/tissue.ts'
+import type { Upheaval } from '../sim/upheaval.ts'
+
+export interface Entry { time: number; text: string }
+export type Living = 'light' | 'prey' | 'food'
+
+const MOST = 100
+/** Share of creatures that must carry a feature for it to have caught on, and the fewest creatures that count as a crowd. */
+const COMMON = 0.3, CROWD = 10
+const MILESTONES = [5, 10, 20, 40, 80]
+/** A crash is a fall by half within this many seconds. */
+const CRASH_SECONDS = 120
+
+/** Core and flesh are too plain to be news. */
+const FEATURES: Partial<Record<Tissue, string>> = {
+  muscle: 'Muscles', flagellum: 'Flagella', mouth: 'Extra mouths', insulation: 'Insulation', leaf: 'Leaves', armour: 'Armour', spike: 'Spikes',
+}
+const LIVINGS: Record<Living, string> = { light: 'light', prey: 'each other', food: 'food and plants' }
+
+/** What each creature has lived on most. */
+export function livings(h: Habitat): Record<Living, number> {
+  const n = { light: 0, prey: 0, food: 0 }
+  for (const c of h.creatures) if (c.eaten > 0) n[c.sunned > c.eaten / 2 ? 'light' : c.hunted > c.eaten / 2 ? 'prey' : 'food']++
+  return n
+}
+
+/** Tells the story of one habitat: what evolved, what went wrong and what the player did. */
+export class Chronicle {
+  entries: Entry[] = []
+  private common = new Set<Tissue>()
+  private milestone = 0
+  private living: Living = 'food'
+  private alive = true
+  /** Population over the last couple of minutes. */
+  private recent: { time: number; n: number }[] = []
+  private trial: { kind: Upheaval; until: number; before: number; low: number; high: number } | null = null
+  private slider = ''
+
+  /** Notes whatever is new since the last look. */
+  watch(h: Habitat): void {
+    const n = h.creatures.length
+    this.weather(h, n)
+    if (!n) {
+      if (this.alive) this.add(h, 'The population died out.')
+      this.alive = false
+      this.common.clear(); this.milestone = 0; this.living = 'food'; this.recent = []
+      return
+    }
+    if (!this.alive) { this.alive = true; this.add(h, 'Life returned from a spore.') }
+    this.crash(h, n)
+    this.features(h, n)
+    if (n >= CROWD) { this.size(h, n); this.ways(h) }
+  }
+
+  changed(h: Habitat, name: string, value: string): void {
+    // Dragging a slider reports every step; only where it ends up matters.
+    if (this.slider === name) this.entries.pop()
+    this.add(h, `${name} set to ${value}.`)
+    this.slider = name
+  }
+
+  putBack(h: Habitat): void { this.add(h, 'Settings put back.') }
+
+  struck(h: Habitat, killed: number): void { this.add(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.') }
+
+  private add(h: Habitat, text: string): void {
+    this.slider = ''
+    this.entries.push({ time: h.time, text })
+    if (this.entries.length > MOST) this.entries.shift()
+  }
+
+  private weather(h: Habitat, n: number): void {
+    const now = h.upheaval, t = this.trial
+    if (t) { t.low = Math.min(t.low, n); t.high = Math.max(t.high, n) }
+    if (t && now?.kind === t.kind && now.until === t.until) return
+    if (t) {
+      const spell = `A ${t.kind}`.replace(/^A (?=[aeiou])/, 'An ').replace('An acid', 'Acid').replace('A darkness', 'Darkness')
+      if (t.kind === 'feast') this.add(h, t.high > 1.2 * t.before ? `${spell} raised the population from ${t.before} to ${t.high}.` : `${spell} passed without much gain.`)
+      else this.add(h, t.low < 0.8 * t.before ? `${spell} cut the population from ${t.before} to ${t.low}.` : `${spell} passed without much harm.`)
+      // What it did is told; the fall must not be told again as a crash.
+      this.recent = []
+    }
+    const before = this.recent.at(-1)?.n ?? n
+    this.trial = now ? { kind: now.kind, until: now.until, before, low: n, high: n } : null
+  }
+
+  private crash(h: Habitat, n: number): void {
+    this.recent.push({ time: h.time, n })
+    while (this.recent[0].time < h.time - CRASH_SECONDS) this.recent.shift()
+    if (this.trial) return
+    const most = this.recent.reduce((a, b) => (b.n > a.n ? b : a)).n
+    if (most >= 2 * CROWD && n < most / 2) { this.add(h, `The population crashed from ${most} to ${n}.`); this.recent = [{ time: h.time, n }] }
+  }
+
+  private features(h: Habitat, n: number): void {
+    const carriers = new Map<Tissue, number>()
+    for (const c of h.creatures) for (const t of new Set(c.body.cells.map(x => x.tissue))) carriers.set(t, (carriers.get(t) ?? 0) + 1)
+    for (const [tissue, name] of Object.entries(FEATURES) as [Tissue, string][]) {
+      const has = carriers.get(tissue) ?? 0
+      if (!this.common.has(tissue) && n >= CROWD && has >= COMMON * n) { this.common.add(tissue); this.add(h, `${name} caught on.`) }
+      if (this.common.has(tissue) && !has) { this.common.delete(tissue); this.add(h, `${name} died out.`) }
+    }
+  }
+
+  private size(h: Habitat, n: number): void {
+    const cells = h.creatures.reduce((s, c) => s + c.body.cells.length, 0) / n
+    let passed = 0
+    while (this.milestone < MILESTONES.length && cells >= MILESTONES[this.milestone]) passed = MILESTONES[this.milestone++]
+    if (passed) this.add(h, `Bodies reached ${passed} cells on average.`)
+  }
+
+  private ways(h: Habitat): void {
+    const n = livings(h), total = n.light + n.prey + n.food
+    for (const way of ['light', 'prey', 'food'] as const) {
+      // Well over half, so that a population near the line does not go back and forth.
+      if (way !== this.living && n[way] > 0.6 * total) { this.living = way; this.add(h, `Most creatures now live on ${LIVINGS[way]}.`) }
+    }
+  }
+}

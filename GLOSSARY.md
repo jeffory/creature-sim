@@ -189,3 +189,7 @@ _Avoid_: Achievement, quest, level
 **Field Guide**:
 The player's collected record of discoveries and species.
 _Avoid_: Fossil Record (which holds ancestry), codex
+
+**Story**:
+The running account of what happened in one habitat, both what evolved and what the player did.
+_Avoid_: Log, news feed, field guide (which collects across habitats)

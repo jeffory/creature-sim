@@ -134,3 +134,24 @@ test('the player can unleash an upheaval, which shows in the frame', () => {
   expect(f.upheaval).toBe('darkness')
   expect(f.light).toBeLessThan(0.1)
 })
+
+test('the story tells what the player did once time has begun, in the words of the settings', () => {
+  const s = new Session(small, 6), texts = () => s.frame().story.map(e => e.text)
+  s.change({ temp: 20 })
+  s.setMode('fast')
+  s.tick(33)
+  expect(texts()).toEqual([])
+  s.change({ temp: 12 }); s.change({ temp: 9 }); s.change({ wall: true }); s.change({}, 0.2); s.change({ season: 0, light: 0 })
+  expect(texts()).toEqual(['Water temperature set to 9°.', 'Glass wall set to on.', 'Weed set to 20%.', 'Settings put back.'])
+  s.strike([-50, 8, -50])
+  expect(texts().at(-1)).toBe('Your lightning hit nobody.')
+})
+
+test('the story follows a habitat through fast-forward', () => {
+  const s = new Session({ ...small, light: 0.3 }, 6)
+  s.setMode('fast')
+  s.tick(33)
+  s.upheave('famine')
+  while (s.frame().time < 250) s.tick(33)
+  expect(s.frame().story.some(e => /^A famine/.test(e.text) && e.time > 100)).toBe(true)
+})

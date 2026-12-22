@@ -13,6 +13,8 @@ import type { Tissue } from '../sim/tissue.ts'
 import { AbilityCache } from '../sim/trial.ts'
 import { SPELL, type Upheaval } from '../sim/upheaval.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
+import { Chronicle, type Entry, livings } from './chronicle.ts'
+import { CONTROLS, read } from './settings.ts'
 import { leafShare, variety } from './variety.ts'
 
 export type Mode = 'paused' | 'live' | 'fast'
@@ -21,7 +23,7 @@ export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flag
 export const CELL_STRIDE = 8
 /** Simulated seconds per tick in fast-forward, unless the time budget runs out first. */
 const FAST_STEPS = 5, BUDGET_MS = 28
-const SAMPLE_SECONDS = 25, RECENT_SECONDS = 300
+const SAMPLE_SECONDS = 25, WATCH_SECONDS = 5, RECENT_SECONDS = 300
 /** History is thinned to half beyond this, since every frame carries it to the page. */
 const MOST_HISTORY = 400
 
@@ -45,6 +47,7 @@ export interface Frame {
   weed: Weed[]; vents: readonly Vec3[]; upheaval: Upheaval | null; light: number; acid: number; current: number; seasonal: number; wall: boolean; contrast: number; scars: Habitat['scars']
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
+  story: readonly Entry[]
   history: HistoryPoint[]; recentDeaths: Record<Death, number>; selected: Details | null
 }
 
@@ -59,6 +62,8 @@ export class Session {
   private abilities = new AbilityCache()
   private owed = 0
   private watched = 0
+  private chronicle = new Chronicle()
+  private looked = -Infinity
   private history: HistoryPoint[] = []
   private historyGap = SAMPLE_SECONDS
   private tolls: { time: number; deaths: Record<Death, number> }[] = []
@@ -87,12 +92,24 @@ export class Session {
   change(params: Partial<HabitatParams>, weedShare?: number): void {
     const weed = weedShare === undefined ? {} : { weed: plantWeed(this.habitat.params.size, weedShare, new Rng(this.seed)) }
     this.habitat.change({ ...params, ...weed })
+    // Setting up before time begins is not part of the story.
+    if (!this.habitat.time) return
+    const keys = weedShare === undefined ? Object.keys(params) : ['weed']
+    if (keys.length > 1) { this.chronicle.putBack(this.habitat); return }
+    const c = CONTROLS.find(c => c.key === keys[0])
+    if (!c) return
+    const p = this.habitat.params
+    this.chronicle.changed(this.habitat, c.name, c.kind === 'switch' ? (p[c.key] ? 'on' : 'off') : c.show(+read(c, p, weedShare ?? 0).toFixed(2)))
   }
 
   dispose(): void { this.live?.dispose(); this.live = null }
 
   /** Lightning from the player's hand. */
-  strike(pos: Vec3): void { this.habitat.smite(pos) }
+  strike(pos: Vec3): void {
+    const before = this.habitat.doomed.size
+    this.habitat.smite(pos)
+    this.chronicle.struck(this.habitat, this.habitat.doomed.size - before)
+  }
 
   /** An upheaval at the player's bidding, in place of any under way. */
   upheave(kind: Upheaval): void { this.habitat.upheave(kind, (SPELL[0] + SPELL[1]) / 2) }
@@ -109,6 +126,7 @@ export class Session {
   }
 
   private sample(): void {
+    if (this.habitat.time - this.looked >= WATCH_SECONDS) { this.looked = this.habitat.time; this.chronicle.watch(this.habitat) }
     const h = this.habitat, last = this.history.at(-1), toll = this.tolls.at(-1)
     if (!toll || h.time - toll.time >= SAMPLE_SECONDS) {
       this.tolls.push({ time: h.time, deaths: { ...h.deaths } })
@@ -147,23 +165,14 @@ export class Session {
     const recentDeaths = Object.fromEntries(Object.entries(h.deaths)
       .map(([k, v]) => [k, v - (before?.[k as Death] ?? 0)])) as Record<Death, number>
     return {
-      livings: this.livings(), time: h.time, mode: this.mode, population: views.length,
+      livings: livings(h), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
       plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       water: h.waterAt(h.params.size[1] / 2), plenty: h.plenty(),
-      history: this.history, recentDeaths,
+      story: this.chronicle.entries, history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
     }
-  }
-
-  private livings(): Frame['livings'] {
-    const n = { light: 0, prey: 0, food: 0 }
-    for (const c of this.habitat.creatures) {
-      if (c.eaten <= 0) continue
-      n[c.sunned > c.eaten / 2 ? 'light' : c.hunted > c.eaten / 2 ? 'prey' : 'food']++
-    }
-    return n
   }
 
   private details(v?: { creature: Creature; poses: Pose[] | null }): Details | null {

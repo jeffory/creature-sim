@@ -7,6 +7,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
 - **The viewer has 13 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.
 - **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
 - **New tissues:** leaf, armour and spike.
 
@@ -16,7 +17,8 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 2. Remove the wall in Divided's settings and see who wins. Then set Warm and cold sides to Off.
 3. Open a habitat's settings and unleash a cold snap. It usually kills about two thirds of a settled population.
 4. Pick Hot springs and watch creatures crowd round the vents. Then raise the heat of the vents until it kills them.
-5. In Chaos, turn spores off. Most populations die out without them.
+5. Fast-forward Unsettled for an hour, then choose Story to see what you missed.
+6. In Chaos, turn spores off. Most populations die out without them.
 
 ## Decisions to check
 

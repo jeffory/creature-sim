@@ -32,10 +32,16 @@
   <section id="panel-left" class="panel" aria-label="Left habitat"></section>
   <section id="trend">
     <header>
-      <label>How bodies changed <select id="trait"></select></label>
-      <button id="as-table" aria-pressed="false">Show as table</button>
+      <label id="which">How bodies changed <select id="trait"></select></label>
+      <h2 id="story-title" hidden>What happened</h2>
+      <div id="views" role="group" aria-label="Show">
+        <button data-view="chart" aria-pressed="true">Chart</button>
+        <button data-view="table" aria-pressed="false">Table</button>
+        <button data-view="story" aria-pressed="false">Story</button>
+      </div>
     </header>
     <div id="plot"></div>
+    <div id="story" hidden></div>
   </section>
   <section id="panel-right" class="panel" aria-label="Right habitat"></section>
 </main>
