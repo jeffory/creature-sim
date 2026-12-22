@@ -9,8 +9,13 @@ import { fits, inWeed, towardsWeed, weedVolume } from './weed.ts'
 
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
 const NEAREST = 0.554
-/** How much further creatures travel per meal because rivals chase the same food; matched to live runs. */
-const RIVALRY = 1.6
+/**
+ * How much further creatures travel per meal because others chase the same food: nothing extra when alone, and more
+ * the more rivals there are for each piece. Matched to live runs with `agree-crowd.ts`.
+ */
+const RIVALRY = 2.5, CROWDING = 0.75
+/** Creatures swim for the next piece while they chew, so the two overlap: 1 would be one after the other, and more is more overlap. */
+const OVERLAP = 1.5
 
 /** Open water, or the inside of the weed. Whatever is in one cannot reach the other without swimming across. */
 interface Zone {
@@ -24,7 +29,7 @@ interface Zone {
 /** Half the width of the patch of water a creature forages in, and how far it moves to seize a piece of food. */
 const PATCH = 10, LUNGE = 4
 
-interface Forage { crumbs: Vec3[]; plants: Plant[]; darters: Darter[]; density: number }
+interface Forage { crumbs: Vec3[]; plants: Plant[]; darters: Darter[]; density: number; /** Creatures nearby for each piece, counting only as far as they could take it. */ rivals: number }
 
 const squared = (a: Vec3, b: Vec3) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
 
@@ -55,6 +60,10 @@ interface Plan {
   creature: Creature
   zone: Zone
   can: Ability
+  /** Whether it is out for food at all, and what it could tear and dig. */
+  forages: boolean
+  pull: number
+  dig: number
   food: number
   hunt: number
   flee: number
@@ -68,13 +77,13 @@ interface Plan {
 }
 
 /** Pieces of food reached per second at a given speed and food density, when each takes `chew` seconds to swallow. */
-function feedingRate(speed: number, density: number, chew: number): number {
+function feedingRate(speed: number, density: number, chew: number, rivals: number): number {
   if (speed < 1e-3 || density <= 0) return 0
   const sensed = 1 - Math.exp(-density * (4 / 3) * Math.PI * SENSE ** 3)
-  const travel = Math.max(0.5, RIVALRY * NEAREST * density ** (-1 / 3) - REACH) / speed
+  const travel = Math.max(0.5, (1 + RIVALRY * rivals ** CROWDING) * NEAREST * density ** (-1 / 3) - REACH) / speed
   // With nothing in range, it wanders until something is.
   const search = 1 / (density * Math.PI * SENSE ** 2 * speed)
-  return 1 / (travel + (1 - sensed) * search + chew)
+  return 1 / ((travel + (1 - sensed) * search) ** OVERLAP + chew ** OVERLAP) ** (1 / OVERLAP)
 }
 
 /** Moves a habitat on in one-second steps, using measured abilities in place of physics. */
@@ -136,12 +145,12 @@ export class FastForward {
       const right = h.rightOf(c.pos)
       let goal: Vec3 | null = null
       if (p.food > 0) {
-        const { food, plants, darters } = p.zone, pace = p.can.speed * p.food, near = this.around(c, p.zone, pace), n = near.crumbs.length + near.plants.length + near.darters.length
+        const { food, plants, darters } = p.zone, pace = p.can.speed * p.food, near = this.around(p, pace, plans), n = near.crumbs.length + near.plants.length + near.darters.length
         const richness = near.plants.reduce((sum, x) => sum + plantEnergy(x.tough), near.darters.reduce((sum, x) => sum + darterEnergy(x.speed), 0))
         const chew = c.chewTime() / c.vigour * (near.crumbs.length + richness / params.foodEnergy) / Math.max(1, n)
         // A darter has to be run down once it takes fright.
         const chase = near.darters.reduce((sum, d) => sum + (SHY - REACH) / Math.max(0.05, pace - d.speed), 0) / Math.max(1, n)
-        for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase))); bites > 0; bites--) {
+        for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase, near.rivals))); bites > 0; bites--) {
           const m = nearestOf(c.pos, near)
           if (!m) break
           if ('plant' in m) { drop(plants, m.plant); drop(near.plants, m.plant); gained += plantEnergy(m.plant.tough) }
@@ -208,8 +217,8 @@ export class FastForward {
   }
 
   /** Food, tearable plants and darters slow enough to catch within about a sense's reach, and how densely they lie there. */
-  private around(c: Creature, zone: Zone, speed: number): Forage {
-    const { size, wall } = this.habitat.params, strength = pull(c), depth = zone.plants.length ? dig(c) : 0, at = c.pos, right = this.habitat.rightOf(at)
+  private around(p: Plan, speed: number, plans: Map<Creature, Plan>): Forage {
+    const { creature: c, zone, pull: strength, dig: depth } = p, { size, wall } = this.habitat.params, at = c.pos, right = this.habitat.rightOf(at)
     const near = (p: Vec3) => !this.habitat.parted(at, p) && Math.abs(p[0] - at[0]) < PATCH && Math.abs(p[2] - at[2]) < PATCH
     const span = (k: 0 | 2) => {
       const split = wall && k === 0, from = split && right ? size[0] / 2 : 0, to = split && !right ? size[0] / 2 : size[k]
@@ -217,8 +226,15 @@ export class FastForward {
     }
     const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => near(p.pos) && (p.buried ? p.tough <= depth && at[1] < SENSE : p.tough <= strength))
     const darters = zone.darters.filter(d => d.speed < MARGIN * speed && near(d.pos))
+    const n = crumbs.length + plants.length + darters.length, buried = plants.reduce((k, x) => k + (x.buried ? 1 : 0), 0), rooted = plants.length - buried
+    let rivals = 0
+    if (n) for (const o of zone.creatures) {
+      const q = plans.get(o)
+      if (o === c || !q?.forages || !near(o.pos)) continue
+      rivals += (crumbs.length + (rooted && rooted * Math.min(1, q.pull / strength)) + (buried && buried * Math.min(1, q.dig / depth)) + darters.length * Math.min(1, q.can.speed / p.can.speed)) / n ** 2
+    }
     const share = zone.volume / (size[0] * size[1] * size[2])
-    return { crumbs, plants, darters, density: (crumbs.length + plants.length + darters.length) / (span(0) * span(2) * size[1] * share) }
+    return { crumbs, plants, darters, rivals, density: n / (span(0) * span(2) * size[1] * share) }
   }
 
   /** Decides how every creature splits its effort this second. */
@@ -231,7 +247,7 @@ export class FastForward {
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
       const zone = sheltered && this.hidden(c) ? sheltered : open
-      const p: Plan = { creature: c, zone, can: this.abilities.now(c), food: 0, hunt: 0, flee: 0, drift: [0, 0, 0], drive: 0, prey: null, threat: null, distance: 1 }
+      const p: Plan = { creature: c, zone, can: this.abilities.now(c), forages: false, pull: pull(c), dig: this.habitat.plants.length ? dig(c) : 0, food: 0, hunt: 0, flee: 0, drift: [0, 0, 0], drive: 0, prey: null, threat: null, distance: 1 }
       plans.set(c, p)
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
@@ -251,6 +267,7 @@ export class FastForward {
           p.distance = Math.max(0.5, Math.sqrt(squared(c.pos, p.prey.pos)) - REACH)
         }
       }
+      p.forages = hungry && instincts.food > 0
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
       const light = hungry ? instincts.light : 0, stem = this.habitat.flowing ? instincts.upstream : 0, total = food + hunt + flee + comfort + light + stem + 1e-6
       p.food = food / total; p.hunt = hunt / total; p.flee = flee / total
