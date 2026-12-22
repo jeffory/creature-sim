@@ -28,6 +28,7 @@ Each of these is easy to undo.
 | The first creature no longer hunts; hunting must evolve | Populations that began as cannibals died out in half the runs | `hunt` in `ancestor()`, `src/sim/genome.ts` |
 | Prey is slow to digest | Fast digestion let hunters wipe out everyone | `TOUGHNESS` in `src/sim/hunting.ts` |
 | Leaves shade only their neighbours, and creatures find food and prey only near them | Everyone was crowding into one corner at no cost, and live already worked this way | `PLOT` and `PATCH` |
+| Food web, Chaos, Dusk and Unsettled mutate 2.5 times as fast as usual | Bodies grow bigger, and dull runs are rarer | `LIVING` in `src/view/scenarios.ts`, or the Radiation slider |
 | Vents add 14° unless changed | Hotter vents were death traps | The slider, or `TANK` in `src/sim/habitat.ts` |
 
 No mutation is ever steered towards a useful result, so the rule in ADR 0002 still holds.

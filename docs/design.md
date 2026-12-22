@@ -245,4 +245,10 @@ The figures for vents, currents and upheavals were not repeated.
 | Living, light 0.3 | 13% less | 6% less |
 | Living, light 0.2 | 20% less | 15% less |
 
-Single populations differ far more than this, in either direction.
+Single populations differ far more than this, in either direction. With the eased factor in place, living water (2301–2320) again gave 20 of 20 and 0 extinct, warm/cold (2401–2440) gave 20 of 20 and 18 of 20, and 32 bodies ranked alike at 0.98 for net energy and 0.81 for food alone.
+
+## Mutation and variety
+
+Exploration, seeds 1851–1880. More mutation makes bodies bigger in living water, and more dependably: at the usual 0.7 per birth six runs averaged 5 to 18 cells, and at 1.8 they averaged 16 to 19. Variety hardly changed on average, but the dullest runs disappeared. Dim light did more for variety, since leaves could not take over.
+
+Small populations cannot bear it. At 1.8 the cold side of a divided habitat died out in 5 of 6 runs. At 0.7 with more food (12 pieces a second), both sides lived in 10 of 10. So the Food web, Chaos, Dusk and Unsettled scenarios use 1.8, and Divided and River use 0.7. Radioactive uses 3 and is the most varied of all, at about 17 equally common kinds of body.

@@ -1,4 +1,5 @@
 import { type HabitatParams, TANK } from '../sim/habitat.ts'
+import { MUTATION_RATE } from '../sim/life.ts'
 import { Rng } from '../sim/rng.ts'
 import { plantWeed } from '../sim/weed.ts'
 
@@ -8,22 +9,22 @@ import { plantWeed } from '../sim/weed.ts'
  */
 export interface Scenario { id: string; name: string; about: string; params: Partial<HabitatParams>; weed?: number }
 
-/** What it takes for bodies to grow large and make a living in different ways. */
-const LIVING: Partial<HabitatParams> = { coldBlood: true, light: 0.3, plants: 0.5, biting: true }
+/** What it takes for bodies to grow large and make a living in different ways. Extra mutation makes sure something happens, but small populations cannot bear it. */
+const LIVING: Partial<HabitatParams> = { coldBlood: true, light: 0.3, plants: 0.5, biting: true, mutation: 1.8 }
 
 export const SCENARIOS: readonly Scenario[] = [
   { id: 'web', name: 'Food web', about: 'Light feeds leaves, and creatures may hunt each other. Grazers and hunters have to evolve.', params: { ...LIVING, spores: 5 } },
-  { id: 'chaos', name: 'Chaos', about: 'A food web with seasons, blooms, lightning and extra mutations.', params: { ...LIVING, spores: 10, swallowing: true, season: 6, bloom: 0.7, strikes: 10, mutation: 1.2 } },
-  { id: 'dusk', name: 'Dusk', about: 'A food web in dim, hungry water, where moving pays more than basking.', params: { ...LIVING, spores: 5, light: 0.15, foodRate: 4 } },
+  { id: 'chaos', name: 'Chaos', about: 'A food web with seasons, blooms, lightning and swallowing.', params: { ...LIVING, spores: 10, swallowing: true, season: 6, bloom: 0.7, strikes: 10 } },
+  { id: 'dusk', name: 'Dusk', about: 'A food web in dim water with little food. Leaves pay poorly, so bodies take many forms.', params: { ...LIVING, spores: 5, light: 0.15, foodRate: 4 } },
   { id: 'vents', name: 'Hot springs', about: 'Near-freezing water with three warm vents, where half the food rises. Life crowds around them.', params: { coldBlood: true, plants: 0.4, biting: true, temp: 3, vents: 3, foodRate: 8, spores: 5 } },
-  { id: 'river', name: 'River', about: 'A food web in moving water. Food washes in on one side, and whatever reaches the other is carried off.', params: { ...LIVING, current: 0.4, spores: 5 } },
-  { id: 'divided', name: 'Divided', about: 'A glass wall between warm and cold water. Let each side go its own way, then remove the wall in the settings.', params: { ...LIVING, temp: 11, contrast: 14, wall: true, foodRate: 9, spores: 3 } },
+  { id: 'river', name: 'River', about: 'A food web in moving water. Food washes in on one side, and whatever reaches the other is carried off.', params: { ...LIVING, mutation: MUTATION_RATE, current: 0.4, spores: 5 } },
+  { id: 'divided', name: 'Divided', about: 'A glass wall between warm and cold water. Let each side go its own way, then remove the wall in the settings.', params: { ...LIVING, mutation: MUTATION_RATE, temp: 11, contrast: 14, wall: true, foodRate: 12, spores: 3 } },
   { id: 'unsettled', name: 'Unsettled', about: 'A food web struck by one upheaval after another: cold snaps, famines, feasts, storms and worse.', params: { ...LIVING, upheavals: 4, spores: 5 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
   { id: 'sunlit', name: 'Sunlit shallows', about: 'Strong light feeds leaves, and half the food is tough plants.', params: { coldBlood: true, plants: 0.5, light: 0.2 } },
   { id: 'garden', name: 'Tough garden', about: 'Half the food is plants that only stronger bodies can tear.', params: { coldBlood: true, plants: 0.5 } },
-  { id: 'radioactive', name: 'Radioactive', about: 'Twice the usual mutations, with some light and plants.', params: { coldBlood: true, plants: 0.5, light: 0.1, mutation: 1.5 } },
+  { id: 'radioactive', name: 'Radioactive', about: 'Four times the usual mutations, in dim light. Expect oddities.', params: { coldBlood: true, plants: 0.5, light: 0.1, mutation: 3 } },
   { id: 'boom', name: 'Boom and bust', about: 'Food floods in, then almost stops, over and over.', params: { coldBlood: true, plants: 0.5, light: 0.15, bloom: 0.75, spores: 5 } },
 ]
 
