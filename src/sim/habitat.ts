@@ -48,13 +48,17 @@ export interface HabitatParams {
   ventHeat: number
   /** Speed of the current at the surface. It slows with depth and carries off what reaches the far side. */
   current: number
+  /** Whether glass divides the habitat into a left and a right half. */
+  wall: boolean
+  /** How many degrees warmer the left side is than the right. */
+  contrast: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
-  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0,
 }
 
 /** How far a creature can sense food. */
@@ -68,6 +72,8 @@ const PLOT = 8
 /** How far a vent's heat reaches, how widely its food scatters, and the share of all food that rises from vents. */
 export const MOST_VENTS = 4
 const PLUME = 5, SCATTER = 3.5, VENTED = 0.5
+/** Distance over which warm and cold water blend where no wall parts them. */
+const BLEND = 4
 /** How much of the current gets through weed. */
 const THROUGH_WEED = 0.2
 /** Share of loose food that a current washes in from upstream. */
@@ -126,9 +132,26 @@ export class Habitat {
 
   /** Speed at which the water at a point moves, always along x. */
   flowAt(p: Vec3): number {
-    const { current, size, weed } = this.params
+    const { current, size, weed, wall } = this.params
+    if (!current || wall) return 0
     return current * p[1] / size[1] * (weed.length && inWeed(p, weed) ? THROUGH_WEED : 1)
   }
+
+  private get middle(): number { return this.params.size[0] / 2 }
+
+  /** Which half a point is in, or always the left if there is no wall. */
+  rightOf(p: Vec3): boolean { return this.params.wall && p[0] > this.middle }
+
+  /** Whether a wall stands between two points. */
+  parted(a: Vec3, b: Vec3): boolean { return this.params.wall && a[0] > this.middle !== b[0] > this.middle }
+
+  /** Keeps a point within one half, if there is a wall. */
+  keepToSide(p: Vec3, right: boolean): void {
+    if (this.params.wall) p[0] = right ? Math.max(this.middle + 1e-3, p[0]) : Math.min(this.middle, p[0])
+  }
+
+  /** How far to the cold side a point is, from -1 to 1. */
+  private coldward(p: Vec3): number { return this.params.wall ? (p[0] > this.middle ? 1 : -1) : Math.tanh((p[0] - this.middle) / BLEND) }
 
   /** Whether something has been carried out of the habitat. */
   sweptAway(p: Vec3): boolean { return this.params.current > 0 && p[0] >= this.params.size[0] }
@@ -142,9 +165,9 @@ export class Habitat {
 
   vents(): readonly Vec3[] { return this.spots.slice(0, this.params.vents) }
 
-  /** Temperature at a point, vents included. */
+  /** Temperature at a point, with vents and contrast. */
   heatAt(p: Vec3): number {
-    return this.vents().reduce((sum, v) => sum + this.plume(p, v), this.waterAt(p[1]))
+    return this.vents().reduce((sum, v) => sum + this.plume(p, v), this.waterAt(p[1]) - this.params.contrast / 2 * this.coldward(p))
   }
 
   private plume(p: Vec3, v: Vec3): number {
@@ -154,8 +177,9 @@ export class Habitat {
 
   /** The direction in which the water warms fastest. */
   warmer(p: Vec3): Vec3 {
-    if (!this.params.vents) return [0, 1, 0]
-    const way: Vec3 = [0, this.params.gradient / this.params.size[1], 0]
+    const { contrast, wall } = this.params
+    if (!this.params.vents && (!contrast || wall)) return [0, 1, 0]
+    const way: Vec3 = [wall ? 0 : -contrast / 2 * (1 - this.coldward(p) ** 2) / BLEND, this.params.gradient / this.params.size[1], 0]
     for (const v of this.vents()) {
       const pull = this.plume(p, v) / PLUME ** 2
       way[0] += pull * (v[0] - p[0]); way[1] += pull * (v[1] - p[1]) / 1.6 ** 2; way[2] += pull * (v[2] - p[2])
@@ -214,12 +238,26 @@ export class Habitat {
     const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants } = this.params
     seconds *= this.plenty()
     if (plants > 0) {
-      const rate = plants * foodRate * foodEnergy / averagePlant(toughest)
-      for (let n = this.rng.poisson(rate * seconds); n > 0 && this.plants.length < maxPlants; n--) {
-        this.plants.push({ pos: this.anywhere(), tough: toughness(toughest, this.rng) })
+      const rate = plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.map(p => p.pos), maxPlants)
+      for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
+        if (full.everywhere()) break
+        const pos = this.anywhere(), tough = toughness(toughest, this.rng)
+        if (full.take(pos)) this.plants.push({ pos, tough })
       }
     }
-    for (let n = this.rng.poisson(foodRate * (1 - plants) * seconds); n > 0 && this.food.length < maxFood; n--) this.food.push(this.source())
+    const full = this.fullness(this.food, maxFood)
+    for (let n = this.rng.poisson(foodRate * (1 - plants) * seconds); n > 0; n--) {
+      if (full.everywhere()) break
+      const pos = this.source()
+      if (full.take(pos)) this.food.push(pos)
+    }
+  }
+
+  /** Keeps count against a limit, of which each half has its own share if a wall parts them. */
+  private fullness(there: Vec3[], most: number): { everywhere: () => boolean; take: (p: Vec3) => boolean } {
+    const room = this.params.wall ? [most / 2, most / 2] : [most, 0]
+    for (const p of there) room[+this.rightOf(p)]--
+    return { everywhere: () => room[0] < 1 && room[1] < 1, take: p => room[+this.rightOf(p)] >= 1 && room[+this.rightOf(p)]-- >= 1 }
   }
 
   keepInside(p: Vec3): void { this.params.size.forEach((s, k) => { p[k] = Math.min(s, Math.max(0, p[k])) }) }
@@ -231,6 +269,7 @@ export class Habitat {
     this.births++
     const pos = c.pos.map(v => v + this.rng.range(-3, 3)) as Vec3
     this.keepInside(pos)
+    this.keepToSide(pos, this.rightOf(c.pos))
     const child = born(this.nextId++, o.offspring, c.genome.invest, pos)
     child.generation = c.generation + 1
     child.parent = c.id

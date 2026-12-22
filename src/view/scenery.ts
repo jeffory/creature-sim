@@ -15,6 +15,8 @@ const BOLT = 7
 const ROCKS = 7, MOTES = 14, PLUME_HEIGHT = 13
 /** Streaks that show a current, and how much faster than the water they are drawn, since it is slow to the eye. */
 const STREAKS = 46, HASTE = 5
+/** An odd number, so that no edge lies on the wall. */
+const STRIPS = 21
 
 const mix = (stops: [number, string][]) => {
   const at = stops.map(([t, c]) => [t, new THREE.Color(c)] as const)
@@ -38,7 +40,8 @@ function tuft(): THREE.BufferGeometry {
 /** Everything in one tank that is not alive: water, plants, weed, light and lightning. */
 export class Scenery {
   readonly group = new THREE.Group()
-  private water: THREE.MeshBasicMaterial
+  private water: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  private wall: THREE.Group
   private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
   private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
@@ -59,28 +62,37 @@ export class Scenery {
   constructor(size: Vec3, edge: string) {
     this.size = size
     const [w, h, d] = size, box = new THREE.BoxGeometry(w - 2 * FLOOR, h - 2 * FLOOR, d - 2 * FLOOR)
-    this.water = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false })
-    const water = new THREE.Mesh(box, this.water)
+    // Cut into strips along its length, so that warm and cold sides can differ in colour.
+    const strips = new THREE.BoxGeometry(w - 2 * FLOOR, h - 2 * FLOOR, d - 2 * FLOOR, STRIPS, 1, 1)
+    strips.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * strips.getAttribute('position').count), 3))
+    this.water = new THREE.Mesh(strips, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false }))
+    const pane = new THREE.PlaneGeometry(d - 2 * FLOOR, h - 2 * FLOOR).rotateY(Math.PI / 2)
+    this.wall = new THREE.Group().add(
+      new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ color: '#dff3f5', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })),
+      new THREE.LineSegments(new THREE.EdgesGeometry(pane), new THREE.LineBasicMaterial({ color: '#4d6b70' })),
+    )
+    this.wall.visible = false
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.6 }))
     // Light is a glow on the glass that fades with depth.
     const shine = box.clone(), y = shine.getAttribute('position'), rgba = new Float32Array(4 * y.count)
     for (let i = 0; i < y.count; i++) rgba.set([1, 0.95, 0.62, y.getY(i) > 0 ? 1 : 0], 4 * i)
     shine.setAttribute('color', new THREE.BufferAttribute(rgba, 4))
     this.glow = new THREE.Mesh(shine, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.BackSide, depthWrite: false }))
-    for (const m of [water, edges, this.glow]) m.position.set(w / 2, h / 2, d / 2)
+    for (const m of [this.water, edges, this.glow, this.wall]) m.position.set(w / 2, h / 2, d / 2)
     const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
     base.position.set(w / 2, FLOOR - 0.9, d / 2)
     for (const m of [this.tufts, this.stalks, this.weed, this.bolt, this.rocks, this.motes, this.streaks]) { m.count = 0; m.frustumCulled = false }
     this.tufts.setColorAt(0, SOFT)
     this.blast.visible = false
-    this.group.add(water, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
+    this.group.add(this.water, this.wall, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
   reset(): void { this.seen = null }
 
   show(f: Frame, light: number, acid: number, now: number): void {
-    waterColour(f.water, this.water.color).lerp(SOUR, Math.min(0.6, acid * 20))
+    this.wall.visible = f.wall
+    this.tint(f, acid)
     this.glow.visible = light > 0
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
     this.plant(f.plants)
@@ -104,6 +116,17 @@ export class Scenery {
       this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(1, y - FLOOR, 1)))
     }
     this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
+  }
+
+  /** Colours the water by its temperature, from the warm side to the cold. */
+  private tint({ water, contrast, wall }: Frame, acid: number): void {
+    const at = this.water.geometry.getAttribute('position'), colour = this.water.geometry.getAttribute('color'), c = new THREE.Color()
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), cold = wall ? Math.sign(x) : Math.tanh(x / 4)
+      waterColour(water - contrast / 2 * cold, c).lerp(SOUR, Math.min(0.6, acid * 20))
+      colour.setXYZ(i, c.r, c.g, c.b)
+    }
+    colour.needsUpdate = true
   }
 
   private open(vents: readonly Vec3[]): void {

@@ -52,6 +52,16 @@ function census(): void {
   }
 }
 
+/** How the two halves of a habitat differ. */
+function halves() {
+  const tell = (cs: Creature[]) => {
+    const n = Math.max(1, cs.length), avg = (g: (c: Creature) => number) => cs.reduce((s, c) => s + g(c), 0) / n
+    return { n: cs.length, cells: +(2 ** avg(c => Math.log2(c.body.cells.length))).toFixed(1), coat: +avg(c => bodyTraits(c.body).coat).toFixed(2), warmth: +avg(c => c.genome.warmth).toFixed(0), leaf: +avg(c => c.body.cells.filter(x => x.tissue === 'leaf').length / c.body.cells.length).toFixed(2), scent: [0, 1, 2].map(k => +avg(c => c.genome.scent[k]).toFixed(2)) }
+  }
+  const mid = h.params.size[0] / 2
+  return { left: tell(h.creatures.filter(c => c.pos[0] <= mid)), right: tell(h.creatures.filter(c => c.pos[0] > mid)) }
+}
+
 const history: (Traits & { time: number; population: number; variety: number; largest: number; trades: Record<string, number> })[] = []
 let late = { ...h.deaths }, lowest = Infinity
 for (let t = 1; t <= seconds && (h.creatures.length || h.params.spores); t++) {
@@ -79,6 +89,7 @@ const brief = {
   upstream: +(h.creatures.reduce((s, c) => s + c.genome.instincts.upstream, 0) / Math.max(1, h.creatures.length)).toFixed(2), across: Math.round(h.creatures.reduce((s, c) => s + c.pos[0], 0) / Math.max(1, h.creatures.length)), deep: Math.round(h.creatures.reduce((s, c) => s + c.pos[1], 0) / Math.max(1, h.creatures.length)),
   living: Object.fromEntries(['leaf', 'prey', 'drift'].map(k => [k, `${Math.round(100 * avg(x => x.trades[k]))}%`])),
   ...(h.params.vents ? { places: Object.fromEntries(Object.entries(places).map(([k, [n, size, warmth, coat]]) => [k, { n: Math.round(n / (seconds / 400)), cells: +(2 ** (size / n)).toFixed(1), warmth: +(warmth / n).toFixed(1), coat: +(coat / n).toFixed(2) }])) } : {}),
+  ...(h.params.wall || h.params.contrast ? { halves: halves() } : {}),
   deaths: Object.fromEntries(Object.entries(deaths).filter(([, v]) => v).map(([k, v]) => [k, `${Math.round(100 * v / total)}%`])),
 }
 if (out) writeFileSync(out, JSON.stringify({ ...brief, settings: process.argv[5], history, bodies: [...common.values()].sort((a, b) => b.n - a.n).slice(0, 6) }))

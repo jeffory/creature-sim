@@ -28,6 +28,8 @@ const percent = (v: number) => `${Math.round(v)}%`, minutes = (v: number) => `${
 /** The settings a player can change while time runs, in the order they are listed. */
 export const CONTROLS: readonly Control[] = [
   { kind: 'range', key: 'temp', name: 'Water temperature', hint: 'Measured halfway down.', min: 0, max: 36, step: 1, show: v => `${v}°` },
+  { kind: 'range', key: 'contrast', name: 'Warm and cold sides', hint: 'How much warmer the left is.', min: 0, max: 30, step: 1, show: offOr(v => `${v}° apart`) },
+  { kind: 'switch', key: 'wall', name: 'Glass wall', hint: 'Keeps the two halves apart.' },
   { kind: 'range', key: 'season', name: 'Seasons', hint: 'How far summer and winter swing.', min: 0, max: 15, step: 1, show: offOr(v => `${v}° either way`) },
   { kind: 'range', key: 'seasonLength', needs: 'season', name: 'Length of a year', hint: '', min: 4, max: 60, step: 2, scale: 1 / 60, show: minutes },
   { kind: 'range', key: 'vents', name: 'Hot vents', hint: 'Warm spots where half the food rises.', min: 0, max: MOST_VENTS, step: 1, show: offOr(v => String(v)) },

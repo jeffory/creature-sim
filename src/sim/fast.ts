@@ -149,6 +149,7 @@ export class FastForward {
       const effort = { thrust: p.can.thrustPower * p.drive, muscle: p.can.musclePower * p.drive }
       let gained = (meals.get(c) ?? 0) + sun.get(c)!
       c.sunned += sun.get(c)!; c.hunted += meals.get(c) ?? 0
+      const right = h.rightOf(c.pos)
       let goal: Vec3 | null = null
       if (p.food > 0) {
         const { food, plants } = p.zone, near = this.around(c, p.zone), n = near.crumbs.length + near.plants.length
@@ -180,6 +181,7 @@ export class FastForward {
         h.keepInside(c.pos)
       }
       c.pos[0] += h.flowAt(c.pos)
+      h.keepToSide(c.pos, right)
       if (h.sweptAway(c.pos)) { h.apply(c, { death: 'swept' }); continue }
       if (weed.length && !fits(c)) outOfWeed(c.pos, weed)
       c.chewing = Math.max(0, c.chewing - c.vigour)
@@ -212,6 +214,7 @@ export class FastForward {
     let prey: Creature | null = null, threat: Creature | null = null, nearest = SENSE ** 2, feared = ALARM ** 2
     for (const o of zone.creatures) {
       if (o === c) continue
+      if (this.habitat.parted(c.pos, o.pos)) continue
       const d = squared(c.pos, o.pos)
       if (swallowing && d < feared && largestPrey(o) >= c.form.cells) { feared = d; threat = o }
       if (hunts && d < nearest && (biting || o.form.cells <= reach) && mood < willingness(c.genome, o.genome)) { nearest = d; prey = o }
@@ -221,9 +224,12 @@ export class FastForward {
 
   /** Food and tearable plants within about a sense's reach, and how densely they lie there. */
   private around(c: Creature, zone: Zone): Forage {
-    const { size } = this.habitat.params, strength = pull(c), at = c.pos
-    const near = (p: Vec3) => Math.abs(p[0] - at[0]) < PATCH && Math.abs(p[2] - at[2]) < PATCH
-    const span = (k: 0 | 2) => Math.min(size[k], at[k] + PATCH) - Math.max(0, at[k] - PATCH)
+    const { size, wall } = this.habitat.params, strength = pull(c), at = c.pos, right = this.habitat.rightOf(at)
+    const near = (p: Vec3) => !this.habitat.parted(at, p) && Math.abs(p[0] - at[0]) < PATCH && Math.abs(p[2] - at[2]) < PATCH
+    const span = (k: 0 | 2) => {
+      const split = wall && k === 0, from = split && right ? size[0] / 2 : 0, to = split && !right ? size[0] / 2 : size[k]
+      return Math.max(1, Math.min(to, at[k] + PATCH) - Math.max(from, at[k] - PATCH))
+    }
     const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => p.tough <= strength && near(p.pos))
     const share = zone.volume / (size[0] * size[1] * size[2])
     return { crumbs, plants, density: (crumbs.length + plants.length) / (span(0) * span(2) * size[1] * share) }
@@ -250,7 +256,7 @@ export class FastForward {
         const seen = this.sizeUp(c, zone, hunts), held = hunts && this.held.get(c)
         p.threat = seen.threat
         flee = 3 * instincts.flee * Math.max(c.hurt, seen.threat ? 1 : 0)
-        p.prey = held && !(sheltered && this.hidden(held)) ? held : seen.prey
+        p.prey = held && !(sheltered && this.hidden(held)) && !this.habitat.parted(c.pos, held.pos) ? held : seen.prey
         if (p.prey) {
           hunt = instincts.hunt
           p.distance = Math.max(0.5, Math.sqrt(squared(c.pos, p.prey.pos)) - REACH)

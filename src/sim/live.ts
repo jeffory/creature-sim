@@ -86,13 +86,13 @@ export class Live {
     a.target = a.plant = null
     const { weed } = h.params, hidden = weed.length > 0 && this.hidden(a), out = weed.length > 0 && !fits(a.creature)
     for (const f of h.food) {
-      if (out && inWeed(f, weed)) continue
+      if ((out && inWeed(f, weed)) || h.parted(p, f)) continue
       const d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f }
     }
     const strength = pull(a.creature)
     for (const plant of h.plants) {
-      if (plant.tough > strength || (out && inWeed(plant.pos, weed))) continue
+      if (plant.tough > strength || (out && inWeed(plant.pos, weed)) || h.parted(p, plant.pos)) continue
       const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f; a.plant = plant }
     }
@@ -112,7 +112,7 @@ export class Live {
     for (const o of this.actors) {
       if (o === a || o.gone) continue
       const q = o.swimmer.position(), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2
-      if (d >= nearest && d >= feared) continue
+      if ((d >= nearest && d >= feared) || this.habitat.parted(p, q)) continue
       if (weed.length && this.hidden(o) !== hidden) continue
       if (swallowing && d < feared && canSwallow(o.creature, me)) { feared = d; a.threat = o }
       if (hunts && d < nearest && (biting || (swallowing && o.creature.form.cells <= reach)) && a.mood[1] < willingness(me.genome, o.creature.genome)) { nearest = d; a.prey = o }
@@ -242,6 +242,7 @@ export class Live {
     if (h.sweptAway(at)) { h.apply(c, { death: 'swept' }); this.leave(a); return }
     if (!s.audit()) { h.apply(c, { death: 'unsound' }); this.leave(a); return }
     h.keepInside(at)
+    h.keepToSide(at, h.rightOf(c.pos))
     if (h.params.weed.length && !fits(c)) outOfWeed(at, h.params.weed)
     if (at.some((v, k) => v !== from[k])) s.shift([at[0] - from[0], at[1] - from[1], at[2] - from[2]])
     c.pos = at
