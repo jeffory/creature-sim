@@ -458,13 +458,13 @@ export class Habitat {
     return child
   }
 
-  /** Takes in creatures from elsewhere, close together somewhere at random. They are numbered afresh and form a line of their own. */
+  /** Takes in creatures from elsewhere, spread out on one side of any glass. Close together they would starve each other. They are numbered afresh and form a line of their own. */
   welcome(newcomers: readonly SavedCreature[]): Creature[] {
-    const middle = this.anywhere(), right = this.rightOf(middle), line = ++this.lines
+    const right = this.rightOf(this.anywhere()), line = ++this.lines
     return newcomers.map(saved => {
-      const c = unpackCreature({ ...saved, id: this.nextId++ }), pos = middle.map(v => v + this.rng.range(-3, 3)) as Vec3
-      this.keepInside(pos)
-      this.keepToSide(pos, right)
+      const c = unpackCreature({ ...saved, id: this.nextId++ }), at = this.anywhere()
+      // On the wrong side of the glass, they take the same place mirrored.
+      const pos: Vec3 = this.params.wall && this.rightOf(at) !== right ? [this.params.size[0] - at[0], at[1], at[2]] : at
       return Object.assign(c, { parent: 0, line, pos })
     })
   }

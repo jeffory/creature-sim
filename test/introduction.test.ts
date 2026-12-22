@@ -35,15 +35,31 @@ for (const mode of ['paused', 'live', 'fast'] as const) {
   })
 }
 
-test('its nearest relatives can go with it, ten in all, and they arrive together', () => {
+test('its nearest relatives can go with it, ten in all, and they arrive spread out', () => {
   const a = begin(1, 'paused'), b = begin(2, 'paused'), h = inside(a)
   h.creatures.forEach((c, i) => { Object.assign(c, { genome: { ...c.genome, scent: [i < 14 ? 0.01 * i : 50, 0, 0] } }) })
   const sent = a.send(h.creatures[0].id, true)
   expect(sent.map(c => c.genome.scent[0]).sort((x, y) => x - y)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => 0.01 * i))
   b.receive(sent)
   const came = inside(b).creatures.slice(-10)
-  for (const c of came) c.pos.forEach((v, k) => expect(Math.abs(v - came[0].pos[k])).toBeLessThanOrEqual(6))
+  // Bunched together they would starve each other.
+  for (const [k, size] of TANK.size.entries()) { const at = came.map(c => c.pos[k]); expect(Math.max(...at) - Math.min(...at)).toBeGreaterThan(size / 3) }
   expect(b.frame().story.at(-1)!.text).toBe('10 newcomers arrived from the other habitat.')
+})
+
+test('newcomers all arrive on the same side of any glass', () => {
+  const a = begin(1, 'paused'), h = inside(a)
+  for (const c of h.creatures) Object.assign(c, { genome: { ...c.genome, scent: [0, 0, 0] } })
+  const sent = a.send(h.creatures[0].id, true), sides = new Set<boolean>()
+  for (const seed of [2, 3, 4, 5, 6, 7]) {
+    const b = begin(seed, 'paused', { wall: true })
+    b.receive(sent)
+    const came = inside(b).creatures.slice(-10).map(c => inside(b).rightOf(c.pos))
+    expect(new Set(came).size).toBe(1)
+    expect(new Set(inside(b).creatures.slice(-10).map(c => c.pos[0])).size).toBe(10)
+    sides.add(came[0])
+  }
+  expect(sides.size).toBe(2)
 })
 
 test('strangers are left behind, and nobody goes for a creature that is gone', () => {

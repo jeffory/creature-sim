@@ -278,7 +278,7 @@ A save (`src/sim/save.ts`) is plain data: the settings, the food, every creature
 
 ## Introductions
 
-The player can send a creature to the other habitat, alone or with up to nine of its nearest relatives by scent. They keep their age, energy and wounds, and arrive close together at a random spot. Every creature carries a mark of the introduction its line came by, or none for natives, and passes it to its young. The mark only serves the story and the panel: no rule of life may read it. A spore of a newcomer's descendant hatches unmarked, so the share shown can be slightly low where spores are on.
+The player can send a creature to the other habitat, alone or with up to nine of its nearest relatives by scent. They keep their age, energy and wounds, and arrive spread out (at first, bunched together; see "Newcomers, spread out") at a random spot. Every creature carries a mark of the introduction its line came by, or none for natives, and passes it to its young. The mark only serves the story and the panel: no rule of life may read it. A spore of a newcomer's descendant hatches unmarked, so the share shown can be slightly low where spores are on.
 
 ### Are creatures suited to the water they evolved in?
 
@@ -398,7 +398,17 @@ A handful can also be plants, darters or buried food, in any habitat. Each kind 
 | Plants | Mouths | 26% | 3% | 14 of 20, **failed** | 1 |
 | Darters | Flagella | 4% | 5% | 5 of 20, **failed** | 0 |
 
-The population that died out on plants counts as a miss. Plants probably do favour mouths, and bodies were bigger too, but the bar was not met. Darters fail here as they do as an environment. All four kinds are offered, since they are fun to watch, but only buried food is said to make something evolve. The test ran in fast-forward only.
+The population that died out on plants counts as a miss. Plants probably do favour mouths, and bodies were bigger too, but the bar was not met. Darters fail here as they do as an environment. All four kinds are offered, since they are fun to watch, but only buried food is said to make something evolve.
+
+**In live too**, seeds 6461-6480, with the same bars and 20 runs of each. Buried food **passed**, 19 of 20: median 30% muscle against 1%. Plants **failed**, 7 of 20: 12% mouths against 2%, less than in fast-forward. None died out. Darters were not tried.
+
+## Newcomers, spread out
+
+Repeating the transplants after the rivalry correction (seeds 6501-6508), newcomers died out nearly everywhere, even in their own kind of water: better than outsiders in 34 of 96 comparisons, worse in 11, level in 51. As a control, ten creatures were put back into a copy of their own population, which they suit as well as anyone (`experiments/arrive.ts`, 32 populations, 12 repeats each, 150 s). Bunched together, as they arrived then, they kept 0.80 +/- 0.03 of their share. Spread out, they kept 1.03 +/- 0.04. Bunched newcomers compete with each other for the same food, more so since creatures got better at finding it.
+
+So newcomers now arrive spread out, all on one side of any glass. **Transplants again**, seeds 6521-6528, still an exploration: newcomers from the same kind of water did better than outsiders in 60 of 96 comparisons, worse in 11 and level in 25. Warm is the exception, where creatures from Shoals did better than strangers from Warm, as before. Chance still ends many lines: 10 newcomers are few, and even in their own water a line died out in 10 of 32 runs.
+
+**Hot springs**, seeds 6511-6520: the bar, set beforehand, was at least 40% of creatures beside a vent in 8 of 10 and none extinct. **Passed**, 10 of 10, at 45% to 63%.
 
 ## Tides
 
@@ -486,7 +496,7 @@ None of the 18 scenarios died out in five runs each (seeds 6101-6105). River and
 - **Tough garden passed**, 8 of 10: median 6.5 cells against 2.5, and 90 alive against 33. Mouths made up 31% of bodies against 4%, and flagella 4% against 39%.
 - **River failed**, 4 of 10. It ranged from 2 to 16 cells under either rule, so the survey had caught lucky runs.
 
-**Two earlier tests repeated** with their original bars, seeds 6301-6310. Both **passed**, 10 of 10. Tidal pools held 24% to 95% more creatures around low tide than around high. Seabed grew 14 to 27 points more muscle than Reef, and more kinds of body in 8 of 10. The vents and transplant experiments were not repeated.
+**Two earlier tests repeated** with their original bars, seeds 6301-6310. Both **passed**, 10 of 10. Tidal pools held 24% to 95% more creatures around low tide than around high. Seabed grew 14 to 27 points more muscle than Reef, and more kinds of body in 8 of 10. Vents and transplants were repeated later; see "Newcomers, spread out".
 
 ## Solid bodies
 
