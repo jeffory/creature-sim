@@ -52,3 +52,7 @@ It is written in TypeScript with [Three.js](https://threejs.org) for drawing and
 - `experiments/living.sh 2001` tests whether bodies grow in living water, and `experiments/formal.sh 201` whether warm and cold water shape different bodies. Each takes a few minutes and up to 20 processes. The number is the first random seed; choose one that has not been used before.
 
 Further reading: [design and results](docs/design.md), including the experiments that failed; the [glossary](GLOSSARY.md); the [decisions](docs/adr); and a [log of the latest round of work](docs/overnight.md).
+
+## Licence
+
+[MIT](LICENSE)
