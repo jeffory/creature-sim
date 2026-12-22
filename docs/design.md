@@ -402,6 +402,21 @@ The population that died out on plants counts as a miss. Plants probably do favo
 
 **In live too**, seeds 6461-6480, with the same bars and 20 runs of each. Buried food **passed**, 19 of 20: median 30% muscle against 1%. Plants **failed**, 7 of 20: 12% mouths against 2%, less than in fast-forward. None died out. Darters were not tried.
 
+## Fourth review
+
+A fourth reviewer looked at everything since the third: vents, feeding, tides, rivalry and newcomers. They found nothing that undermines a result, and eight smaller faults, all since fixed. Those in the simulation and the story, and the two weak tests, were fixed with tests that were seen to fail first. The rest was checked in a browser.
+
+- **Aiming ignored the tide**, so lightning at low tide often struck the air above the water.
+- **Changing the length of a tide, year or bloom jumped to another part of it**, and switching one on started it partway. Each now goes on from where it is, or starts at its beginning. Saves keep this.
+- **Long feeding was told as one moment at its end.** The chart now marks the whole time.
+- **Tab, Escape and the descriptions of the tools** did not do what the page said.
+- **Currents and vent motes were drawn above low water.**
+- **Loose food on one side of the glass used up the other side's room**, and a click that added nothing went unmentioned.
+- **Two tests hardly noticed the faults they were named after.**
+- **On a phone the food panel hid half the habitats.**
+
+Five scenarios gave exactly the same results before and after.
+
 ## Newcomers, spread out
 
 Repeating the transplants after the rivalry correction (seeds 6501-6508), newcomers died out nearly everywhere, even in their own kind of water: better than outsiders in 34 of 96 comparisons, worse in 11, level in 51. As a control, ten creatures were put back into a copy of their own population, which they suit as well as anyone (`experiments/arrive.ts`, 32 populations, 12 repeats each, 150 s). Bunched together, as they arrived then, they kept 0.80 +/- 0.03 of their share. Spread out, they kept 1.03 +/- 0.04. Bunched newcomers compete with each other for the same food, more so since creatures got better at finding it.

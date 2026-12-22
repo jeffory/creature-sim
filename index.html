@@ -11,7 +11,6 @@
 <div id="stage">
   <aside id="settings-left" class="settings" aria-labelledby="settings-left-title" hidden></aside>
   <div id="view">
-    <canvas id="scene" tabindex="-1" aria-label="Two habitats of water holding evolving creatures"></canvas>
     <div class="tag" id="tag-left"><b></b><span></span></div>
     <div class="tag" id="tag-right"><b></b><span></span></div>
     <div id="bar">
@@ -21,15 +20,17 @@
         <button data-mode="fast" aria-pressed="false">Fast-forward</button>
       </div>
       <div id="tools" role="group" aria-label="Your hand">
-        <button data-tool="feed" aria-pressed="false" aria-describedby="tool-help">Food</button>
-        <button data-tool="strike" aria-pressed="false" aria-describedby="tool-help">Lightning</button>
+        <button data-tool="feed" aria-pressed="false" aria-describedby="feed-does">Food</button>
+        <button data-tool="strike" aria-pressed="false" aria-describedby="strike-does">Lightning</button>
       </div>
     </div>
     <div id="hand" hidden>
       <label id="meals">Food to drop <select id="meal" aria-describedby="meal-does"></select></label>
       <p id="meal-does"></p>
-      <p id="tool-help">Click in the water to <span id="tool-does">strike</span>, or press Tab to reach it, then arrow keys, Page up or down, and Enter. Escape puts it away.</p>
+      <p id="tool-help">Click in the water to <span id="tool-does">strike</span>.<span class="keys"> Or press Tab until you reach it, then use the arrow keys, Page up or down, and Enter. Escape puts it away.</span></p>
     </div>
+    <span id="feed-does" hidden>Drops food where you point in the water.</span><span id="strike-does" hidden>Strikes where you point in the water.</span>
+    <canvas id="scene" tabindex="-1" aria-describedby="tool-help" aria-label="Two habitats of water holding evolving creatures"></canvas>
     <ul id="key" aria-label="Tissue colours"></ul>
     <aside id="creature" hidden><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
   </div>

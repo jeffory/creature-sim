@@ -145,7 +145,7 @@ function resumed(t: TankState, ok: boolean): void {
 
 const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
   picked: watch, used: (type, tank, pos) => { tell(tanks[tank], type === 'feed' ? { type, pos, meal: meal.value as Meal } : { type, pos }); keepSoon(tanks[tank]) },
-  dropped: () => { const b = tools.find(b => b.getAttribute('aria-pressed') === 'true'); takeUp(null); b?.focus() },
+  dropped: putDown,
 })
 function watch(tank: number, id: number): void {
   watching = id ? tank : -1
@@ -179,6 +179,8 @@ function takeUp(tool: Tool | null): void {
   get('tool-does').textContent = tool === 'feed' ? 'drop in food' : 'strike'
   top.setAiming(tool)
 }
+function putDown(): void { const b = tools.find(b => b.getAttribute('aria-pressed') === 'true'); takeUp(null); b?.focus() }
+for (const id of ['bar', 'hand']) get(id).addEventListener('keydown', e => { if (e.key === 'Escape') putDown() })
 for (const b of tools) b.onclick = () => takeUp(b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.tool as Tool)
 
 for (const t of TISSUE_ORDER) {

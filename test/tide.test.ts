@@ -35,7 +35,7 @@ for (const mode of ['live', 'fast'] as const) test(`plants left dry are out of r
     const h = tidal({ founders: 0, foodRate: 0, tide, tideLength: 1e6 })
     h.rules = { ...h.rules, mortal: false, fertile: false }
     h.time = 5e5; h.food = []
-    h.plants = Array.from({ length: 10 }, (_, i) => ({ pos: [14 + i, 9, 20] as Vec3, tough: 1.5 }))
+    h.plants = Array.from({ length: 10 }, (_, i) => ({ pos: [14 + i, 7, 20] as Vec3, tough: 1.5 }))
     for (let i = 0; i < 6; i++) { const c = born(i + 1, { ...ancestor(), genes: [mouth] }, 10, [14 + 2 * i, 6, 20]); while (!c.adult) c.growCell(); h.creatures.push(c) }
     const l = mode === 'live' ? new Live(h) : null, f = new FastForward(h, new AbilityCache())
     for (let t = 0; t < 40; t++) { for (const c of h.creatures) c.energy = 6; if (l) l.run(1); else f.step() }
@@ -44,6 +44,30 @@ for (const mode of ['live', 'fast'] as const) test(`plants left dry are out of r
   }
   expect(left(0.7)).toBe(10)
   expect(left(0)).toBeLessThan(3)
+})
+
+test('changing how long tides, years and blooms last does not jump to another part of them', () => {
+  const h = tidal({ season: 6, seasonLength: 1000, bloom: 0.8, bloomLength: 300 }), now = () => [h.surface, h.seasonal(), h.plenty()]
+  h.time = 10870
+  const before = now()
+  h.change({ tideLength: 420 }); h.change({ seasonLength: 1100 }); h.change({ bloomLength: 500 })
+  now().forEach((v, k) => expect(v).toBeCloseTo(before[k], 6))
+  const again = unpack(pack(h))
+  expect([again.surface, again.seasonal(), again.plenty()]).toEqual(now())
+  // From there each goes on at its new pace.
+  h.time += 420
+  expect(h.surface).toBeCloseTo(before[0], 6)
+})
+
+test('a tide, a year or blooms switched on later begin at their beginning', () => {
+  const h = new Habitat(TANK, 1)
+  h.time = 1130
+  h.change({ tide: 0.8 }); h.change({ season: 8 }); h.change({ bloom: 0.9 })
+  expect(h.surface).toBeCloseTo(20, 6)
+  expect(h.seasonal()).toBeCloseTo(0, 6)
+  expect(h.plenty()).toBeCloseTo(1, 6)
+  h.time += h.params.tideLength / 2
+  expect(h.surface).toBeCloseTo(4, 6)
 })
 
 test('low water is brighter at the floor, and a saved tide goes on where it was', () => {

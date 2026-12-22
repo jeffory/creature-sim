@@ -26,6 +26,7 @@ export interface SavedHabitat {
   food: Vec3[]
   plants: Plant[]
   darters: Darter[]
+  shifts?: Habitat['shifts']
 }
 
 export const packCreature = (c: Creature): SavedCreature => structuredClone({
@@ -33,9 +34,9 @@ export const packCreature = (c: Creature): SavedCreature => structuredClone({
 })
 
 export function pack(h: Habitat): SavedHabitat {
-  const { params, time, births, lines, eaten, caught, deaths, upheaval, past, food, plants, darters } = h
+  const { params, time, births, lines, eaten, caught, deaths, upheaval, past, food, plants, darters, shifts } = h
   const creatures = h.creatures.filter(c => !h.doomed.has(c.id)).map(packCreature)
-  return structuredClone({ version: VERSION, seed: h.seed, ...h.counters(), params, time, births, lines, eaten, caught, deaths, upheaval, creatures, past: [...past], food, plants, darters })
+  return structuredClone({ version: VERSION, seed: h.seed, ...h.counters(), params, time, births, lines, eaten, caught, deaths, upheaval, creatures, past: [...past], food, plants, darters, shifts })
 }
 
 /** Fills in whatever has been added to genomes since a save was made. */
@@ -58,6 +59,7 @@ export function unpack(saved: SavedHabitat): Habitat {
   h.past.splice(0, h.past.length, ...s.past.map(complete))
   Object.assign(h, { time: s.time, births: s.births, lines: s.lines ?? 0, eaten: s.eaten, caught: s.caught ?? 0, upheaval: s.upheaval, food: s.food, plants: s.plants ?? [], darters: s.darters ?? [] })
   Object.assign(h.deaths, s.deaths)
+  Object.assign(h.shifts, s.shifts)
   h.restore(s.nextId, s.dice)
   return h
 }

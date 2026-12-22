@@ -64,3 +64,27 @@ test('the story and the picture tell what kind of food was given', () => {
   expect(f.sand).toBe(true)
   expect(f.story.map(e => e.text)).toEqual([`You buried ${n} pieces of food.`, `You put in ${f.plants.length / 4} plants.`, `You let in ${f.darters.length / 7} darters.`, 'You dropped in 25 pieces of food.'])
 })
+
+test('loose food on one side of the glass leaves the other side its own room, and the story says when there is none', () => {
+  const s = new Session({ ...TANK, foodRate: 0, wall: true }, 1), h = (s as unknown as { habitat: Habitat }).habitat
+  h.food = []
+  for (let i = 0; i < 40; i++) s.feed([10, 10, 20])
+  expect(h.food.length).toBeLessThanOrEqual(TANK.maxFood)
+  expect(h.feed([30, 10, 20])).toBe(25)
+  s.feed([10, 10, 20]); s.feed([10, 10, 20])
+  const texts = s.frame().story.map(e => e.text)
+  expect(texts.filter(t => t === 'The water holds no more loose food.')).toHaveLength(1)
+})
+
+test('long feeding is told with its beginning, and one piece is one piece', () => {
+  const s = new Session({ ...TANK, foodRate: 0 }, 1), h = (s as unknown as { habitat: Habitat }).habitat
+  h.time = 600
+  for (let i = 0; i < 5; i++) { h.food = []; s.feed([10, 10, 10]); h.time += 20 }
+  const [only, ...rest] = s.frame().story
+  expect(rest).toEqual([])
+  expect(only).toMatchObject({ time: 680, since: 600, text: 'You dropped in 125 pieces of food.' })
+  h.time = 2000
+  h.food = Array.from({ length: 2 * TANK.maxFood - 1 }, () => [1, 1, 1])
+  s.feed([10, 10, 10])
+  expect(s.frame().story.at(-1)!.text).toBe('You dropped in 1 piece of food.')
+})

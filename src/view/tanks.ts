@@ -23,16 +23,22 @@ class Tank {
   private ring: THREE.Mesh
   private aim: THREE.Mesh
   private size: Vec3
+  /** Height of the water. */
+  surface: number
 
   constructor(size: Vec3, edge: string) {
     this.size = size
+    this.surface = size[1]
     this.scenery = new Scenery(size, edge)
     this.cells = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 0.96, 0.96), new THREE.MeshLambertMaterial(), MOST_CELLS)
     this.cells.setColorAt(0, COLOURS[0])
     this.food = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshLambertMaterial({ color: '#5a9a4a' }), MOST_FOOD)
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ color: '#17302f' }))
     this.aim = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#17302f', transparent: true, opacity: 0.12, depthWrite: false }))
-    this.aim.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.6), new THREE.MeshBasicMaterial({ color: '#17302f' })))
+    // The marker shows through plants and creatures, or it would be hard to find among them.
+    const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), new THREE.MeshBasicMaterial({ color: '#17302f', transparent: true, depthTest: false }))
+    marker.renderOrder = 1
+    this.aim.add(marker)
     this.cells.count = this.food.count = 0
     for (const m of [this.cells, this.food]) m.frustumCulled = false
     this.ring.visible = this.aim.visible = false
@@ -41,6 +47,7 @@ class Tank {
 
   show(f: Frame, camera: THREE.Camera): void {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1)
+    this.surface = f.surface
     const n = Math.min(MOST_CELLS, f.owners.length)
     for (let i = 0, o = 0; i < n; i++, o += CELL_STRIDE) {
       p.fromArray(f.cells, o); q.fromArray(f.cells, o + 3)
@@ -65,7 +72,7 @@ class Tank {
 
   /** The middle of the water that a line of sight passes through, or null if it misses. */
   within(ray: THREE.Ray): Vec3 | null {
-    const local = ray.clone().applyMatrix4(this.group.matrixWorld.clone().invert()), box = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(...this.size))
+    const local = ray.clone().applyMatrix4(this.group.matrixWorld.clone().invert()), box = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(this.size[0], this.surface, this.size[2]))
     const near = local.intersectBox(box, new THREE.Vector3())
     if (!near) return null
     const back = new THREE.Ray(local.at(1000, new THREE.Vector3()), local.direction.clone().negate()), far = back.intersectBox(box, new THREE.Vector3())
@@ -150,7 +157,7 @@ export class Tabletop {
       const hit = this.touched(this.sight(e.clientX, e.clientY))
       handlers.picked(hit?.tank ?? -1, hit?.id ?? 0)
     })
-    canvas.addEventListener('focus', () => { if (this.aiming && !this.aim) this.setAim({ tank: 0, pos: size.map(s => s / 2) as Vec3 }) })
+    canvas.addEventListener('focus', () => { if (this.aiming && !this.aim) this.setAim({ tank: 0, pos: [size[0] / 2, this.tanks[0].surface / 2, size[2] / 2] }) })
     canvas.addEventListener('keydown', e => { if (this.aiming && this.steer(e.key)) e.preventDefault() })
   }
 
@@ -177,6 +184,7 @@ export class Tabletop {
     if (axis === 0 && pos[0] < 0 && tank > 0) { tank--; pos[0] = this.size[0] }
     if (axis === 0 && pos[0] > this.size[0] && tank < this.tanks.length - 1) { tank++; pos[0] = 0 }
     pos[axis] = Math.min(this.size[axis], Math.max(0, pos[axis]))
+    pos[1] = Math.min(this.tanks[tank].surface, pos[1])
     this.setAim({ tank, pos })
     return true
   }
@@ -217,6 +225,8 @@ export class Tabletop {
 
   show(tank: number, f: Frame, light: number, acid: number): void {
     this.tanks[tank].show(f, this.camera)
+    // The aim follows a falling tide down.
+    if (this.aim?.tank === tank && this.aim.pos[1] > f.surface) this.setAim({ tank, pos: [this.aim.pos[0], f.surface, this.aim.pos[2]] })
     this.tanks[tank].scenery.show(f, light, acid, performance.now())
   }
 

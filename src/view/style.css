@@ -12,8 +12,9 @@ button, select, input { font: inherit; color: inherit; }
 
 #stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 #settings-left { grid-column: 1; } #view { grid-column: 2; } #settings-right { grid-column: 3; }
-#view { position: relative; min-height: 0; overflow: hidden; }
-#scene { position: absolute; display: block; width: 100%; height: 100%; touch-action: none; }
+#view { position: relative; isolation: isolate; min-height: 0; overflow: hidden; }
+/* Last in the order of the Tab key among the tools, but drawn behind them. */
+#scene { position: absolute; inset: 0 auto auto 0; z-index: -1; display: block; width: 100%; height: 100%; touch-action: none; }
 #bar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 8px; white-space: nowrap; }
 #time, #tools { display: flex; gap: 4px;  padding: 5px; background: var(--surface); border-radius: 12px; }
 #hand { position: absolute; left: 50%; bottom: 70px; translate: -50% 0; margin: 0; padding: 6px 14px; width: max-content; max-width: min(94%, 460px);
@@ -111,6 +112,8 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
   #time button, #tools button { padding: 7px 8px; }
   .bar { grid-template-columns: 74px 1fr 34px; }
 }
+@media (hover: none), (max-width: 520px) { #hand .keys { display: none; } #hand { padding: 5px 10px; font-size: 13px; } }
+@media (max-width: 380px) { #bar { gap: 4px; } #time, #tools { padding: 4px 2px; gap: 1px; } #time button, #tools button { padding: 7px 6px; } }
 @media (max-width: 520px) {
   #story { gap: 14px; } #story li { display: block; } #story time { display: block; font-size: 13px; }
   .panel header { flex-wrap: wrap; } .panel select { flex-basis: 100%; }

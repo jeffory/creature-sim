@@ -48,6 +48,7 @@ export class Scenery {
   private water: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private wall: THREE.Group
   private top: THREE.Mesh
+  private surface = Infinity
   private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
   private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
@@ -110,6 +111,7 @@ export class Scenery {
     this.wall.visible = f.wall
     const [w, h, d] = this.size
     for (const m of [this.water, this.glow]) { m.scale.y = f.surface / h; m.position.y = f.surface / 2 }
+    if (f.surface !== this.surface) { this.surface = f.surface; if (this.calm.matches) { this.rise(0); this.flow(0) } }
     this.top.visible = f.surface < h - 0.05
     this.top.position.set(w / 2, f.surface, d / 2)
     this.tint(f, acid)
@@ -197,7 +199,7 @@ export class Scenery {
     this.vents.forEach(([x, , z], v) => {
       for (let i = 0; i < MOTES; i++) {
         const k = quirk(x + i, z), t = (i / MOTES + now / 9000) % 1, a = k * 2 * Math.PI + 2 * t, r = 0.5 + 2.6 * t * k
-        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), PLUME_HEIGHT * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.65 * (1 - t) + 0.15)))
+        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), Math.min(PLUME_HEIGHT, this.surface) * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.65 * (1 - t) + 0.15)))
       }
     })
     this.motes.instanceMatrix.needsUpdate = true
@@ -205,12 +207,12 @@ export class Scenery {
 
   /** Streaks run with the current, longer and faster towards the surface. */
   private flow(now: number): void {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), [w, h, d] = this.size
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), [w, h, d] = this.size, top = Math.min(h, this.surface)
     for (let i = 0; i < this.streaks.count; i++) {
       const up = (i + 0.5) / STREAKS, speed = this.current * up, x = (quirk(i, 1) * w + speed * HASTE * now / 1000) % w
       // They fade in and out by width, so that none pops up at the edges.
       const long = (0.6 + 5 * speed) * Math.min(1, x / 4, (w - x) / 4)
-      this.streaks.setMatrixAt(i, m.compose(new THREE.Vector3(x, up * h, quirk(1, i) * d), q, new THREE.Vector3(Math.max(0.01, long), 1, 1)))
+      this.streaks.setMatrixAt(i, m.compose(new THREE.Vector3(x, up * top, quirk(1, i) * d), q, new THREE.Vector3(Math.max(0.01, long), 1, 1)))
     }
     this.streaks.instanceMatrix.needsUpdate = true
   }

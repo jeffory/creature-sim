@@ -162,8 +162,17 @@ export class Habitat {
     this.rng.state = rng; this.fate.state = fate
   }
 
+  /** How far each regular swing runs ahead of the clock, in radians, since settings were changed along the way. */
+  readonly shifts = { tide: 0, season: 0, bloom: 0 }
+
   /** Changes settings while time runs. */
   change(params: Partial<HabitatParams>): void {
+    // A swing given another length goes on from where it is, and one switched on starts at its beginning.
+    for (const [kind, length] of [['tide', 'tideLength'], ['season', 'seasonLength'], ['bloom', 'bloomLength']] as const) {
+      const was = this.params[length], will = params[length] ?? was, turns = 2 * Math.PI * this.time
+      if (!this.params[kind] && params[kind]) this.shifts[kind] = -turns / will
+      else if (will !== was) this.shifts[kind] = (this.shifts[kind] + turns / was - turns / will) % (2 * Math.PI)
+    }
     const { mutation, coldBlood, acid } = Object.assign(this.params, params)
     this.rules = { ...this.rules, mutation, coldBlood, acid: acid + this.now.acid }
   }
@@ -206,14 +215,14 @@ export class Habitat {
   /** Height of the water now. */
   get surface(): number {
     const { size, tide, tideLength } = this.params
-    return tide ? size[1] * (1 - tide * (1 - Math.cos(2 * Math.PI * this.time / tideLength)) / 2) : size[1]
+    return tide ? size[1] * (1 - tide * (1 - Math.cos(2 * Math.PI * this.time / tideLength + this.shifts.tide)) / 2) : size[1]
   }
 
   /** Whether the tide has left a point above the water. */
   dry(p: Vec3): boolean { return p[1] > this.surface }
 
   /** How much the season warms or cools the water now. */
-  seasonal(): number { return this.params.season * Math.sin(2 * Math.PI * this.time / this.params.seasonLength) }
+  seasonal(): number { return this.params.season * Math.sin(2 * Math.PI * this.time / this.params.seasonLength + this.shifts.season) }
 
   /** Temperature of open water at a height, away from any vent. */
   waterAt(y: number): number {
@@ -344,7 +353,8 @@ export class Habitat {
   /** A handful of food from the player, scattered round a point. Returns how many pieces the water still had room for. */
   feed(pos: Vec3, meal: Meal = 'loose'): number {
     if (meal !== 'loose') return this.serve(pos, meal)
-    const n = Math.max(0, Math.min(HANDFUL, 2 * this.params.maxFood - this.food.length)), right = this.rightOf(pos)
+    const { wall, maxFood } = this.params, right = this.rightOf(pos), there = wall ? this.food.filter(p => this.rightOf(p) === right).length : this.food.length
+    const n = Math.max(0, Math.min(HANDFUL, (wall ? 1 : 2) * maxFood - there))
     for (let i = 0; i < n; i++) {
       const p = pos.map(v => v + SPRINKLE * this.rng.gauss()) as Vec3
       this.keepInside(p)
@@ -387,7 +397,7 @@ export class Habitat {
   }
 
   /** How fast food arrives now, compared with its average. */
-  plenty(): number { return this.now.plenty * (1 + this.params.bloom * Math.sin(2 * Math.PI * this.time / this.params.bloomLength)) }
+  plenty(): number { return this.now.plenty * (1 + this.params.bloom * Math.sin(2 * Math.PI * this.time / this.params.bloomLength + this.shifts.bloom)) }
 
   addFood(seconds: number): void {
     const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants, sand, deepest, maxBuried, darters, swiftest, maxDarters } = this.params
