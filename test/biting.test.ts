@@ -95,3 +95,41 @@ test('swallowing works live, and weed shelters small prey there too', () => {
   expect(run([], 8)).toBeGreaterThan(2)
   expect(run([{ x: 7, z: 10, r: 5 }], 6)).toBe(0)
 })
+
+test('live hunting survives prey that die of other causes mid-chase', () => {
+  const h = new Habitat({ ...TANK, size: [24, 20, 24], founders: 0, biting: true, swallowing: true, strikes: 150 }, 2)
+  Object.assign(h, { nextId: 1000 })
+  for (let i = 0; i < 30; i++) {
+    const c = i % 2 ? grown(JAWS, i + 1, { hunt: 2, flee: 1, food: 1 }, { gape: 1 }) : grown(LEAF, i + 1, { flee: 1, food: 1 })
+    c.pos = h.anywhere(); c.energy = 4 + i % 9
+    h.creatures.push(c)
+  }
+  const l = new Live(h)
+  l.run(40)
+  l.dispose()
+  expect(h.deaths.starved + h.deaths.froze + h.deaths.struck).toBeGreaterThan(3)
+  expect(h.creatures.length).toBe(30 + h.births - Object.values(h.deaths).reduce((a, b) => a + b, 0))
+})
+
+test('fast-forward hunting survives prey that die of other causes while held', () => {
+  const h = new Habitat({ ...TANK, founders: 0, biting: true, strikes: 100 }, 2)
+  Object.assign(h, { nextId: 1000 })
+  for (let i = 0; i < 60; i++) { const c = grown(i % 2 ? JAWS : LEAF, i + 1, { hunt: 2, food: 1 }); c.pos = h.anywhere(); c.energy = 4 + i % 9; h.creatures.push(c) }
+  const f = new FastForward(h, new AbilityCache())
+  for (let t = 0; t < 200; t++) f.step()
+  expect(h.creatures.length).toBe(60 + h.births - Object.values(h.deaths).reduce((a, b) => a + b, 0))
+})
+
+test('restraint spares relatives in live time too', () => {
+  const run = (restraint: number) => {
+    const h = new Habitat({ ...TANK, size: [14, 14, 14], founders: 0, foodRate: 0, biting: true }, 1)
+    h.rules = { ...h.rules, mortal: false, fertile: false }; h.food = []
+    for (let i = 0; i < 12; i++) { const c = grown(i < 4 ? JAWS : LEAF, i + 1, { hunt: 2, restraint }, { scent: [1, 1, 1] }); c.pos = h.anywhere(); h.creatures.push(c) }
+    const l = new Live(h)
+    for (let t = 0; t < 20; t++) { for (const c of h.creatures) c.energy = c.id > 4 ? 40 : 15; l.run(1) }
+    l.dispose()
+    return h.creatures.reduce((s, c) => s + c.form.cells, 0)
+  }
+  expect(run(1)).toBe(4 * 3 + 8 * 9)
+  expect(run(0)).toBeLessThan(75)
+})

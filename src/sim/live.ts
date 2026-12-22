@@ -23,7 +23,10 @@ interface Actor {
   /** Who it is hunting, and how keenly; and the nearest creature it fears. */
   prey: Actor | null
   zeal: number
+  /** Two rolls, made anew every couple of seconds, that settle whether it feels like hunting and sparing relatives. */
+  mood: [number, number]
   threat: Actor | null
+  /** Dead or dying: others may still hold a reference to it, but must not touch its body. */
   gone: boolean
   wander: Vec3
   want: Vec3
@@ -48,7 +51,7 @@ export class Live {
   private enter(creature: Creature, pose?: Pose): void {
     this.actors.push({
       creature, swimmer: new Swimmer(this.world, creature.form, pose?.pos ?? creature.pos, pose?.rot),
-      target: null, plant: null, prey: null, zeal: 0, threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
+      target: null, plant: null, prey: null, zeal: 0, mood: [this.habitat.rng.next(), this.habitat.rng.next()], threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
     })
   }
 
@@ -97,7 +100,9 @@ export class Live {
   /** Picks out the nearest creature worth hunting and the nearest one to fear. */
   private sizeUp(a: Actor, p: Vec3, hidden: boolean): void {
     const { params: { swallowing, biting, weed } } = this.habitat, me = a.creature, reach = largestPrey(me)
-    const hunts = me.genome.instincts.hunt > 0 && me.form.mouths.length > 0 && me.chewing <= 0
+    const { hunt, food } = me.genome.instincts
+    if (this.habitat.rng.chance(0.1)) a.mood = [this.habitat.rng.next(), this.habitat.rng.next()]
+    const hunts = a.mood[0] * (hunt + food) < hunt && me.form.mouths.length > 0 && me.chewing <= 0
     let nearest = SENSE ** 2, feared = ALARM ** 2
     a.prey = a.threat = null
     for (const o of this.actors) {
@@ -106,9 +111,9 @@ export class Live {
       if (d >= nearest && d >= feared) continue
       if (weed.length && this.hidden(o) !== hidden) continue
       if (swallowing && d < feared && canSwallow(o.creature, me)) { feared = d; a.threat = o }
-      if (hunts && d < nearest && (biting || (swallowing && o.creature.form.cells <= reach))) { nearest = d; a.prey = o }
+      if (hunts && d < nearest && (biting || (swallowing && o.creature.form.cells <= reach)) && a.mood[1] < willingness(me.genome, o.creature.genome)) { nearest = d; a.prey = o }
     }
-    if (a.prey) a.zeal = me.genome.instincts.hunt * willingness(me.genome, a.prey.creature.genome)
+    if (a.prey) a.zeal = hunt
   }
 
   /** Swallows or bites the prey if a mouth touches it. */
@@ -181,9 +186,11 @@ export class Live {
     const { food, comfort, light } = c.genome.instincts
     const pull = hungry ? 1 : 0, chase = a.prey && !a.prey.gone && hungry ? a.zeal : 0, p = a.swimmer.position()
     const hunt = chase ? this.heading(p, a.prey!.swimmer.position()) : NOWHERE, away = fear > 1e-3 ? this.escape(a, p) : NOWHERE
-    const x = pull * food * to[0] + chase * hunt[0] + fear * away[0]
-    const y = pull * (food * to[1] + 3 * comfort * c.unease() + light) + chase * hunt[1] + fear * away[1]
-    const z = pull * food * to[2] + chase * hunt[2] + fear * away[2], size = Math.hypot(x, y, z)
+    // While it hunts, food can wait.
+    const forage = chase ? 0 : pull * food
+    const x = forage * to[0] + chase * hunt[0] + fear * away[0]
+    const y = forage * to[1] + pull * (3 * comfort * c.unease() + light) + chase * hunt[1] + fear * away[1]
+    const z = forage * to[2] + chase * hunt[2] + fear * away[2], size = Math.hypot(x, y, z)
     // Chewing creatures still swim for the next piece, but those with weak instincts hardly stir.
     a.drive = Math.min(1, pull * (food + 3 * comfort * Math.abs(c.unease()) + light) + chase + fear)
     if (size > 1e-6) a.want = [x / size, y / size, z / size]
@@ -211,7 +218,7 @@ export class Live {
     h.addFood(dt)
     const struck = h.storm(dt), sun = h.sunlight(h.creatures)
     for (const [i, a] of this.actors.entries()) {
-      if (struck.has(a.creature.id)) { a.swimmer.remove(); continue }
+      if (struck.has(a.creature.id)) { this.leave(a); continue }
       a.eaten += sun[i] * dt; a.creature.sunned += sun[i] * dt
       this.outlive(a, dt, survivors, newborn)
     }
@@ -220,11 +227,13 @@ export class Live {
     h.creatures = this.actors.map(a => a.creature)
   }
 
+  private leave(a: Actor): void { a.gone = true; a.swimmer.remove() }
+
   /** Applies the rules of life to one creature. */
   private outlive(a: Actor, dt: number, survivors: Actor[], newborn: Creature[]): void {
     const h = this.habitat
     const c = a.creature, s = a.swimmer, at = s.position(), from: Vec3 = [...at]
-    if (!s.audit()) { h.apply(c, { death: 'unsound' }); s.remove(); return }
+    if (!s.audit()) { h.apply(c, { death: 'unsound' }); this.leave(a); return }
     h.keepInside(at)
     if (h.params.weed.length && !fits(c)) outOfWeed(at, h.params.weed)
     if (at.some((v, k) => v !== from[k])) s.shift([at[0] - from[0], at[1] - from[1], at[2] - from[2]])
@@ -236,7 +245,7 @@ export class Live {
     a.eaten = 0
     const child = h.apply(c, outcome)
     if (child) newborn.push(child)
-    if (outcome.death) { s.remove(); return }
+    if (outcome.death) { this.leave(a); return }
     if (outcome.grew) this.reshape(a)
     survivors.push(a)
   }

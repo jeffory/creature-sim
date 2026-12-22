@@ -24,6 +24,11 @@ interface Zone {
   reaches: number[]
 }
 
+/** Prey is this much nearer than if creatures were scattered evenly, since families stay close; matched to live runs. */
+const KIN = 0.65
+/** Bites a creature can take in one second. */
+const MOST_BITES = 8
+
 /** How one creature spends a second: shares of its effort, and what it is after. */
 interface Plan {
   creature: Creature
@@ -63,6 +68,8 @@ export class FastForward {
   private habitat: Habitat
   private abilities: AbilityCache
   private newborn: Ability
+  /** Who each hunter bit last, and so still has within reach. */
+  private held = new Map<Creature, Creature>()
 
   constructor(habitat: Habitat, abilities: AbilityCache) {
     this.habitat = habitat
@@ -105,14 +112,22 @@ export class FastForward {
       if (!rng.chance(1 - Math.exp(-closing / p.distance))) continue
       if (!params.swallowing || !canSwallow(p.creature, p.prey)) {
         if (!params.biting) continue
-        const { gained, killed, cells } = bite(p.creature, p.prey, rng)
-        meals.set(p.creature, gained)
-        p.creature.chewing = p.creature.chewTime() * MOUTHFUL * Math.max(1, cells)
-        if (!killed) continue
+        // Once it has hold, it goes on biting for as long as a second and its appetite allow.
+        const c = p.creature
+        let gained = 0, killed = false
+        for (let bites = 0; bites < MOST_BITES && !killed && c.chewing < 1 && c.energy > 0 && c.energy + gained < 0.92 * c.form.store; bites++) {
+          const b = bite(c, p.prey, rng)
+          gained += b.gained; killed = b.killed
+          c.chewing += c.chewTime() * MOUTHFUL * Math.max(1, b.cells)
+          if (!c.form.mouths.length) break
+        }
+        meals.set(c, gained)
+        if (!killed) { this.held.set(c, p.prey); continue }
       } else {
         meals.set(p.creature, meal(p.prey))
         p.creature.chewing = p.creature.chewTime() * p.prey.form.cells
       }
+      this.held.delete(p.creature)
       eaten.add(p.prey)
       h.apply(p.prey, { death: 'eaten' })
     }
@@ -179,6 +194,10 @@ export class FastForward {
     const { creatures, params, rng } = this.habitat
     /** Chance that at least one of `count` scattered creatures is within a distance. */
     const near = (count: number, within: number, volume: number) => 1 - Math.exp(-count / volume * (4 / 3) * Math.PI * within ** 3)
+    if (this.held.size) {
+      const here = new Set(creatures)
+      for (const [hunter, prey] of this.held) if (!here.has(hunter) || !here.has(prey)) this.held.delete(hunter)
+    }
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
       const zone = sheltered && this.hidden(c) ? sheltered : open, { bySize, reaches, volume } = zone
@@ -194,11 +213,11 @@ export class FastForward {
         // Where biting is possible, anything is fair game, though bare bodies without a mouth can do nothing.
         const choice = params.biting ? (c.form.mouths.length ? bySize.length : 0) : count(bySize, o => o.form.cells <= reach)
         if (hungry && c.chewing <= 0 && choice && instincts.hunt > 0 && rng.chance(near(choice, SENSE, volume))) {
-          const prey = bySize[rng.int(choice)]
+          const held = this.held.get(c), prey = held && !(sheltered && this.hidden(held)) ? held : bySize[rng.int(choice)]
           if (prey !== c) {
             p.prey = prey
             hunt = instincts.hunt * willingness(c.genome, prey.genome)
-            p.distance = Math.max(0.5, Math.min(SENSE, NEAREST * (choice / volume) ** (-1 / 3)) - REACH)
+            p.distance = Math.max(0.5, Math.min(SENSE, prey === held ? 0 : KIN * NEAREST * (choice / volume) ** (-1 / 3)) - REACH)
           }
         }
       }

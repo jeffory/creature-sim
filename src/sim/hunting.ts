@@ -9,6 +9,8 @@ const GULP = 1.5
 const SLIP = 0.25
 /** Share of the prey's energy and substance that the hunter gains. */
 const YIELD = 0.9
+/** Share of what a bite tears off that reaches the stomach; the rest drifts away. */
+const SCRAPS = 0.6
 /** How near a creature that could swallow it must be to alarm another. */
 export const ALARM = 6
 /** How alike scents must be to pass for family. */
@@ -59,7 +61,7 @@ export function bite(hunter: Creature, prey: Creature, rng: Rng): { gained: numb
   const juice = Math.max(0, prey.energy) * torn / cells
   prey.energy -= juice
   prey.lose(torn)
-  return { gained: YIELD * (flesh + juice), killed: false, cells: torn }
+  return { gained: SCRAPS * (flesh + juice), killed: false, cells: torn }
 }
 
 /** Seconds that a mouthful of one cell takes, relative to a piece of drifting food. */
