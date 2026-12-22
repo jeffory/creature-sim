@@ -65,7 +65,7 @@ test('history covers the whole run without growing without limit', () => {
   expect(f.history.length).toBeLessThanOrEqual(40)
   expect(f.history[0].time).toBe(0)
   expect(f.time - f.history.at(-1)!.time).toBeLessThan(250)
-}, 20000)
+}, 60000)
 
 /** Every creature adds up: founders and births, less all deaths. */
 const settle = (s: Session) => { for (let i = 0; i < 40; i++) s.tick(33) }

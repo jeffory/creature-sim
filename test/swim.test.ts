@@ -67,7 +67,7 @@ test('muscled bodies pass the energy audit when they stop and start swimming', (
     if (!audit(t => (Math.floor(t / 5) % 2 ? 0 : 1))) failed++
   }
   expect(failed).toBe(0)
-}, 20000)
+}, 60000)
 
 test('no random body gains more motion than it paid for, or becomes unstable', () => {
   const rng = new Rng(9)

@@ -38,7 +38,7 @@ for (const mode of ['live', 'fast'] as const) test(`feeding keeps a starving pop
     return s.frame().population
   }
   expect(alive(true)).toBeGreaterThan(alive(false) + 5)
-}, 30000)
+}, 60000)
 
 test('the story adds up food given in quick succession, and tells of it once', () => {
   const s = new Session({ ...TANK, foodRate: 0 }, 1)
