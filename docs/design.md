@@ -338,3 +338,34 @@ At 3 deep per muscle cell, muscle did not evolve: one cell reached only the poor
 **Seabed against Reef**, exploration, seeds 3021–3030. Five earlier runs had suggested 18% muscle and more variety than Reef. Ten fresh ones did not bear that out: median muscle 5% against 3%, and 10.0 kinds of body against 10.6. Muscle passed 20% in 3 of 10 runs, and in none of Reef's.
 
 **Both speeds**, seeds 3031–3033, twelve creatures sharing the food. When all food was in sand, fast-forward found 0.39 to 0.54 of what live did, against 0.52 to 0.61 for drifting food in the same crowded setting. So fast-forward understates digging, most of all for bodies with a lot of muscle.
+
+## Food in both speeds, corrected
+
+Fast-forward used one fixed factor for rivalry over food, tuned on crowds. Compared with live over 24 combinations of body, crowd and supply (`experiments/agree-crowd.ts`), it found about half as much food as live where creatures were few and food was plentiful. Three things were wrong:
+
+1. **Rivalry depends on rivals.** Working back from live runs, creatures travel no further than geometry predicts when alone, and up to six times as far in a starving crowd. The factor now rises with the rivals near each piece of food, each weighed by how fast it goes for food and whether it could take it.
+2. **Chewing overlaps with swimming.** In live, creatures make for the next piece while they chew.
+3. **A second urge bends a course instead of slowing it.** In live, a creature drawn to light as strongly as to food is pinned to the surface and eats nothing. Fast-forward had fed it almost normally (`experiments/agree-urges.ts`).
+
+Results on fresh seeds. The first two rows were measured after changes 1 and 2, the third after all three.
+
+| Check | Fast-forward as a share of live |
+|---|---|
+| Alike creatures, 22 of 24 combinations, seeds 3071–3073 | 0.95 to 1.12 |
+| The other two, with 6 creatures and little food | 1.32 and 1.44 |
+| Settled populations, medians of 12, seeds 4401–4412 | plain 1.05, living 0.87, dim 1.02 |
+
+`agree-food.ts` now leaves out the first half minute, in which live eats down what fast-forward left lying. Its earlier figures, in "Review and repeats", included that surplus.
+
+**Everything repeated with the corrected fast-forward**, with the same criteria as before:
+
+| Experiment | Seeds | Result |
+|---|---|---|
+| Living water makes bodies grow | 4001–4020 | **Passed**, 19 of 20, none died out |
+| Warm and cold water shape bodies differently | 4101–4140 | **Passed**, 20 of 20 and 20 of 20 |
+| Sand makes muscle evolve | 4301–4320 | **Passed**, 20 of 20, none died out |
+| Darters make swimming evolve | 4201–4220 | **Failed**, 7 of 20 (15 needed), none died out |
+
+After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320). Swimming now evolves without darters: flagella are 42% of the body in plain water, against 8% before. Darters raised that in all 20 pairs, to a median of 52%, but in 13 of them by less than the 10 points required. So the earlier passes held only because fast-forward had undervalued swimming.
+
+**Transplants**, seeds 4601–4608: newcomers from the same kind of water did better than outsiders in 50 of 96 comparisons, worse in 13 and level in 33. That is weaker than the 67, 6 and 23 found before. In Warm, creatures from Shoals did better than strangers from Warm.

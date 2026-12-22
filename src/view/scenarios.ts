@@ -22,7 +22,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'unsettled', name: 'Unsettled', about: 'A food web struck by one upheaval after another: cold snaps, famines, feasts, storms and worse.', params: { ...LIVING, upheavals: 4, spores: 5 } },
   { id: 'reef', name: 'Reef', about: 'Plenty of everything: light, plants, darters and each other. Many ways to live, side by side.', params: { ...LIVING, light: 0.2, plants: 0.3, darters: 0.3, foodRate: 12, spores: 3 } },
   { id: 'seabed', name: 'Seabed', about: 'As rich as a reef, over deep sand. The best of what lies buried takes a lot of muscle to reach.', params: { ...LIVING, light: 0.2, plants: 0.2, sand: 0.3, deepest: 60, darters: 0.2, foodRate: 12, spores: 3 } },
-  { id: 'shoals', name: 'Shoals', about: 'Half the food flees, and the fastest of it is the richest. Whatever can swim eats best.', params: { darters: 0.5, foodRate: 9 } },
+  { id: 'shoals', name: 'Shoals', about: 'Half the food flees, and the fastest of it is the richest.', params: { darters: 0.5, foodRate: 9 } },
   { id: 'dunes', name: 'Dunes', about: 'Half the food lies buried in sand, and only muscle can dig it out. The deepest is the richest.', params: { sand: 0.5, foodRate: 9 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
