@@ -1,10 +1,11 @@
-import type { Habitat } from '../sim/habitat.ts'
+import type { Habitat, Meal } from '../sim/habitat.ts'
 import type { Creature } from '../sim/life.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import type { Upheaval } from '../sim/upheaval.ts'
 
 /** Handfuls of food less than this many seconds apart count as one feeding. */
-const FEEDING = 60, FED = /^You dropped in (\d+) pieces of food\.$/
+const FEEDING = 60
+const FED: Record<Meal, [string, string]> = { loose: ['You dropped in ', ' pieces of food.'], plants: ['You put in ', ' plants.'], darters: ['You let in ', ' darters.'], buried: ['You buried ', ' pieces of food.'] }
 /** `cause` marks what was done to a habitat, rather than what came of it. If that went on for a while, it began at `since`. */
 export interface Entry { time: number; text: string; cause?: boolean; since?: number }
 export type Living = 'light' | 'prey' | 'food'
@@ -99,11 +100,12 @@ export class Chronicle {
   struck(h: Habitat, killed: number): void { this.cause(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }
 
   /** Handfuls given in quick succession are told as one. */
-  fed(h: Habitat, pieces: number): void {
-    const last = this.entries.at(-1), before = last && h.time - last.time < FEEDING ? Number(FED.exec(last.text)?.[1] ?? 0) : 0
+  fed(h: Habitat, pieces: number, meal: Meal = 'loose'): void {
+    const [start, end] = FED[meal], last = this.entries.at(-1)
+    const before = last && h.time - last.time < FEEDING && last.text.startsWith(start) ? Number(last.text.slice(start.length, -end.length)) : 0
     if (!pieces) return
     if (before) this.entries.pop()
-    this.cause(h, `You dropped in ${before + pieces} pieces of food.`)
+    this.cause(h, start + (before + pieces) + end)
   }
 
   private cause(h: Habitat, text: string, since?: number): void { this.add(h, text, { cause: true, ...(since === undefined ? {} : { since }) }) }

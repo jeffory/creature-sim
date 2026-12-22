@@ -55,3 +55,12 @@ test('the story adds up food given in quick succession, and tells of it once', (
   s.feed([10, 10, 10])
   expect(s.frame().story).toHaveLength(3)
 })
+
+test('the story and the picture tell what kind of food was given', () => {
+  const s = new Session({ ...TANK, foodRate: 0 }, 1)
+  expect(s.frame().sand).toBe(false)
+  s.feed([10, 10, 10], 'buried'); s.feed([10, 10, 10], 'buried'); s.feed([10, 10, 10], 'plants'); s.feed([10, 10, 10], 'darters'); s.feed([10, 10, 10])
+  const f = s.frame(), n = f.buried.length / 3
+  expect(f.sand).toBe(true)
+  expect(f.story.map(e => e.text)).toEqual([`You buried ${n} pieces of food.`, `You put in ${f.plants.length / 4} plants.`, `You let in ${f.darters.length / 7} darters.`, 'You dropped in 25 pieces of food.'])
+})

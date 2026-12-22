@@ -2,7 +2,7 @@ import type { Upheaval } from '../sim/upheaval.ts'
 import type { Vec3 } from '../sim/growth.ts'
 import type { Touch } from '../sim/handling.ts'
 import type { SavedCreature } from '../sim/save.ts'
-import type { HabitatParams } from '../sim/habitat.ts'
+import type { HabitatParams, Meal } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
 import { type Frame, type Mode, type SavedSession, Session } from './session.ts'
 
@@ -20,7 +20,8 @@ export type ToWorker =
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
   | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
-  | { type: 'strike' | 'feed'; pos: Vec3 }
+  | { type: 'strike'; pos: Vec3 }
+  | { type: 'feed'; pos: Vec3; meal: Meal }
   | { type: 'upheave'; kind: Upheaval }
 
 const FRAME_MS = 33
@@ -58,7 +59,7 @@ function handle(m: ToWorker): void {
     case 'change': session?.change(m.params, m.weed); break
     case 'upheave': session?.upheave(m.kind); break
     case 'strike': session?.strike(m.pos); break
-    case 'feed': session?.feed(m.pos)
+    case 'feed': session?.feed(m.pos, m.meal)
   }
 }
 

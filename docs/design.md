@@ -384,7 +384,21 @@ The player can drop a handful of 25 pieces round a point, at any speed or while 
 - **Numbers, passed**, 20 of 20: at least 30% more alive when fed. Median 28 against 15.
 - **Place, passed**, 20 of 20: creatures lived 6 to 7 units higher when fed at the surface than on the floor, in water 20 deep.
 
-So feeding rescues and herds a population, but is not a tool for breeding. Selection seems weak because the food is ordinary: any body that can eat what drifts by can eat a handful.
+So loose food rescues and herds a population, but is not a tool for breeding. Selection seems weak because the food is ordinary: any body that can eat what drifts by can eat a handful.
+
+### A choice of food
+
+A handful can also be plants, darters or buried food, in any habitat. Each kind holds about the same energy, 125 on average, and is drawn from the same mix as in nature: mostly easy, with a few hard and rich pieces. Nothing about mutation changes. Plants and buried food never land under weed. The water holds twice the usual limit, and past that the oldest of that kind on that side makes room.
+
+**Formal test**, seeds 6441-6460, `experiments/feed.ts`: lean Warm water (1.5 pieces a second), a handful every 20 s for 40 minutes, dropped all over. Each kind was compared with the same energy in loose food. The bars, set beforehand after exploring on seeds 6431-6434, were at least 10 points more of the matching tissue in 15 of 20, and at most 2 populations extinct.
+
+| Food | Tissue | Median | With loose food | Pairs that met the bar | Extinct |
+|---|---|---|---|---|---|
+| Buried | Muscle | 36% | 3% | 20 of 20, **passed** | 0 |
+| Plants | Mouths | 26% | 3% | 14 of 20, **failed** | 1 |
+| Darters | Flagella | 4% | 5% | 5 of 20, **failed** | 0 |
+
+The population that died out on plants counts as a miss. Plants probably do favour mouths, and bodies were bigger too, but the bar was not met. Darters fail here as they do as an environment. All four kinds are offered, since they are fun to watch, but only buried food is said to make something evolve. The test ran in fast-forward only.
 
 ## Tides
 

@@ -1,6 +1,6 @@
 import type { Touch } from '../sim/handling.ts'
 import type { Death } from '../sim/life.ts'
-import { TANK } from '../sim/habitat.ts'
+import { type Meal, TANK } from '../sim/habitat.ts'
 import { keep, type Kept, matches, readKept } from './keeping.ts'
 import { SettingsPanel, type TankSettings } from './panel.ts'
 import { DEFAULT_PAIR, paramsOf, type Scenario, scenario, SCENARIOS } from './scenarios.ts'
@@ -144,7 +144,7 @@ function resumed(t: TankState, ok: boolean): void {
 }
 
 const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
-  picked: watch, used: (type, tank, pos) => { tell(tanks[tank], { type, pos }); keepSoon(tanks[tank]) },
+  picked: watch, used: (type, tank, pos) => { tell(tanks[tank], type === 'feed' ? { type, pos, meal: meal.value as Meal } : { type, pos }); keepSoon(tanks[tank]) },
   dropped: () => { const b = tools.find(b => b.getAttribute('aria-pressed') === 'true'); takeUp(null); b?.focus() },
 })
 function watch(tank: number, id: number): void {
@@ -160,10 +160,22 @@ for (const b of buttons) b.onclick = () => {
   buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
   readyHands()
 }
+/** What each kind of food asks of a body. */
+const MEALS: Record<Meal, [string, string]> = {
+  loose: ['Loose food', 'Anyone with a mouth can eat it.'],
+  plants: ['Plants', 'Tougher ones take a big body or strong mouths.'],
+  buried: ['Buried food', 'Only muscle can dig it out. Keep burying it, and muscle evolves.'],
+  darters: ['Darters', 'They flee, and only the quick catch the fastest.'],
+}
+const meal = get<HTMLSelectElement>('meal')
+for (const [k, [name]] of Object.entries(MEALS)) meal.add(new Option(name, k))
+meal.onchange = () => { get('meal-does').textContent = MEALS[meal.value as Meal][1] }
+meal.onchange(new Event('change'))
 const tools = [...document.querySelectorAll<HTMLButtonElement>('#tools button')]
 function takeUp(tool: Tool | null): void {
   for (const b of tools) b.setAttribute('aria-pressed', String(b.dataset.tool === tool))
-  get('tool-help').hidden = !tool
+  get('hand').hidden = !tool
+  get('meals').hidden = get('meal-does').hidden = tool !== 'feed'
   get('tool-does').textContent = tool === 'feed' ? 'drop in food' : 'strike'
   top.setAiming(tool)
 }
@@ -270,9 +282,9 @@ function drawCreature(d: Details | null, t?: TankState): void {
   ]
   if (params.light) rows.push(['Drawn to light', d.instincts.light.toFixed(1)])
   if (params.current) rows.push(['Swims upstream', d.instincts.upstream.toFixed(1)])
-  if (params.plants) rows.push(['Tears plants up to', d.tears ? `${d.tears.toFixed(0)} tough` : 'None'])
-  if (params.sand) rows.push(['Digs down to', d.digs ? `${d.digs.toFixed(0)} deep` : 'Cannot dig'])
-  if (params.darters) rows.push(['Can catch darters up to', `speed ${(100 * d.outruns).toFixed(0)}`])
+  if (params.plants || t.frame!.plants.length) rows.push(['Tears plants up to', d.tears ? `${d.tears.toFixed(0)} tough` : 'None'])
+  if (params.sand || t.frame!.buried.length) rows.push(['Digs down to', d.digs ? `${d.digs.toFixed(0)} deep` : 'Cannot dig'])
+  if (params.darters || t.frame!.darters.length) rows.push(['Can catch darters up to', `speed ${(100 * d.outruns).toFixed(0)}`])
   if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
   // The button is never rebuilt, so a press cannot be lost between updates.
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`

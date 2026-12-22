@@ -3,7 +3,7 @@ import { FastForward } from '../sim/fast.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { Vec3 } from '../sim/growth.ts'
 import { bully, pet, type Touch } from '../sim/handling.ts'
-import { Habitat, type HabitatParams } from '../sim/habitat.ts'
+import { Habitat, type HabitatParams, type Meal } from '../sim/habitat.ts'
 import type { Creature, Death } from '../sim/life.ts'
 import { largestPrey, relatedness } from '../sim/hunting.ts'
 import { Live } from '../sim/live.ts'
@@ -140,7 +140,7 @@ export class Session {
   }
 
   /** A handful of food from the player. */
-  feed(pos: Vec3): void { this.chronicle.fed(this.habitat, this.habitat.feed(pos)) }
+  feed(pos: Vec3, meal: Meal = 'loose'): void { this.chronicle.fed(this.habitat, this.habitat.feed(pos, meal), meal) }
 
   /** The player's hand on one creature, which needs time to pass at watching speed. */
   handle(id: number, touch: Touch): void {
@@ -226,7 +226,7 @@ export class Session {
       livings: livings(h), newcomers: views.filter(v => v.creature.line).length / Math.max(1, views.length), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
-      plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0, buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
+      plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0 || h.plants.some(p => p.buried), buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       water: h.waterAt(h.surface / 2), plenty: h.plenty(),
       story: this.chronicle.entries, history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
@@ -242,7 +242,7 @@ export class Session {
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
       mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
-      swallows: Math.floor(largestPrey(c)), tears: pull(c), digs: dig(c), outruns: this.habitat.params.darters ? MARGIN * this.abilities.now(c).speed : 0,
+      swallows: Math.floor(largestPrey(c)), tears: pull(c), digs: dig(c), outruns: this.habitat.params.darters || this.habitat.darters.length ? MARGIN * this.abilities.now(c).speed : 0,
     }
   }
 }

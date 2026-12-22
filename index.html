@@ -25,7 +25,11 @@
         <button data-tool="strike" aria-pressed="false" aria-describedby="tool-help">Lightning</button>
       </div>
     </div>
-    <p id="tool-help" hidden>Click in the water to <span id="tool-does">strike</span>, or press Tab to reach it, then arrow keys, Page up or down, and Enter. Escape puts it away.</p>
+    <div id="hand" hidden>
+      <label id="meals">Food to drop <select id="meal" aria-describedby="meal-does"></select></label>
+      <p id="meal-does"></p>
+      <p id="tool-help">Click in the water to <span id="tool-does">strike</span>, or press Tab to reach it, then arrow keys, Page up or down, and Enter. Escape puts it away.</p>
+    </div>
     <ul id="key" aria-label="Tissue colours"></ul>
     <aside id="creature" hidden><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
   </div>

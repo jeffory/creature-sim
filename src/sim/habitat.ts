@@ -90,7 +90,9 @@ const PLOT = 8
 /** How far a vent's heat reaches, how widely its food scatters, and the share of all food that rises from vents. */
 export const MOST_VENTS = 4
 const PLUME = 5, SCATTER = 3.5, VENTED = 0.5
-/** Pieces of food in one handful, and how widely they scatter. */
+/** What a player can drop in: loose food for anyone, or food that takes strong mouths, speed or muscle to get at. */
+export type Meal = 'loose' | 'plants' | 'darters' | 'buried'
+/** Pieces of loose food in one handful, and how widely they scatter. Handfuls of other kinds hold about as much energy. */
 const HANDFUL = 25
 export const SPRINKLE = 2.5
 /** Distance over which warm and cold water blend where no wall parts them. */
@@ -340,13 +342,37 @@ export class Habitat {
   smite(pos: Vec3): void { for (const id of this.strike(pos)) this.doomed.add(id) }
 
   /** A handful of food from the player, scattered round a point. Returns how many pieces the water still had room for. */
-  feed(pos: Vec3): number {
+  feed(pos: Vec3, meal: Meal = 'loose'): number {
+    if (meal !== 'loose') return this.serve(pos, meal)
     const n = Math.max(0, Math.min(HANDFUL, 2 * this.params.maxFood - this.food.length)), right = this.rightOf(pos)
     for (let i = 0; i < n; i++) {
       const p = pos.map(v => v + SPRINKLE * this.rng.gauss()) as Vec3
       this.keepInside(p)
       this.keepToSide(p, right)
       this.food.push(p)
+    }
+    return n
+  }
+
+  /** A handful that takes some getting. As in nature most of it is easy, and the hardest is rare and rich. The oldest makes room if there is too much. */
+  private serve(at: Vec3, meal: Exclude<Meal, 'loose'>): number {
+    const { foodEnergy, toughest, deepest, swiftest, maxPlants, maxBuried, maxDarters, weed } = this.params, right = this.rightOf(at), buried = meal === 'buried'
+    const each = meal === 'darters' ? averageDarter(swiftest) : averagePlant(buried ? deepest : toughest), n = Math.round(HANDFUL * foodEnergy / each)
+    const makeRoom = <T>(all: T[], alike: (x: T) => boolean, most: number) => { if (all.filter(alike).length >= (this.params.wall ? 1 : 2) * most) all.splice(all.findIndex(alike), 1) }
+    for (let i = 0; i < n; i++) {
+      let pos = at.map(v => v + SPRINKLE * this.rng.gauss()) as Vec3
+      const settle = () => { this.keepInside(pos); this.keepToSide(pos, right) }
+      settle()
+      if (meal === 'darters') {
+        makeRoom(this.darters, d => !this.parted(d.pos, pos), maxDarters)
+        this.darters.push({ pos, speed: swiftness(swiftest, this.rng), way: anyWay(this.rng) })
+        continue
+      }
+      if (weed.length) { outOfWeed(pos, weed); settle() }
+      for (let k = 0; k < 50 && inWeed(pos, weed); k++) { pos = this.clear(); settle() }
+      if (buried) pos[1] = 0
+      makeRoom(this.plants, p => !!p.buried === buried && !this.parted(p.pos, pos), buried ? maxBuried : maxPlants)
+      this.plants.push(buried ? { pos, tough: toughness(deepest, this.rng), buried } : { pos, tough: toughness(toughest, this.rng) })
     }
     return n
   }
