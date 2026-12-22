@@ -376,7 +376,15 @@ After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320
 
 ## Feeding by hand
 
-The player can drop a handful of 25 pieces round a point, at any speed or while paused. It is ordinary drifting food, so all the usual rules apply: a wide mouth wastes part of it, weed shelters it, currents carry it off and glass keeps it on its side. The water holds at most twice the usual limit of drifting food. While it is above the usual limit, no drifting food arrives by itself. How feeding steers evolution has not been tested.
+The player can drop a handful of 25 pieces round a point, at any speed or while paused. It is ordinary drifting food, so all the usual rules apply: a wide mouth wastes part of it, weed shelters it, currents carry it off and glass keeps it on its side. The water holds at most twice the usual limit of drifting food. While it is above the usual limit, no drifting food arrives by itself.
+
+**Does it steer evolution?** Not that we have seen (`experiments/feed.ts`, a handful every 20 s for 40 minutes, in fast-forward). Exploration in Warm, lean Warm and Reef (seeds 6401-6405) gave one lead: in lean water (1.5 pieces a second), always feeding at one spot by the surface seemed to favour tails. Formal test on seeds 6411-6430, with the bars set beforehand at 15 of 20:
+
+- **Tails, failed**, 4 of 20: at least 10 points more when fed at one spot than all over. The lead was chance.
+- **Numbers, passed**, 20 of 20: at least 30% more alive when fed. Median 28 against 15.
+- **Place, passed**, 20 of 20: creatures lived 6 to 7 units higher when fed at the surface than on the floor, in water 20 deep.
+
+So feeding rescues and herds a population, but is not a tool for breeding. Selection seems weak because the food is ordinary: any body that can eat what drifts by can eat a handful.
 
 ## Tides
 
