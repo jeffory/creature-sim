@@ -82,6 +82,18 @@ _Avoid_: Plant, vegetation
 Eating another living creature whole, possible only when it is clearly smaller.
 _Avoid_: Attack, bite, combat
 
+**Biting**:
+Tearing cells off another living creature. The wounded creature can survive and regrow them.
+_Avoid_: Swallowing (which is whole), combat
+
+**Cold Blood**:
+The ability to let the body cool and live more slowly, instead of spending energy to stay warm. How warm a creature keeps itself is inherited.
+_Avoid_: Hibernation, cold-blooded species
+
+**Spore**:
+A dormant copy of a creature from a habitat's past that may hatch at any time, even after extinction.
+_Avoid_: Egg, seed (which is a habitat's random history), respawn
+
 **Gape**:
 How wide a creature's mouth opens, which is inherited. A wide gape swallows bigger prey but wastes drifting food.
 _Avoid_: Mouth size, bite, jaw
@@ -107,6 +119,22 @@ _Avoid_: Disaster, attack
 **Weed**:
 Clumps rooted in a habitat that only the smallest creatures can enter, sheltering them and the food inside. It is scenery, neither eaten nor evolving.
 _Avoid_: Flora (which is food), plant, cover
+
+**Tough Plant**:
+Flora that only a strong enough body can tear loose. The tougher it is, the more energy it holds.
+_Avoid_: Weed (which is shelter), tree
+
+**Vent**:
+A hot spring in the floor that warms the water near it and from which food rises.
+_Avoid_: Volcano, heater
+
+**Bloom**:
+A spell of plentiful food, followed by a scarce one.
+_Avoid_: Season (which changes temperature), harvest
+
+**Living Water**:
+A habitat with cold blood, light, tough plants and biting, where creatures can make a living in several ways.
+_Avoid_: Food web (the name of a scenario)
 
 **Scenario**:
 A named starting point that sets a habitat's conditions in one pick. Its conditions can still be changed afterwards.

@@ -44,7 +44,7 @@ export class Scenery {
   private blast = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, depthWrite: false }))
   private bolt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshBasicMaterial({ color: '#fffdf0', transparent: true }), BOLT)
   private rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#6b5a52' }), MOST_VENTS * ROCKS)
-  private motes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ff9a4d', transparent: true, opacity: 0.55, depthWrite: false }), MOST_VENTS * MOTES)
+  private motes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#fff1d6', transparent: true, opacity: 0.8, depthWrite: false }), MOST_VENTS * MOTES)
   private vents: readonly Vec3[] = []
   private size: Vec3
   private planted = ''
@@ -123,7 +123,7 @@ export class Scenery {
     this.vents.forEach(([x, , z], v) => {
       for (let i = 0; i < MOTES; i++) {
         const k = quirk(x + i, z), t = (i / MOTES + now / 9000) % 1, a = k * 2 * Math.PI + 2 * t, r = 0.5 + 2.6 * t * k
-        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), PLUME_HEIGHT * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.5 * (1 - t) + 0.08)))
+        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), PLUME_HEIGHT * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.65 * (1 - t) + 0.15)))
       }
     })
     this.motes.instanceMatrix.needsUpdate = true

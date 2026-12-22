@@ -85,7 +85,8 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 
 ## Open risks
 
-- **Bodies stay tiny.** In the prototype, evolved bodies settle at 2 to 4 cells, because size has costs and little benefit. Something must reward bigger, more complex bodies before the game is interesting; swallowing was tried and is not enough (see below).
+- **Bodies stay tiny: solved in living water, not in plain water.** With cold blood, light, tough plants and biting, bodies reach about 12 cells (see [Living water](#living-water-passed)). In plain water they still settle at 2 to 4 cells.
+- **Few populations split into kinds.** Different ways of living do coexist, but nothing stops lineages mixing across a habitat, so separate species are rare.
 - **Muscle rarely evolves.** Muscle-driven swimming works and can be evolved when selected for directly, but flagella are an easier first step.
 - **Creatures pass through each other.** Collisions are not simulated yet, and they will cost speed.
 
@@ -157,3 +158,26 @@ Gape also changed how mutation works in every habitat, so the warm/cold experime
 Included: water, temperature, food, growth, swimming, both speeds and plain visuals. Excluded: combat, sand, handling, discoveries and saves.
 
 If the claim fails, evolution is fixed before any game is built around it.
+
+## Living water: passed
+
+2026-12-23, fast-forward (`experiments/living.sh`). Living water adds four things to plain water: creatures may let their blood run cool, light feeds leaves, half the food grows as tough plants, and creatures can bite pieces off each other. The question and limits were the same as for swallowing: at least double the size of plain water in 15 of 20 pairs, and at most 2 of 20 extinct. Spores were off, because they would hide extinctions.
+
+| Seeds | Rules | Doubled | Extinct | Verdict |
+|---|---|---|---|---|
+| 1001–1020 | Fast-forward hunting far too gentle compared with live | 20 | 0 | Void |
+| 1301–1320 | Hunting matched to live; founders do not hunt | 18 | 2 | Passed, then superseded |
+| 1401–1420 | Food, prey and shade local instead of averaged | 15 | 4 | **Failed** |
+| 1801–1820 | Overheating flaw fixed; light raised from 0.2 to 0.3 | 20 | 0 | **Passed** |
+
+- Only the last row describes the current rules. The median population averaged 12.4 cells against 1.9 in plain water, and bodies grew 3 to 11 times.
+- In the median population, about half the creatures lived mostly on light, 7% on prey (1–28% across runs) and the rest on food and plants.
+- The rules changed between rows, so this is four different tests and not one test repeated until it passed. Each change was committed before its run, and each run used unused seeds.
+- **What held size back was heat and childhood.** Every creature had to stay at 35°, so each extra cell cost heating, and bigger bodies starved before they had finished growing. Rewards for size did little until that cost was optional.
+- The extinctions on seeds 1401–1420 all came within 400 seconds, with food plentiful and almost nobody eaten. Warm creatures lived faster, which warmed them further, and most of the founders overheated.
+- The warm/cold claim was repeated after fast-forward became local (seeds 1501–1540): 20 of 20 on both criteria. The two speeds ranked 32 bodies alike, at 0.98 for net energy and 0.83 or better for food alone.
+- Run from the same starting population for 40 seconds, the two speeds agree on size, population and hunting. Fast-forward still finds roughly a quarter less food and so has fewer births.
+
+## Hot vents
+
+Vents warm the water around them, and half of all food rises from them. At 25° or more above their surroundings they were traps that killed whole populations. At 10 to 18° none of 30 runs died out, and about half the creatures lived beside vents, which cover about a sixth of the water. Creatures beside vents and in the open stayed much alike, so vents gather a population but do not split it.

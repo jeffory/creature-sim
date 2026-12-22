@@ -1,8 +1,8 @@
 import type { HistoryPoint } from './session.ts'
 
 export const SHOWN: { name: string; percent: boolean; value: (p: HistoryPoint) => number }[] = [
-  { name: 'Insulated surface', percent: true, value: t => 100 * t.coat },
   { name: 'Cells per adult', percent: false, value: t => 2 ** t.size },
+  { name: 'Insulated surface', percent: true, value: t => 100 * t.coat },
   { name: 'Body that is flagellum', percent: true, value: t => 100 * t.flagella },
   { name: 'Body that is mouth', percent: true, value: t => 100 * t.mouths },
   { name: 'Body that is muscle', percent: true, value: t => 100 * t.muscle },
