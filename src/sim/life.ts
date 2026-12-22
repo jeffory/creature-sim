@@ -26,6 +26,8 @@ export class Creature {
   energy: number
   temp = BODY_TEMP
   age = 0
+  /** Age as its body feels it: slower when cold. */
+  wear = 0
   adult = false
   generation = 0
   parent = 0
@@ -37,6 +39,8 @@ export class Creature {
   chill = 0
   /** Seconds until it can swallow again. */
   chewing = 0
+  /** Pace of life: 1 at normal body heat, less when cold. Scales speed, upkeep and ageing. */
+  vigour = 1
   pos: Vec3
   private bearing: number | null = null
 
@@ -71,7 +75,7 @@ export class Creature {
 export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
 
 /** Whether creatures can die and breed. Studies of single bodies switch both off. */
-export interface Rules { mortal: boolean; fertile: boolean; mutation?: number }
+export interface Rules { mortal: boolean; fertile: boolean; mutation?: number; coldBlood?: boolean }
 export const NATURE: Rules = { mortal: true, fertile: true }
 
 export interface Outcome { death?: Death; offspring?: Genome; grew?: boolean }
@@ -82,10 +86,13 @@ export function live(
   rules: Rules = NATURE,
 ): Outcome {
   const { form } = c, out: Outcome = {}
-  const running = form.upkeep + effort.thrust * THRUST_COST + effort.muscle * MUSCLE_COST
+  // Living slows by half for every ten degrees of body heat lost.
+  c.vigour = rules.coldBlood ? Math.min(1.2, Math.max(0.1, 2 ** ((c.temp - BODY_TEMP) / 10))) : 1
+  const target = rules.coldBlood ? c.genome.warmth : BODY_TEMP
+  const running = form.upkeep * c.vigour + effort.thrust * THRUST_COST + effort.muscle * MUSCLE_COST
   const leak = Math.max(1e-6, LEAK * form.conductance), capacity = HEAT_CAPACITY * form.cells
   const heating = Math.min(0.4 + 0.1 * form.cells,
-    Math.max(0, leak * (BODY_TEMP - water) - running + capacity * (BODY_TEMP - c.temp) * 0.3))
+    Math.max(0, leak * (target - water) - running + capacity * (target - c.temp) * 0.3))
   const settle = water + (running + heating) / leak
   c.temp += (settle - c.temp) * (1 - Math.exp(-leak * dt / capacity))
   c.chill += (heating / (running + heating) - c.chill) * (1 - Math.exp(-dt / 15))
@@ -93,14 +100,15 @@ export function live(
   c.eaten += eaten
   c.spent += (running + heating) * dt
   c.age += dt
+  c.wear += c.vigour * dt
 
   if (rules.mortal) {
     if (c.energy <= 0) { out.death = c.chill > 0.35 ? 'froze' : 'starved'; return out }
     if (rng.chance(1 - Math.exp(-Math.max(0, c.temp - HOT) * 0.05 * dt))) { out.death = 'overheated'; return out }
     if (rng.chance(1 - Math.exp(-Math.max(0, NUMB - c.temp) * 0.05 * dt))) { out.death = 'froze'; return out }
     // Bigger bodies age more slowly, as they do in nature.
-    const ageing = 0.001 + 0.0005 * Math.exp(c.age / (40 * form.cells ** 0.25))
-    if (rng.chance(1 - Math.exp(-ageing * dt))) { out.death = 'old age'; return out }
+    const ageing = 0.001 + 0.0005 * Math.exp(c.wear / (40 * form.cells ** 0.25))
+    if (rng.chance(1 - Math.exp(-ageing * c.vigour * dt))) { out.death = 'old age'; return out }
   }
 
   if (!c.adult) {

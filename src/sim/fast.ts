@@ -74,6 +74,12 @@ export class FastForward {
   }
 
   private ability(c: Creature): Ability {
+    const can = this.warm(c), v = Math.min(1, c.vigour)
+    // Measured: with less effort, power falls nearly in step but speed falls more slowly.
+    return v === 1 ? can : { sound: can.sound, speed: can.speed * v ** 0.6, thrustPower: can.thrustPower * v, musclePower: can.musclePower * v, power: can.power * v }
+  }
+
+  private warm(c: Creature): Ability {
     if (c.form.cells === 1) return this.newborn
     const adult = this.abilities.of(c.genome, c.body)
     if (c.adult) return adult
@@ -113,7 +119,7 @@ export class FastForward {
         const { food, plants, volume } = p.zone, strength = pull(c)
         let edible = plants.length ? count(plants, x => x.tough <= strength) : 0
         const richness = edible ? plants.slice(0, edible).reduce((s, x) => s + plantEnergy(x.tough), 0) : 0
-        const chew = c.chewTime() * (food.length + richness / params.foodEnergy) / Math.max(1, food.length + edible)
+        const chew = c.chewTime() / c.vigour * (food.length + richness / params.foodEnergy) / Math.max(1, food.length + edible)
         const bites = Math.min(food.length + edible, rng.poisson(feedingRate(p.can.speed * p.food, (food.length + edible) / volume, chew)))
         for (let i = 0; i < bites; i++) {
           const at = rng.int(food.length + edible)
@@ -132,7 +138,7 @@ export class FastForward {
         h.keepInside(c.pos)
       }
       if (weed.length && !fits(c)) outOfWeed(c.pos, weed)
-      c.chewing = Math.max(0, c.chewing - 1)
+      c.chewing = Math.max(0, c.chewing - c.vigour)
       const outcome = live(c, 1, h.waterAt(c.pos[1]), effort, gained, rng, h.rules), child = h.apply(c, outcome)
       if (!outcome.death) survivors.push(c)
       if (child) survivors.push(child)

@@ -56,7 +56,7 @@ export class Live {
     this.actors.forEach((a, i) => {
       if ((n + i) % CHOOSE_STEPS === 0) this.choose(a)
       if ((n + i) % LOOK_STEPS === 0) this.look(a)
-      a.swimmer.act(a.want, a.drive, h.time + a.creature.id)
+      a.swimmer.act(a.want, a.drive * Math.min(1, a.creature.vigour), h.time + a.creature.id)
     })
     this.world.step()
     h.time += DT
@@ -117,7 +117,7 @@ export class Live {
       h.keepInside(at)
       if (at.some((v, k) => v !== from[k])) s.shift([at[0] - from[0], at[1] - from[1], at[2] - from[2]])
       c.pos = at
-      c.chewing -= dt
+      c.chewing -= dt * c.vigour
       const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
       a.work = s.work; a.muscle = s.muscleWork
       const outcome = live(c, dt, h.waterAt(at[1]), { thrust, muscle }, a.eaten, h.rng, h.rules)

@@ -25,12 +25,14 @@ export interface HabitatParams {
   maxPlants: number
   /** Average mutations per birth. Radiation raises it. */
   mutation: number
+  /** Whether creatures may let themselves cool and live slower, or must all stay warm. */
+  coldBlood: boolean
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
-  mutation: MUTATION_RATE,
+  mutation: MUTATION_RATE, coldBlood: false,
 }
 
 /** How far a creature can sense food. */
@@ -53,7 +55,7 @@ export class Habitat {
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {
     this.params = params
     this.rng = new Rng(seed)
-    this.rules = { ...NATURE, mutation: params.mutation }
+    this.rules = { ...NATURE, mutation: params.mutation, coldBlood: params.coldBlood }
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
     this.addFood(20)
   }

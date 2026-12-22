@@ -83,3 +83,37 @@ test('parents can bear bigger young, and pay for every cell of them', () => {
   expect(most.child.adult).toBe(true)
   expect(big.paid - small.paid).toBeCloseTo(3 * 1.5, 1)
 })
+
+/** An eight-celled block after a minute in one temperature of water. */
+function block(warmth: number, water: number, coldBlood: boolean) {
+  const c = born(1, { ...make(gene({ size: [3, 1, 1] }), gene({ dir: 2, size: [2, 2, 1] })), warmth, hatch: 200 }, 100, [0, 0, 0]), rng = new Rng(1)
+  let spent = 0
+  for (let t = 0; t < 120; t++) { c.energy = 100; live(c, 1, water, REST, 0, rng, { mortal: false, fertile: false, coldBlood }); if (t >= 60) spent += 100 - c.energy }
+  return { temp: c.temp, cost: spent / 60, vigour: c.vigour }
+}
+
+test('where cold blood is possible, a creature that keeps itself cooler lives cheaper and slower', () => {
+  const hot = block(35, 18, true), cool = block(15, 18, true)
+  expect(hot.temp).toBeGreaterThan(33)
+  expect(cool.temp).toBeLessThan(26)
+  expect(cool.cost).toBeLessThan(0.5 * hot.cost)
+  expect(cool.vigour).toBeLessThan(0.6)
+  expect(hot.vigour).toBeGreaterThan(0.85)
+})
+
+test('without cold blood, warmth is ignored and nothing slows down', () => {
+  expect(block(15, 18, false)).toEqual(block(35, 18, false))
+  expect(block(15, 18, false).vigour).toBe(1)
+})
+
+test('slow living delays old age', () => {
+  const span = (warmth: number) => {
+    let total = 0
+    for (let i = 0; i < 40; i++) {
+      const c = born(1, { ...make(gene({ size: [3, 1, 1] }), gene({ dir: 2, size: [2, 2, 1] })), warmth, hatch: 200 }, 100, [0, 0, 0]), rng = new Rng(i)
+      for (let t = 0; t < 3000; t++) { c.energy = 100; if (live(c, 1, 18, REST, 0, rng, { mortal: true, fertile: false, coldBlood: true }).death) break; total++ }
+    }
+    return total
+  }
+  expect(span(16)).toBeGreaterThan(1.3 * span(35))
+})
