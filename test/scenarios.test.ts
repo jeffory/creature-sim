@@ -5,8 +5,8 @@ import { CONTROLS, MOST_WEED, read, write } from '../src/view/settings.ts'
 import { plantWeed } from '../src/sim/weed.ts'
 import { Rng } from '../src/sim/rng.ts'
 
-test('the default pair is the formal experiment: only temperature differs', () => {
-  expect(DEFAULT_PAIR.map(id => paramsOf(SCENARIOS.find(s => s.id === id)!, 1))).toEqual([{ ...TANK, temp: 18 }, { ...TANK, temp: 4 }])
+test('Warm and Cold are the formal experiment: only temperature differs', () => {
+  expect(['warm', 'cold'].map(id => paramsOf(SCENARIOS.find(s => s.id === id)!, 1))).toEqual([{ ...TANK, temp: 18 }, { ...TANK, temp: 4 }])
 })
 
 test('scenarios have unique ids and names, and settings the sliders can show', () => {
@@ -30,4 +30,8 @@ test('a slider reads back what it wrote', () => {
 
 test('the most weed the slider allows always finds room', () => {
   for (let seed = 1; seed <= 300; seed++) expect(plantWeed(TANK.size, MOST_WEED, new Rng(seed))).toHaveLength(8)
+})
+
+test('the habitats open with scenarios that exist', () => {
+  for (const id of DEFAULT_PAIR) expect(SCENARIOS.some(s => s.id === id)).toBe(true)
 })
