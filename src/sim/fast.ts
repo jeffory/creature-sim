@@ -19,6 +19,12 @@ const KEENEST = 2
 /** Creatures swim for the next piece while they chew, so the two overlap: 1 would be one after the other, and more is more overlap. */
 const OVERLAP = 1.5
 
+/**
+ * How suddenly foraging gives out as a steady pull nears the strength of hunger: up to about nine tenths a creature
+ * finds nearly as much as ever. Matched to live runs with `agree-steer.ts`.
+ */
+const PINNED = 5
+
 /** Open water, or the inside of the weed. Whatever is in one cannot reach the other without swimming across. */
 interface Zone {
   volume: number
@@ -253,13 +259,13 @@ export class FastForward {
       plans.set(c, p)
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
-      let hunt = 0, flee = 0
+      let hunt = 0, flee = 3 * instincts.flee * c.hurt
       if (params.swallowing || params.biting) {
         // Where biting is possible, anything is fair game, though a body without an open mouth can do nothing.
         const hunts = hungry && c.chewing <= 0 && instincts.hunt > 0 && c.form.mouths.length > 0
         const seen = this.sizeUp(c, zone, hunts), held = hunts && this.held.get(c)
         p.threat = seen.threat
-        flee = 3 * instincts.flee * Math.max(c.hurt, seen.threat ? 1 : 0)
+        if (seen.threat) flee = 3 * instincts.flee
         // It keeps at prey it has hold of, if that is still near, in sight and something it can harm.
         const keeps = held && squared(c.pos, held.pos) < (REACH + LUNGE) ** 2 && (params.biting || canSwallow(c, held)) && !(sheltered && this.hidden(held)) && !this.habitat.parted(c.pos, held.pos)
         if (held && !keeps) this.held.delete(c)
@@ -273,10 +279,11 @@ export class FastForward {
       const light = hungry ? instincts.light : 0, stem = this.habitat.flowing ? instincts.upstream : 0, total = food + hunt + flee + comfort + light + stem + 1e-6
       const ease = Math.sign(unease) * comfort, warm = ease ? this.habitat.warmer(c.pos) : p.drift
       const urge: Vec3 = [ease * warm[0] - stem, ease * warm[1] + light, ease * warm[2]], steady = Math.hypot(...urge)
-      // It takes turns at food, prey and flight. Meanwhile a steady pull only bends its course, until that is as strong
-      // as what it is after: then it is pinned against the surface, the floor or a side and gets nowhere.
-      const busy = food + hunt + flee + 1e-6, gets = (after: number) => (after > steady ? after / busy * (1 - (steady / after) ** 2) : 0)
-      p.food = gets(food); p.hunt = gets(hunt); p.flee = gets(flee)
+      // It takes turns at food, prey and flight. Meanwhile a steady pull only bends its course. Once that is as strong
+      // as its hunger, it is pinned against the surface, the floor or a side and finds no more food. Prey and enemies
+      // are often held there with it, so hunting and flight only slow down.
+      const busy = food + hunt + flee + 1e-6, turns = (after: number) => after / busy * after / (Math.hypot(after, steady) + 1e-6)
+      p.food = food > steady ? food / busy * (1 - (steady / food) ** PINNED) : 0; p.hunt = turns(hunt); p.flee = turns(flee)
       const lean = Math.hypot(steady, busy)
       p.drift = urge.map(v => v / lean) as Vec3
       // A hungry creature is on the move, unless its instincts are weak; a sated one stirs only to escape.

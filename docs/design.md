@@ -339,13 +339,17 @@ At 3 deep per muscle cell, muscle did not evolve: one cell reached only the poor
 
 **Both speeds**, seeds 3031–3033, twelve creatures sharing the food. When all food was in sand, fast-forward found 0.39 to 0.54 of what live did, against 0.52 to 0.61 for drifting food in the same crowded setting. So fast-forward understates digging, most of all for bodies with a lot of muscle.
 
+**Sand ran dry**, found by the third review. Buried food never went away, and the limit of 120 pieces counted those nobody could reach, too deep or under weed. In time they kept out everything else. Now nothing is buried, and no tough plant takes root, under weed, and when the sand is full the oldest piece rots away for the new one. Forty diggers with one muscle cell each, over sand 20 deep, had found nothing after 750 seconds; now they find a steady 12 energy a second.
+
+**Seabed against Reef again**, seeds 5401–5410. The bar, set beforehand after five promising runs, was at least 10 points more muscle in 8 of 10 pairs. **Passed**, 9 of 10: median 18% against 3%. Seabed also held more kinds of body in 7 of the 10. The poor result above came from sand that had run dry.
+
 ## Food in both speeds, corrected
 
 Fast-forward used one fixed factor for rivalry over food, tuned on crowds. Compared with live over 24 combinations of body, crowd and supply (`experiments/agree-crowd.ts`), it found about half as much food as live where creatures were few and food was plentiful. Three things were wrong:
 
 1. **Rivalry depends on rivals.** Working back from live runs, creatures travel no further than geometry predicts when alone, and up to six times as far in a starving crowd. The factor now rises with the rivals near each piece of food, each weighed by how fast it goes for food and whether it could take it.
 2. **Chewing overlaps with swimming.** In live, creatures make for the next piece while they chew.
-3. **A second urge bends a course instead of slowing it.** In live, a creature drawn to light as strongly as to food is pinned to the surface and eats nothing. Fast-forward had fed it almost normally (`experiments/agree-urges.ts`).
+3. **A second urge bends a course instead of slowing it.** In live, a creature drawn to light as strongly as to food is pinned to the surface and eats nothing. Fast-forward had fed it almost normally (`experiments/agree-urges.ts`). The third review found this went too far for hunting and flight; see below.
 
 Results on fresh seeds. The first two rows were measured after changes 1 and 2, the third after all three.
 
@@ -369,6 +373,41 @@ Results on fresh seeds. The first two rows were measured after changes 1 and 2, 
 After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320). Swimming now evolves without darters: flagella are 42% of the body in plain water, against 8% before. Darters raised that in all 20 pairs, to a median of 52%, but in 13 of them by less than the 10 points required. So the earlier passes held only because fast-forward had undervalued swimming.
 
 **Transplants**, seeds 4601–4608: newcomers from the same kind of water did better than outsiders in 50 of 96 comparisons, worse in 13 and level in 33. That is weaker than the 67, 6 and 23 found before. In Warm, creatures from Shoals did better than strangers from Warm.
+
+## Third review
+
+A fresh reviewer compared both speeds on hunting, flight, comfort and currents, which the correction above had not covered. It found seven faults. Six are fixed, each with a test that failed first.
+
+1. **Pinned creatures stopped hunting and fleeing in fast-forward.** The rule that a creature pinned at the surface finds no food was applied to prey and enemies too. In live they are often held there with it. Now a steady pull only slows hunting and flight.
+2. **Sand ran dry.** See "Sand".
+3. **Foraging gave out too early** as a second urge neared hunger. The curve is now fitted at seven strengths of light and of current.
+4. **Very hot vents**, 30° above the water: fast-forward finds two to three times as much food as live. Not fixed; the cause is unknown. Around 14° was not measured this time.
+5. **Solid bodies pushed each other through the glass wall**, for up to half a second.
+6. **A bump could push a creature over the downstream edge**, where it counted as swept away.
+7. **A poked creature forgot to flee in fast-forward** in habitats without hunting.
+
+**Both speeds with two urges**, `experiments/agree-steer.ts`, seeds 4711–4716. The bar, set beforehand, was 0.6 to 1.5 of live in every case. **Passed.**
+
+| Case | Energy found, fast-forward as a share of live |
+|---|---|
+| Hunting, no second urge | 0.91 |
+| Hunting while drawn to light or upstream, five cases | 0.84 to 1.14; four of them had been 0 |
+| Grazing, light 0.8 and 0.9 | 1.34 and 1.02 |
+| Grazing, upstream 0.7 and 0.9 | 1.06 and 0.68 |
+
+**Evolved Food webs**, seeds 4721–4732 and 4733–4744, medians. The bar was 0.8 to 1.25 for food and prey. The first twelve **narrowly failed**: food 0.87, prey 0.78. The second twelve gave food 0.83 and prey 1.06, but births 0.77. Before all the food corrections, food had been 1.04 and births 0.87 there, so the corrections made agreement better almost everywhere but slightly worse in Food web. Big and slow bodies go shortest. Counting how far a body's mouths reach out from its core was tried and did not help (seeds 4757–4766).
+
+**Repeated with everything fixed**, with the same criteria as before:
+
+| Experiment | Seeds | Result |
+|---|---|---|
+| Living water makes bodies grow | 4801–4820 | **Passed**, 18 of 20, none died out |
+| Warm and cold water shape bodies differently | 4901–4940 | **Passed**, 20 of 20 and 20 of 20 |
+| Sand makes muscle evolve | 5101–5120 | **Passed**, 20 of 20, none died out |
+| Darters make swimming evolve | 5001–5020 | **Failed**, 8 of 20 (15 needed), none died out |
+| Food in settled populations, fast-forward as a share of live | 5201–5212 | plain 1.00, living 0.91, dim 0.98 |
+
+No run died out in any of the 17 scenarios (seeds 5301–5305). Transplants and handling were not repeated.
 
 ## Solid bodies
 

@@ -7,13 +7,13 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
 - **The viewer has 17 scenarios, and settings you can change while it runs.** You can also strike with lightning.
-- **Creatures evolve to swim, even in plain warm water.** That appeared once I corrected fast-forward, which had undervalued swimming. Darters, food that flees, add only a little: they raised the share of tails in 20 of 20 pairs, but mostly by less than the 10 points my test required, so that test **failed**. *Shoals* has them.
+- **Creatures evolve to swim, even in plain warm water.** That appeared once I corrected fast-forward, which had undervalued swimming. Darters, food that flees, add only a little: in the latest repeat they raised the share of tails in 18 of 20 pairs, but in only 8 by the 10 points my test required, so that test **failed**. *Shoals* has them.
 - **Reef and Seabed are the liveliest habitats.** They mix light, plants, darters and hunting, and Seabed adds deep sand. In a survey of all 17 scenarios, only Radioactive held as many kinds of body: about 12 each, against 9 in Chaos.
 - **You can introduce creatures from one habitat to the other.** Click a creature, then send it across, alone or with up to nine of its nearest relatives. The story tells whether their line took over or died out.
 - **Creatures adapt to their own water, though not overwhelmingly.** I moved ten creatures at a time between Warm, Cold, Shoals and Reef. Those from the same kind of water beat outsiders in 50 of 96 match-ups, lost 13 and drew 33.
 - **The chart shows what was done and when.** Bars above the lines mark upheavals, settings you changed, lightning and creatures moved. Point near one to read what it was.
 - **Creatures push past each other** in live, instead of passing through. The *Solid bodies* switch turns it off.
-- **Sand is in, and it makes muscle evolve.** Some food lies buried, and only muscle can dig it out. In *Dunes*, muscle grew from 2% to 38% of the body, in 20 of 20 pairs of runs. *Seabed* is a rich habitat over deep sand.
+- **Sand is in, and it makes muscle evolve.** Some food lies buried, and only muscle can dig it out. In *Dunes*, muscle grew from 2% to 38% of the body, in 20 of 20 pairs of runs. *Seabed* is a rich habitat over deep sand, where muscle reaches 18% of the body, against 3% in Reef.
 - **You can pet and bully creatures.** Click one while in live. Bold creatures are calmed by petting, and timid ones are frightened by it. One player's touches are too few to tame a whole population. A robot making eight a second did it. *To decide:* should a touch reach everyone nearby?
 - **Habitats survive a reload.** The page keeps both in the browser every 10 seconds while time runs, and when you pause. Settings can also save one to a file, or open a file on either side. To begin again, use Restart or New seed.
 - **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.
@@ -50,12 +50,14 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 - An early 20 out of 20 result was worthless, because hunting in fast-forward was far gentler than in live. I threw it out and fixed the mismatch.
 - A later run failed, with 4 of 20 populations extinct. The cause was a flaw in my cold-blood rule that overheated most of the founders.
 - Fast-forward gave creatures too little food when they were few, and fed ones that would have starved in live. I corrected both and repeated every main test. All passed except darters.
-- Two reviews by fresh eyes found 23 faults in the night's code. All are fixed and tested, and the main results were repeated afterwards.
+- That correction broke something else: creatures drawn strongly to light stopped hunting in fast-forward. A review caught it, and I fixed it and repeated the main tests again, with the same outcome.
+- Three reviews by fresh eyes found 30 faults in the night's code. All but one are fixed and tested. The one left is about very hot vents, below.
 - Details of every run, including the failures, are in [design.md](design.md#living-water-passed).
 
 ## Still weak
 
 - Muscle is rare without sand, and tails are rare in River, where I had hoped currents would favour them.
 - Without a wall, populations rarely split into separate species.
-- In settled populations, fast-forward finds about as much food as live in plain and dim water, and 13% less in living water. With very few creatures and little food, it finds up to 44% too much.
+- In settled populations, fast-forward finds about as much food as live in plain and dim water, and 9% less in living water. In Food web it finds about 15% less, and has about a quarter fewer births. With very few creatures and little food, it finds up to 44% too much.
+- Round vents heated far beyond the usual 14°, fast-forward feeds creatures two to three times as well as live. I have not found out why.
 - Creatures still pass through plants and weed, though no longer through each other.

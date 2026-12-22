@@ -184,6 +184,13 @@ export class Habitat {
     this.rules = { ...this.rules, acid: this.params.acid + this.now.acid }
   }
 
+  /** Somewhere out of the weed. What needs strength to get at would be lost in there, where only single cells can go. */
+  private clear(): Vec3 {
+    let p = this.anywhere()
+    for (let n = 0; n < 50 && this.params.weed.length && inWeed(p, this.params.weed); n++) p = this.anywhere()
+    return p
+  }
+
   anywhere(): Vec3 { return this.params.size.map(s => this.rng.range(0, s)) as Vec3 }
 
   /** How much the season warms or cools the water now. */
@@ -336,16 +343,17 @@ export class Habitat {
       const rate = fit * plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.filter(p => !p.buried).map(p => p.pos), maxPlants)
       for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
         if (full.everywhere()) break
-        const pos = this.anywhere(), tough = toughness(toughest, this.rng)
+        const pos = this.clear(), tough = toughness(toughest, this.rng)
         if (full.take(pos)) this.plants.push({ pos, tough })
       }
     }
     if (sand > 0) {
       const rate = fit * sand * foodRate * foodEnergy / averagePlant(deepest), full = this.fullness(this.plants.filter(p => p.buried).map(p => p.pos), maxBuried)
       for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
-        if (full.everywhere()) break
-        const [x, , z] = this.anywhere(), pos: Vec3 = [x, 0, z], tough = toughness(deepest, this.rng)
-        if (full.take(pos)) this.plants.push({ pos, tough, buried: true })
+        const [x, , z] = this.clear(), pos: Vec3 = [x, 0, z], tough = toughness(deepest, this.rng)
+        // The oldest rots away to make room, or what lies too deep for anyone would in time keep everything else out.
+        if (!full.take(pos)) this.plants.splice(this.plants.findIndex(p => p.buried && !this.parted(p.pos, pos)), 1)
+        this.plants.push({ pos, tough, buried: true })
       }
     }
     if (darters > 0) {

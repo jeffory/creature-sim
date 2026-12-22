@@ -59,3 +59,21 @@ test('a crowd of solid bodies stays sound and inside, with nobody pushed through
   for (const c of h.creatures) { expect(h.rightOf(c.pos)).toBe(side.get(c.id)); c.pos.forEach((v, k) => { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(h.params.size[k]) }) }
   l.dispose()
 })
+
+test('solid bodies are not pushed through the glass, nor by those behind it', () => {
+  const h = tank(true, [[[], [19.8, 10, 20]], [[], [20.2, 10, 20]], [[], [19.9, 10, 30]], [BIG, [18, 10, 30]]]), l = new Live(h)
+  h.params.wall = true
+  l.run(0.4)
+  const [left, right, pinned] = l.view().map(v => v.poses[0].pos)
+  expect([left[0], right[0]].map(x => +x.toFixed(1))).toEqual([19.8, 20.2])
+  expect(pinned[0]).toBeLessThanOrEqual(20)
+  l.dispose()
+})
+
+test('a bump does not carry anyone over the downstream edge', () => {
+  const h = tank(true, [[[], [39.8, 0.1, 20]], [[gene({ dir: 0, size: [4, 4, 4] })], [35.2, 0.1, 20]]]), l = new Live(h)
+  h.params.current = 0.05
+  l.run(5)
+  expect(h.deaths.swept).toBe(0)
+  l.dispose()
+})

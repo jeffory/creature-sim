@@ -5,9 +5,11 @@ import { Habitat, TANK } from '../src/sim/habitat.ts'
 import { born } from '../src/sim/life.ts'
 import { Live } from '../src/sim/live.ts'
 import { dig, plantEnergy, takes } from '../src/sim/plants.ts'
+import { Rng } from '../src/sim/rng.ts'
 import { pack, unpack } from '../src/sim/save.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
+import { inWeed, plantWeed } from '../src/sim/weed.ts'
 import { Session } from '../src/view/session.ts'
 
 beforeAll(initPhysics)
@@ -71,4 +73,26 @@ test('sand is limited apart from plants, survives a save and is shown', () => {
   expect(f.sand).toBe(true)
   expect(f.buried.length / 3).toBe(mine.plants.filter(p => p.buried).length)
   expect(f.plants.length / 4).toBe(mine.plants.filter(p => !p.buried).length)
+})
+
+test('nothing is buried or takes root under weed, where nothing that could get at it can go', () => {
+  const h = new Habitat({ ...TANK, founders: 0, foodRate: 40, sand: 0.4, plants: 0.4, weed: plantWeed(TANK.size, 0.4, new Rng(1)) }, 1)
+  for (let t = 0; t < 100; t++) h.addFood(1)
+  expect(h.plants.length).toBeGreaterThan(100)
+  expect(h.plants.filter(p => inWeed(p.pos, h.params.weed))).toEqual([])
+})
+
+test('food too deep for anyone does not keep out what is in reach', () => {
+  const h = new Habitat({ ...TANK, founders: 0, foodRate: 10, sand: 0.5, wall: true }, 1), late: number[] = []
+  for (let t = 0; t < 1500; t++) {
+    h.addFood(1)
+    // Someone digs up all that is not deep.
+    const got = h.plants.filter(p => p.buried && p.tough <= 10)
+    h.plants = h.plants.filter(p => !got.includes(p))
+    if (t >= 1000) late.push(got.length)
+    expect(h.plants.length).toBeLessThanOrEqual(h.params.maxBuried)
+  }
+  // About 25 energy a second falls due, most of it in shallow pieces.
+  expect(late.reduce((a, b) => a + b, 0) / late.length).toBeGreaterThan(0.8)
+  expect(h.plants.filter(p => h.rightOf(p.pos)).length).toBeLessThanOrEqual(h.params.maxBuried / 2)
 })
