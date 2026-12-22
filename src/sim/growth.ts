@@ -36,6 +36,8 @@ export interface Part {
 export interface Body {
   cells: Cell[]
   parts: Part[]
+  /** For each gene, whether it grew anything. */
+  expressed: boolean[]
 }
 
 /** One grown copy of a gene. Boxes are in unmirrored coordinates; `flip` reflects them in z. */
@@ -123,5 +125,5 @@ export function grow(genome: Genome): Body {
       return { lo, size: gene.size, flip, part, cells: grown }
     }
   }
-  return { cells, parts }
+  return { cells, parts, expressed: copies.slice(1).map(c => c.length > 0) }
 }

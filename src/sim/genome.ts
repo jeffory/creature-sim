@@ -1,3 +1,4 @@
+import { grow } from './growth.ts'
 import type { Rng } from './rng.ts'
 import { GROWABLE, type Tissue } from './tissue.ts'
 
@@ -95,6 +96,17 @@ function tweakGene(g: Gene, i: number, rng: Rng): void {
   }
 }
 
+/**
+ * Drops genes that grow nothing because their space is taken. Left alone they pile up, new genes attach
+ * to them and also grow nothing, and the lineage loses its ability to change.
+ */
+export function prune(g: Genome): Genome {
+  const { expressed } = grow(g), genes = structuredClone(g.genes)
+  // From the end, so that a dead gene's children, which are dead too, go first.
+  for (let i = genes.length - 1; i >= 0; i--) if (!expressed[i]) removeGene(genes, i)
+  return { ...g, genes }
+}
+
 /** A mutated copy. Mutations are blind: nothing here may depend on the habitat (ADR 0002). */
 export function mutate(parent: Genome, rng: Rng, rate: number): Genome {
   const g = structuredClone(parent)
@@ -120,5 +132,5 @@ export function mutate(parent: Genome, rng: Rng, rate: number): Genome {
       tweakGene(g.genes[i], i, rng)
     }
   }
-  return g
+  return prune(g)
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { Rng } from '../src/sim/rng.ts'
-import { ancestor, mutate, type Gene, type Genome } from '../src/sim/genome.ts'
+import { ancestor, mutate, prune, type Gene, type Genome } from '../src/sim/genome.ts'
 import { grow, MAX_CELLS, MAX_PARTS, type Body } from '../src/sim/growth.ts'
 
 const gene = (g: Partial<Gene>): Gene => ({
@@ -82,6 +82,31 @@ test('thousands of random mutants all grow into valid connected bodies within li
     }
   }
   expect(biggest).toBeGreaterThan(20)
+})
+
+test('pruning removes rules that grow nothing and leaves the body as it was', () => {
+  const g = genome(gene({ dir: 0 }), gene({ dir: 0 }), gene({ parent: 2, dir: 2 }), gene({ parent: 1, dir: 2, tissue: 'mouth' }))
+  const pruned = prune(g)
+  expect(pruned.genes.map(x => x.tissue)).toEqual(['flesh', 'mouth'])
+  expect(pruned.genes[1].parent).toBe(1)
+  expect(grow(pruned).cells).toEqual(grow(g).cells)
+})
+
+test('long lineages carry no dead rules and stay as changeable as young ones', () => {
+  const rng = new Rng(8)
+  const changed = (depth: number) => {
+    let hits = 0
+    for (let line = 0; line < 40; line++) {
+      let g = ancestor()
+      for (let i = 0; i < depth; i++) g = mutate(g, rng, 0.7)
+      expect(prune(g)).toEqual(g)
+      const body = JSON.stringify(grow(g))
+      for (let i = 0; i < 25; i++) if (JSON.stringify(grow(mutate(g, rng, 0.7))) !== body) hits++
+    }
+    return hits / 1000
+  }
+  const young = changed(3), old = changed(150)
+  expect(old).toBeGreaterThan(0.75 * young)
 })
 
 test('mutation leaves the parent untouched and is repeatable', () => {
