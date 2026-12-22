@@ -391,7 +391,7 @@ A fresh reviewer compared both speeds on hunting, flight, comfort and currents, 
 | Case | Energy found, fast-forward as a share of live |
 |---|---|
 | Hunting, no second urge | 0.91 |
-| Hunting while drawn to light or upstream, five cases | 0.84 to 1.14; four of them had been 0 |
+| Hunting while drawn to light or upstream, five cases | 0.84 to 1.14; all five had been 0 |
 | Grazing, light 0.8 and 0.9 | 1.34 and 1.02 |
 | Grazing, upstream 0.7 and 0.9 | 1.06 and 0.68 |
 
