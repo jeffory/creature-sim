@@ -187,7 +187,7 @@ _Avoid_: Invader, immigrant
 Food that the player drops into the water by hand. Anyone nearby may take it; it is not given to a chosen creature.
 
 **Handling**:
-The player's direct contact with one creature, either petting or bullying. It is a pressure, never an edit to the creature's genome.
+The player's direct contact with a creature and everyone near it, either petting or bullying. It is a pressure, never an edit to the creature's genome.
 _Avoid_: Training, taming
 
 **Mood**:

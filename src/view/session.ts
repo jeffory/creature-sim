@@ -2,7 +2,7 @@ import { MARGIN } from '../sim/darters.ts'
 import { FastForward } from '../sim/fast.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { Vec3 } from '../sim/growth.ts'
-import { bully, pet, type Touch } from '../sim/handling.ts'
+import { bully, nearby, pet, type Touch } from '../sim/handling.ts'
 import { Habitat, type HabitatParams, type Meal } from '../sim/habitat.ts'
 import type { Creature, Death } from '../sim/life.ts'
 import { largestPrey, relatedness } from '../sim/hunting.ts'
@@ -43,6 +43,8 @@ export interface Details {
   swallows: number; tears: number; digs: number
   /** The fastest darter it can run down now, if the habitat has any. */
   outruns: number
+  /** How many others a touch on it would reach. */
+  nearby: number
 }
 export interface Frame {
   /** How many creatures live mostly on light, on others, and on drifting food and plants. */
@@ -142,11 +144,11 @@ export class Session {
   /** A handful of food from the player. */
   feed(pos: Vec3, meal: Meal = 'loose'): void { this.chronicle.fed(this.habitat, this.habitat.feed(pos, meal), meal) }
 
-  /** The player's hand on one creature, which needs time to pass at watching speed. */
+  /** The player's hand on a creature and everyone near it, which needs time to pass at watching speed. */
   handle(id: number, touch: Touch): void {
     const c = this.habitat.creatures.find(c => c.id === id && !this.habitat.doomed.has(id))
     if (!c || this.mode !== 'live') return
-    if (touch === 'pet') pet(c); else bully(c, this.habitat.rng)
+    for (const o of nearby(this.habitat, c)) if (touch === 'pet') pet(o); else bully(o, this.habitat.rng)
   }
 
   /** Takes a creature out to be introduced elsewhere, perhaps with its nearest relatives. */
@@ -243,6 +245,7 @@ export class Session {
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
       mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
       swallows: Math.floor(largestPrey(c)), tears: pull(c), digs: dig(c), outruns: this.habitat.params.darters || this.habitat.darters.length ? MARGIN * this.abilities.now(c).speed : 0,
+      nearby: nearby(this.habitat, c).length - 1,
     }
   }
 }

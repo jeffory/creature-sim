@@ -2,7 +2,7 @@
 
 Everything is committed on the `overnight` branch. Nothing was pushed. `prototype` is what you last saw.
 
-**In short:** creatures now grow real bodies and make a living in several ways, there are 18 scenarios and many more ways to shape the water, and you can feed, strike, pet and move creatures yourself. All 241 tests pass. One experiment still fails: food that flees does not do enough to make creatures evolve swimming.
+**In short:** creatures now grow real bodies and make a living in several ways, there are 18 scenarios and many more ways to shape the water, and you can feed, strike, pet and move creatures yourself. All 242 tests pass. One experiment still fails: food that flees does not do enough to make creatures evolve swimming.
 
 ## Try these first
 
@@ -14,10 +14,9 @@ Everything is committed on the `overnight` branch. Nothing was pushed. `prototyp
 6. **Read what you missed.** Fast-forward Unsettled for an hour, then choose Story.
 7. **Send creatures across.** Click one in Reef, send it with its relatives, and follow their line in the story.
 
-## Questions for you
+## Choices to check
 
-- **Should a touch reach everyone nearby?** You can pet and bully creatures now, but one player's touches are too few to change a population. It took eight a second to tame one.
-- **Are you happy with these choices?** Each is easy to undo.
+Each is easy to undo.
 
 | Decision | Why | To change it |
 |---|---|---|
@@ -47,7 +46,7 @@ Mutation is never steered towards a useful result, so the rule in ADR 0002 still
 **Your hand**
 
 - **Food:** loose food, plants, buried food or darters. Loose food saves and gathers a hungry population. Only buried food reliably changes how bodies evolve.
-- **Lightning, petting and bullying.**
+- **Lightning, petting and bullying.** A touch reaches everyone near the creature you click.
 - **Sending creatures across**, alone or with up to nine relatives.
 
 **The page**
@@ -70,6 +69,8 @@ Each bar was set before the test ran.
 | Does dropping buried food breed muscle? | **Passed**, 20 of 20 in fast-forward and 19 of 20 in live |
 | Does dropping plants breed mouths? | **Failed**, 14 of 20 in fast-forward and 7 of 20 in live; 15 needed |
 | Does dropping darters breed tails? | **Failed**, 5 of 20; 15 needed |
+| Does bullying once a second change temperament? | **Passed**, 19 of 24; 18 needed. They become bolder, not more timid |
+| Does petting once a second? | **Failed**, 16 of 24; 18 needed |
 | Do darters in the water make swimming evolve? | **Failed**, 4 of 20; 15 needed. They help a little, but creatures already swim without them |
 
 Creatures also do better in the kind of water they evolved in: they beat outsiders in 60 of 96 match-ups and lost 11. That was an exploration, without a bar.

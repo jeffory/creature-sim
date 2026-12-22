@@ -290,6 +290,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
   if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
   // The button is never rebuilt, so a press cannot be lost between updates.
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
+  if (mode === 'live') get('hand-help').textContent = d.nearby ? `Also reaches ${d.nearby} nearby` : 'Nobody else is near'
   box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
 }
 const hands = [...document.querySelectorAll<HTMLButtonElement>('#creature .hand button')]
@@ -298,7 +299,7 @@ for (const b of hands) b.onclick = () => {
   if (id) tell(t, { type: 'handle', id, touch: b.dataset.touch as Touch })
 }
 /** Handling needs time to pass at watching speed. */
-function readyHands(): void { for (const b of hands) b.disabled = mode !== 'live'; get('hand-help').hidden = mode === 'live' }
+function readyHands(): void { for (const b of hands) b.disabled = mode !== 'live'; if (mode !== 'live') get('hand-help').textContent = 'Works in live' }
 readyHands()
 for (const b of document.querySelectorAll<HTMLButtonElement>('#creature .send button')) b.onclick = () => {
   const t = tanks[watching], id = t?.frame?.selected?.id

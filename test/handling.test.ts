@@ -77,3 +77,18 @@ test('a creature can be handled in live time only, and the page is told its mood
   expect(() => s.handle(99999, 'pet')).not.toThrow()
   s.dispose()
 })
+
+test('a touch reaches everyone nearby, but nobody further off, through glass or already struck down', () => {
+  for (const touch of ['pet', 'bully'] as const) {
+    const s = new Session({ ...TANK, founders: 6, wall: true }, 1), h = (s as unknown as { habitat: Habitat }).habitat, [touched, near, far, behind, doomed, edge] = h.creatures
+    const put = (c: Creature, x: number, y = 10) => { c.pos = [x, y, 20]; Object.assign(c, { genome: { ...c.genome, instincts: { ...c.genome.instincts, flee: 0 } }, mood: 0 }) }
+    put(touched, 18); put(near, 14); put(far, 6); put(behind, 22); put(doomed, 17); put(edge, 18, 15.5)
+    h.doomed.add(doomed.id)
+    s.setMode('live'); s.select(touched.id)
+    expect(s.frame().selected!.nearby).toBe(2)
+    s.handle(touched.id, touch)
+    for (const c of [touched, near, edge]) expect(Math.sign(c.mood)).toBe(touch === 'pet' ? 1 : -1)
+    for (const c of [far, behind, doomed]) expect(c.mood).toBe(0)
+    s.dispose()
+  }
+})

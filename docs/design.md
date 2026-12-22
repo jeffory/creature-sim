@@ -309,7 +309,7 @@ Live now tries out new bodies one at a time, five a second at most, and a creatu
 
 ## Handling
 
-Petting and bullying work on one selected creature, in live time only. A touch moves its **mood**, from calm to stressed, which fades over about a minute and is never passed on. The calm age more slowly and breed on a smaller reserve; the stressed do the opposite. Calm gives no energy.
+Petting and bullying land on one selected creature and reach everyone within 6 units of it, in live time only, but not through glass. (Until the morning of 23 December they reached only the one; see "Touches that reach everyone nearby" below.) A touch moves its **mood**, from calm to stressed, which fades over about a minute and is never passed on. The calm age more slowly and breed on a smaller reserve; the stressed do the opposite. Calm gives no energy.
 
 How a creature responds depends on its inherited instinct to flee. Petting calms the bold and frightens the timid. A poke costs 15% of a creature's energy, but the timid often dodge it. A poke alone never kills, though a starving creature may die sooner for it.
 
@@ -321,6 +321,20 @@ An exploration in Warm with `experiments/handle.ts`, 1,500 seconds in fast-forwa
 | 8 (seeds 2913–2924) | 0.42 | 0.27, lower than the untouched twin in 10 of 12 | died out before the last quarter in 12 of 12 |
 
 So handling can tame a population, but not at the pace of one player clicking on one creature at a time. Petting only the boldest of ten, once a second, gave 0.30 and was lower than the twin in 7 of 12, which is no clear effect. No timid or vicious population has been shown to follow from bullying.
+
+### Touches that reach everyone nearby
+
+The user chose to let a touch reach everyone nearby, so that one player can matter. In Warm a touch now reaches three or four creatures.
+
+Same experiment, 1,500 seconds of Warm in fast-forward. After exploring on seeds 6701-6712, a formal test on seeds 6721-6744 at one touch a second. The bar, set beforehand, was a weaker instinct to flee than in the untouched twin in 18 of 24, and at most 2 extinct.
+
+| | Median instinct to flee | Lower than the twin | Alive | Extinct |
+|---|---|---|---|---|
+| Untouched | 0.34 | | 59 | 0 |
+| Bullied | 0.07 | 19 of 24, **passed** | 46 | 0 |
+| Petted | 0.27 | 16 of 24, **failed** | 63 | 0 |
+
+So one player can breed boldness by bullying, not the timidity one might expect. The likely reason, not tested, is that a poked creature with a strong urge to flee spends its time fleeing instead of eating. Petting may do a little. Creatures can be touched only in live, where 25 minutes of touching every second is a lot to ask; one touch every five seconds looked promising on the first 12 seeds (10 of 12 lower for both) but was not tested formally.
 
 ## Sand
 

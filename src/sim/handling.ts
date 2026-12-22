@@ -1,3 +1,4 @@
+import type { Habitat } from './habitat.ts'
 import type { Creature } from './life.ts'
 import type { Rng } from './rng.ts'
 
@@ -8,6 +9,13 @@ const TOUCH = 0.5
 const BRUISE = 0.15
 /** The most timid creature still gets caught now and then. */
 const SLIPPERY = 0.9
+
+/** How far around the creature it lands on a touch is felt. */
+const SPREAD = 6
+
+/** Everyone who feels a touch on this creature, itself included. Glass keeps it out. */
+export const nearby = (h: Habitat, c: Creature): Creature[] =>
+  h.creatures.filter(o => !h.doomed.has(o.id) && !h.parted(o.pos, c.pos) && Math.hypot(o.pos[0] - c.pos[0], o.pos[1] - c.pos[1], o.pos[2] - c.pos[2]) <= SPREAD)
 
 const nudge = (c: Creature, by: number): void => { c.mood = Math.min(1, Math.max(-1, c.mood + by)) }
 
