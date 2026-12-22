@@ -84,6 +84,8 @@ export class Creature {
     this.adult = cells === this.body.cells.length
   }
 
+  /** The body heat at which its wish for cooler water outweighs hunger. */
+  bearable(): number { const { food, comfort } = this.genome.instincts; return UNEASY + food / Math.max(1e-6, comfort) }
   /** Pull towards warmer (+) or cooler (-) water. */
   unease(): number { return this.temp > UNEASY ? -(this.temp - UNEASY) / 3 : this.chill }
   sated(): boolean { return this.energy > 0.92 * this.form.store }

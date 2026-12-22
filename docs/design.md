@@ -376,12 +376,12 @@ After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320
 
 ## Third review
 
-A fresh reviewer compared both speeds on hunting, flight, comfort and currents, which the correction above had not covered. It found seven faults. Six are fixed, each with a test that failed first.
+A fresh reviewer compared both speeds on hunting, flight, comfort and currents, which the correction above had not covered. It found seven faults. All are fixed, each with a test that failed first.
 
 1. **Pinned creatures stopped hunting and fleeing in fast-forward.** The rule that a creature pinned at the surface finds no food was applied to prey and enemies too. In live they are often held there with it. Now a steady pull only slows hunting and flight.
 2. **Sand ran dry.** See "Sand".
 3. **Foraging gave out too early** as a second urge neared hunger. The curve is now fitted at seven strengths of light and of current.
-4. **Very hot vents**, 30° above the water: fast-forward finds two to three times as much food as live. Not fixed; the cause is unknown. Around 14° was not measured this time.
+4. **Very hot vents**, 30° above the water: fast-forward found two to three times as much food as live. See "Hot vents in both speeds" below.
 5. **Solid bodies pushed each other through the glass wall**, for up to half a second.
 6. **A bump could push a creature over the downstream edge**, where it counted as swept away.
 7. **A poked creature forgot to flee in fast-forward** in habitats without hunting.
@@ -394,6 +394,10 @@ A fresh reviewer compared both speeds on hunting, flight, comfort and currents, 
 | Hunting while drawn to light or upstream, five cases | 0.84 to 1.14; all five had been 0 |
 | Grazing, light 0.8 and 0.9 | 1.34 and 1.02 |
 | Grazing, upstream 0.7 and 0.9 | 1.06 and 0.68 |
+
+**Hot vents in both speeds.** A swimming single cell runs about 23° hotter than the water, so food well outside a vent can already be too hot for it. In live, a creature makes for the nearest piece all the same, turns back at the edge and hovers there hungry. Fast-forward let it eat. Now a creature gets nothing while its nearest piece lies in water it cannot bear, unless a dash of 3 seconds at its own speed would reach it. That is about how long a single cell takes to heat up.
+
+The rule was fitted on seeds 41–46 and 4771–4776. On fresh seeds, 4781–4788, all eight cases **passed** the bar of 0.75 to 1.33 of live, at 0.84 to 1.10: water of 3° and 18°, vents 14° to 40° hotter, and three strengths of comfort. Before, four of the first seven were between 1.25 and 3.84. Hot springs and Chaos were run again for six seeds each (5431–5436), and none died out. The repeats listed below came before this rule, but none of those five experiments has vents.
 
 **Evolved Food webs**, seeds 4721–4732 and 4733–4744, medians. The bar was 0.8 to 1.25 for food and prey. The first twelve **narrowly failed**: food 0.87, prey 0.78. The second twelve gave food 0.83 and prey 1.06, but births 0.77. Before all the food corrections, food had been 1.04 and births 0.87 there, so the corrections made agreement better almost everywhere but slightly worse in Food web. Big and slow bodies go shortest. Counting how far a body's mouths reach out from its core was tried and did not help (seeds 4757–4766).
 

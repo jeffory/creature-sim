@@ -51,7 +51,7 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 - A later run failed, with 4 of 20 populations extinct. The cause was a flaw in my cold-blood rule that overheated most of the founders.
 - Fast-forward gave creatures too little food when they were few, and fed ones that would have starved in live. I corrected both and repeated every main test. All passed except darters.
 - That correction broke something else: creatures drawn strongly to light stopped hunting in fast-forward. A review caught it, and I fixed it and repeated the main tests again, with the same outcome.
-- Three reviews by fresh eyes found 30 faults in the night's code. All but one are fixed and tested. The one left is about very hot vents, below.
+- Three reviews by fresh eyes found 30 faults in the night's code. All are fixed and tested.
 - Details of every run, including the failures, are in [design.md](design.md#living-water-passed).
 
 ## Still weak
@@ -59,5 +59,4 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 - Muscle is rare without sand, and tails are rare in River, where I had hoped currents would favour them.
 - Without a wall, populations rarely split into separate species.
 - In settled populations, fast-forward finds about as much food as live in plain and dim water, and 9% less in living water. In Food web it finds about 15% less, and has about a quarter fewer births. With very few creatures and little food, it finds up to 44% too much.
-- Round vents heated far beyond the usual 14°, fast-forward feeds creatures two to three times as well as live. I have not found out why.
 - Creatures still pass through plants and weed, though no longer through each other.

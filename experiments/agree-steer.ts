@@ -27,11 +27,14 @@ const CASES: Record<string, [Partial<HabitatParams>, Kind[]]> = {
   'graze, light 0.8': [{}, [grazers({ light: 0.8 })]],
   'graze, light 0.9': [{}, [grazers({ light: 0.9 })]],
   'graze, upstream 0.7': [{ current: 0.4 }, [grazers({ upstream: 0.7 })]],
+  ...Object.fromEntries([[18, 14, 0.2], [18, 30, 0.2], [18, 30, 0.6], [18, 22, 0.4], [3, 14, 0.2], [3, 40, 0.2], [3, 40, 0.6]].map(([temp, ventHeat, comfort]) =>
+    [`vents, water ${temp}, ${ventHeat} hotter, comfort ${comfort}`, [{ temp, vents: 3, ventHeat, foodRate: 8 }, [grazers({ comfort })]] as [Partial<HabitatParams>, Kind[]]])),
+  'vents, water 18, 30 hotter, comfort 0.4, with a tail': [{ temp: 18, vents: 3, ventHeat: 30, foodRate: 8 }, [{ ...grazers({ comfort: 0.4 }), genes: [gene({ tissue: 'flagellum', size: [2, 1, 1] })] }]],
   'graze, upstream 0.9': [{ current: 0.4 }, [grazers({ upstream: 0.9 })]],
 }
 const seed = Number(process.argv[2]), only = process.argv[3], cache = new AbilityCache(), a = ancestor(), SETTLE = 40, SECONDS = 120
 for (const [name, [params, kinds]] of Object.entries(CASES)) {
-  if (only && only !== name) continue
+  if (only && !name.startsWith(only)) continue
   const out: Record<string, number> = {}
   for (const live of [true, false]) {
     const h = new Habitat({ ...TANK, founders: 0, ...params }, seed), first = new Set<Creature>()

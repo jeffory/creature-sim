@@ -47,6 +47,14 @@ function towards(p: Vec3, goal: Vec3, distance: number): void {
   for (let k = 0; k < 3; k++) p[k] += (goal[k] - p[k]) * (d > 1e-6 ? t : 0)
 }
 
+/** How many seconds a creature can dash into water too hot for it before the heat gets to it. Matched to live runs with `agree-steer.ts`. */
+const DASH = 3
+/** A point on the way to a goal, some distance before it. */
+function short(from: Vec3, goal: Vec3, distance: number): Vec3 {
+  const t = Math.max(0, 1 - distance / Math.max(1e-6, Math.sqrt(squared(from, goal))))
+  return [from[0] + (goal[0] - from[0]) * t, from[1] + (goal[1] - from[1]) * t, from[2] + (goal[2] - from[2]) * t]
+}
+
 type Morsel = { crumb: Vec3 } | { plant: Plant } | { darter: Darter }
 const placeOf = (m: Morsel): Vec3 => ('crumb' in m ? m.crumb : 'plant' in m ? m.plant.pos : m.darter.pos)
 
@@ -152,6 +160,8 @@ export class FastForward {
       const right = h.rightOf(c.pos)
       let goal: Vec3 | null = null
       if (p.food > 0) {
+        // Swimming keeps a body much hotter than the water.
+        const bearable = h.params.vents ? c.bearable() - Math.max(0, c.temp - h.heatAt(c.pos)) : Infinity
         const { food, plants, darters } = p.zone, pace = p.can.speed * p.food, near = this.around(p, pace, plans), n = near.crumbs.length + near.plants.length + near.darters.length
         const richness = near.plants.reduce((sum, x) => sum + plantEnergy(x.tough), near.darters.reduce((sum, x) => sum + darterEnergy(x.speed), 0))
         const chew = c.chewTime() / c.vigour * (near.crumbs.length + richness / params.foodEnergy) / Math.max(1, n)
@@ -159,7 +169,8 @@ export class FastForward {
         const chase = near.darters.reduce((sum, d) => sum + (SHY - REACH) / Math.max(0.05, pace - d.speed), 0) / Math.max(1, n)
         for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase, near.rivals))); bites > 0; bites--) {
           const m = nearestOf(c.pos, near)
-          if (!m) break
+          // It sets its mind on the nearest piece, even one in water too hot for it, and then hovers at the edge.
+          if (!m || (bearable < Infinity && h.heatAt(short(c.pos, placeOf(m), REACH + DASH * pace)) > bearable)) break
           if ('plant' in m) { drop(plants, m.plant); drop(near.plants, m.plant); gained += plantEnergy(m.plant.tough) }
           else if ('darter' in m) { drop(darters, m.darter); drop(near.darters, m.darter); gained += darterEnergy(m.darter.speed); h.caught++ }
           else { drop(food, m.crumb); drop(near.crumbs, m.crumb); gained += params.foodEnergy * foodShare(c.genome); h.eaten++ }

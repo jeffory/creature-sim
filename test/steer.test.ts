@@ -82,3 +82,14 @@ test('a second urge almost as strong as hunger costs little food', () => {
   expect(found(0.9) / alone).toBeGreaterThan(0.5) // Live: 0.62.
   expect(found(1.05) / alone).toBeLessThan(0.1)
 })
+
+test('food too hot to reach holds a creature up, as long as it minds the heat', () => {
+  const found = (comfort: number) => {
+    const h = tank({ temp: 18, vents: 3, ventHeat: 30, foodRate: 8 }, 41), f = new FastForward(h, cache)
+    h.creatures = Array.from({ length: 15 }, (_, i) => creature(i + 1, [], { food: 1, comfort }, h.anywhere()))
+    for (let t = 0; t < 120; t++) { for (const c of h.creatures) c.energy = 8; f.step() }
+    return h.creatures.reduce((s, c) => s + c.eaten, 0)
+  }
+  // Live: about a third, for 0.6 against 0.2.
+  expect(found(0.6) / found(0)).toBeLessThan(0.4)
+})
