@@ -15,6 +15,8 @@ export const CELL_STRIDE = 8
 /** Simulated seconds per tick in fast-forward, unless the time budget runs out first. */
 const FAST_STEPS = 5, BUDGET_MS = 28
 const SAMPLE_SECONDS = 25, RECENT_SECONDS = 300
+/** History is thinned to half beyond this, since every frame carries it to the page. */
+const MOST_HISTORY = 400
 
 export interface HistoryPoint extends Traits { time: number }
 export interface Details {
@@ -41,9 +43,13 @@ export class Session {
   private owed = 0
   private watched = 0
   private history: HistoryPoint[] = []
+  private historyGap = SAMPLE_SECONDS
   private tolls: { time: number; deaths: Record<Death, number> }[] = []
 
-  constructor(params: HabitatParams, seed: number) {
+  private mostHistory: number
+
+  constructor(params: HabitatParams, seed: number, mostHistory = MOST_HISTORY) {
+    this.mostHistory = mostHistory
     this.habitat = new Habitat(params, seed)
     this.sample()
   }
@@ -70,11 +76,17 @@ export class Session {
   }
 
   private sample(): void {
-    const h = this.habitat, last = this.history.at(-1)
-    if (!h.creatures.length || (last && h.time - last.time < SAMPLE_SECONDS)) return
+    const h = this.habitat, last = this.history.at(-1), toll = this.tolls.at(-1)
+    if (!toll || h.time - toll.time >= SAMPLE_SECONDS) {
+      this.tolls.push({ time: h.time, deaths: { ...h.deaths } })
+      while (this.tolls.length > 1 && this.tolls[1].time < h.time - RECENT_SECONDS) this.tolls.shift()
+    }
+    if (!h.creatures.length || (last && h.time - last.time < this.historyGap)) return
     this.history.push({ time: h.time, ...mean(h.creatures.map(c => bodyTraits(c.body))) })
-    this.tolls.push({ time: h.time, deaths: { ...h.deaths } })
-    while (this.tolls.length > 1 && this.tolls[1].time < h.time - RECENT_SECONDS) this.tolls.shift()
+    if (this.history.length > this.mostHistory) {
+      this.history = this.history.filter((_, i) => i % 2 === 0)
+      this.historyGap *= 2
+    }
   }
 
   frame(): Frame {

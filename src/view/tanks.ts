@@ -95,7 +95,7 @@ export class Tabletop {
     this.controls.maxPolarAngle = Math.PI * 0.55
     this.controls.minDistance = 12
     this.controls.maxDistance = 320
-    new ResizeObserver(() => this.resize(true)).observe(canvas.parentElement!)
+    new ResizeObserver(() => this.resize(false)).observe(canvas.parentElement!)
     this.resize(true)
 
     let down = [0, 0]

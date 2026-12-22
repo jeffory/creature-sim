@@ -61,7 +61,7 @@ function drawPanel(i: number, f: Frame): void {
     return `<div class="bar" title="${n} of ${total} deaths"><span>${name[0].toUpperCase() + name.slice(1)}</span><span><i style="width:${share}%"></i></span><b>${share.toFixed(0)}%</b></div>`
   }
   get(`panel-${WATERS[i].id}`).innerHTML = f.population
-    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p><h2>Causes of death, last 5 minutes</h2>${CAUSES.map(c => row(c, f.recentDeaths[c])).join('')}`
+    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p><h2>Causes of death, last 5 minutes</h2>${CAUSES.map(c => row(c, f.recentDeaths[c])).join('')}${f.recentDeaths.unsound ? row('unstable', f.recentDeaths.unsound) : ''}`
     : `<p><strong>Extinct</strong></p><p>Reload to start again, or add ?seed=2 to the address for a different history.</p>`
 }
 
@@ -75,9 +75,11 @@ function drawCreature(d: Details | null): void {
     ['Body heat', `${d.temp.toFixed(0)}°`], ['Offspring', String(d.children)], ['Parent', d.parent ? `No. ${d.parent}` : 'None'],
     ['Drawn to food', d.instincts.food.toFixed(1)], ['Seeks comfort', d.instincts.comfort.toFixed(1)],
   ]
-  box.innerHTML = `<h2>No. ${d.id}, generation ${d.generation}</h2><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><button aria-label="Close">Close</button>`
+  // The button is never rebuilt, so a press cannot be lost between updates.
+  box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
+  box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
 }
-get('creature').addEventListener('click', e => { if ((e.target as HTMLElement).closest('button')) watch(-1, 0) })
+get('creature').querySelector('button')!.onclick = () => { watch(-1, 0); get('creature').hidden = true }
 
 function drawDock(): void {
   frames.forEach((f, i) => { if (f) drawPanel(i, f) })

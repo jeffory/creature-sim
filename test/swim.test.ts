@@ -47,6 +47,28 @@ test('muscle moves an evolved swimmer at least twice as far as the same body gon
   expect(swim(make(...genes), 8).x).toBeGreaterThan(2 * swim(make(...limp), 8).x)
 })
 
+test('muscled bodies pass the energy audit when they stop and start swimming', () => {
+  const rng = new Rng(12)
+  let tried = 0, failed = 0
+  while (tried < 120) {
+    let g = ancestor()
+    for (let k = 0; k < 25; k++) g = mutate(g, rng, 1)
+    const form = physique(grow(g))
+    if (!form.parts.some(p => p.parent >= 0 && p.muscle > 0)) continue
+    const audit = (drive: (t: number) => number) => {
+      const world = newWorld(), s = new Swimmer(world, form, [0, 0, 0])
+      let ok = true
+      for (let i = 0; i < 660 && ok; i++) { s.act([1, 0, 0], drive(i * DT), i * DT); world.step(); if (i % 30 === 29) ok = s.audit() }
+      world.free()
+      return ok
+    }
+    if (!audit(() => 1)) continue
+    tried++
+    if (!audit(t => (Math.floor(t / 5) % 2 ? 0 : 1))) failed++
+  }
+  expect(failed).toBe(0)
+}, 20000)
+
 test('no random body gains more motion than it paid for, or becomes unstable', () => {
   const rng = new Rng(9)
   let worst = 0

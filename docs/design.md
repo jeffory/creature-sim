@@ -87,16 +87,18 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 
 - **Bodies stay tiny.** In the prototype, evolved bodies settle at 2 to 4 cells, because size has costs and little benefit. Something must reward bigger, more complex bodies before the game is interesting; predation is the leading candidate.
 - **Muscle rarely evolves.** Muscle-driven swimming works and can be evolved when selected for directly, but flagella are an easier first step.
+- **Genomes fill with dead rules.** A growth rule whose space is taken grows nothing, and neither does anything attached to it. In evolved lineages 226 of 263 rules were inert, and only 13% of offspring had changed bodies, against 36% for the ancestor. This makes lineages slow to respond to new pressures, so it should be fixed before adding any.
 - **Creatures pass through each other.** Collisions are not simulated yet, and they will cost speed.
 
 ## Prototype results
 
 Measured 2026-12-22 on the development laptop, with 20 warm/cold pairs from the same ancestor (`experiments/formal.sh`).
 
-- The claim held in 20 of 20 pairs. Cold lineages insulated about 17% of their surface; warm ones about 1%, evolving flagella or mouths instead.
-- Freezing caused 15–27% of early deaths in cold water and 3–7% in warm, falling to 2–7% in cold once bodies had adapted.
-- Live and fast-forward ranked 32 bodies alike: correlation 0.97 for net energy, 0.84 or better for food eaten alone.
-- Fast-forward ran at about 180× real time with 12 runs in parallel. Live physics ran 50 creatures at 40× (single cells) to 4× (12 parts each).
+- The claim held in 20 of 20 pairs. Cold lineages grew an insulating tail; warm ones grew flagella or mouths instead. The tail covers one of the core's six faces, which is the 17% insulated surface the viewer shows; it is not a full coat.
+- The difference is mostly insulation. Judged on all other traits alone, 15 of 20 pairs still differ, which only just passes.
+- Freezing caused 15–27% of early deaths in cold water and 3–7% in warm, falling to 2–7% in cold once bodies had adapted. The early victims are badly shaped mutants: the ancestor itself survives 4° water, and insulation wins by saving energy.
+- Live and fast-forward ranked 32 bodies alike: correlation 0.97 for net energy, 0.84 or better for food eaten alone. For the 17 smallest bodies, the sizes that actually evolve, food eaten alone agrees less well, at 0.62 to 0.65.
+- Fast-forward ran at about 180× real time with 12 runs in parallel, and at about 145× in the viewer. Live physics ran 50 creatures at 40× (single cells) to 4× (12 parts each).
 
 ## First prototype
 

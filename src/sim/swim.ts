@@ -222,7 +222,9 @@ export class Swimmer {
       torque = Math.min(most, Math.max(-most, k * (target - angle) - d * rate))
       this.lastTorque[i] = torque
     } else {
-      torque = -Math.min(LIMP_STIFFNESS, this.limit[i]) * angle - LIMP_DAMPING * rate
+      // Relaxed muscle goes slack: if it sprang back, its release would be motion nobody paid for.
+      const spring = this.strength[i] > 0 ? 0 : Math.min(LIMP_STIFFNESS, this.limit[i])
+      torque = -spring * angle - LIMP_DAMPING * rate
     }
     for (let k = 0; k < 3; k++) {
       const j = p.axis[k] * torque * DT
