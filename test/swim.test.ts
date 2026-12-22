@@ -49,6 +49,7 @@ test('muscle moves an evolved swimmer at least twice as far as the same body gon
 
 test('no random body gains more motion than it paid for, or becomes unstable', () => {
   const rng = new Rng(9)
+  let worst = 0
   for (let i = 0; i < 150; i++) {
     let g = ancestor()
     for (let k = 0; k < 25; k++) g = mutate(g, rng, 1)
@@ -59,11 +60,12 @@ test('no random body gains more motion than it paid for, or becomes unstable', (
       world.step()
       if (step % 30 === 29) {
         const now = s.motion()
-        expect(now - energy).toBeLessThanOrEqual((s.work - work) * 1.02 + 0.02)
+        worst = Math.max(worst, now - energy - (s.work - work) * 1.02)
         energy = now; work = s.work
       }
     }
     expect(s.stable()).toBe(true)
     world.free()
   }
+  expect(worst).toBeLessThan(0.02)
 })

@@ -4,6 +4,11 @@ import { TISSUES } from './tissue.ts'
 
 /** How much of a bare face's heat an insulated face lets through. */
 const INSULATED = 0.15
+/**
+ * Turning inertia of the water carried along by every part. Without it, heavy limbs hinged on a
+ * single light cell make the joint solver create energy from nothing.
+ */
+const CARRIED_WATER = 1
 
 /** The exposed faces of one part that point one way. */
 export interface FaceGroup { dir: number; area: number; centre: Vec3 }
@@ -44,7 +49,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
   const at = new Map(cells.map((c, i) => [`${c.x},${c.y},${c.z}`, i]))
   const partCount = 1 + cells.reduce((m, c) => Math.max(m, c.part), 0)
   const parts: PartPhysique[] = body.parts.slice(0, partCount).map(p => ({
-    ...p, mass: 0, com: [0, 0, 0], inertia: [0, 0, 0], faces: [], spread: 0, thrusts: [], muscle: 0,
+    ...p, mass: 0, com: [0, 0, 0], inertia: [CARRIED_WATER, CARRIED_WATER, CARRIED_WATER], faces: [], spread: 0, thrusts: [], muscle: 0,
   }))
   for (const c of cells) {
     const p = parts[c.part], m = TISSUES[c.tissue].mass

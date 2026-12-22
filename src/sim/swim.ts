@@ -68,6 +68,8 @@ export class Swimmer {
   private strength: number[]
   /** Highest joint stiffness that stays numerically stable. */
   private limit: number[]
+  private lastTorque: number[]
+  private lastRate: number[]
 
   constructor(world: World, body: Physique, pos: Vec3, rot: Q = { x: 0, y: 0, z: 0, w: 1 }) {
     this.world = world
@@ -78,6 +80,8 @@ export class Swimmer {
     const joints = body.parts.map((_, i) => body.parts.filter(p => p.parent === i).length + (body.parts[i].parent >= 0 ? 1 : 0))
     this.strength = body.parts.map((p, i) =>
       p.parent < 0 ? 0 : p.muscle / joints[i] + body.parts[p.parent].muscle / joints[p.parent])
+    this.lastTorque = body.parts.map(() => 0)
+    this.lastRate = body.parts.map(() => 0)
     this.limit = body.parts.map(p => {
       if (p.parent < 0) return 0
       const least = (b: PartPhysique) => Math.min(...b.inertia)
@@ -85,9 +89,8 @@ export class Swimmer {
     })
     body.parts.forEach((p, i) => {
       if (p.parent < 0) return
-      const joint = world.createImpulseJoint(
+      world.createImpulseJoint(
         RAPIER.JointData.revolute(vec(p.anchor), vec(p.anchor), vec(p.axis)), this.parts[p.parent], this.parts[i], true)
-      joint.setContactsEnabled(false)
     })
     this.state = body.parts.map(() => ({ q: { ...rot }, v: [0, 0, 0], w: [0, 0, 0], f: [0, 0, 0], t: [0, 0, 0] }))
     this.read()
@@ -127,10 +130,11 @@ export class Swimmer {
     }
     for (let i = 0; i < state.length; i++) {
       const s = state[i], b = this.parts[i]
-      rotate(s.q, s.f, false, s.f); tmpV.x = s.f[0]; tmpV.y = s.f[1]; tmpV.z = s.f[2]
-      b.applyImpulse(tmpV, false)
-      rotate(s.q, s.t, false, s.t); tmpV.x = s.t[0]; tmpV.y = s.t[1]; tmpV.z = s.t[2]
-      b.applyTorqueImpulse(tmpV, false)
+      b.resetForces(false); b.resetTorques(false)
+      rotate(s.q, s.f, false, s.f); tmpV.x = s.f[0] / DT; tmpV.y = s.f[1] / DT; tmpV.z = s.f[2] / DT
+      b.addForce(tmpV, false)
+      rotate(s.q, s.t, false, s.t); tmpV.x = s.t[0] / DT; tmpV.y = s.t[1] / DT; tmpV.z = s.t[2] / DT
+      b.addTorque(tmpV, false)
     }
   }
 
@@ -206,6 +210,7 @@ export class Swimmer {
     const p = this.body.parts[i], a = this.state[p.parent], b = this.state[i]
     const { angle, rate } = this.hinge(i)
     const strength = this.strength[i] * drive
+    this.chargeMuscle(i, rate)
     let torque: number
     if (strength > 0 && p.joint) {
       const target = p.joint.amp * Math.sin(2 * Math.PI * p.joint.freq * time + p.phase)
@@ -213,11 +218,7 @@ export class Swimmer {
       const d = Math.min(MUSCLE_DAMPING * strength, 0.2 * this.limit[i] * DT)
       const most = MUSCLE_TORQUE * strength
       torque = Math.min(most, Math.max(-most, k * (target - angle) - d * rate))
-      // Holding still costs a little; braking returns less than it absorbs.
-      const power = torque * rate
-      const work = ((power > 0 ? power : TENDON * power) + 0.02 * Math.abs(torque)) * DT
-      this.work += work
-      this.muscleWork += work
+      this.lastTorque[i] = torque
     } else {
       torque = -Math.min(LIMP_STIFFNESS, this.limit[i]) * angle - LIMP_DAMPING * rate
     }
@@ -228,9 +229,21 @@ export class Swimmer {
     }
   }
 
+  /** Pays for the last step's stroke, using the joint's average speed while the torque acted. */
+  private chargeMuscle(i: number, rate: number): void {
+    const torque = this.lastTorque[i], power = torque * (rate + this.lastRate[i]) / 2
+    // Holding still costs a little; braking returns less than it absorbs.
+    const work = ((power > 0 ? power : TENDON * power) + 0.02 * Math.abs(torque)) * DT
+    this.work += work
+    this.muscleWork += work
+    this.lastTorque[i] = 0
+    this.lastRate[i] = rate
+  }
+
   /** Energy of motion, including what limp joints have stored by bending. */
   motion(): number {
     this.read()
+    for (let i = 1; i < this.parts.length; i++) this.chargeMuscle(i, this.hinge(i).rate)
     return this.state.reduce((sum, s, i) => {
       const p = this.body.parts[i]
       let e = 0.5 * p.mass * (s.v[0] ** 2 + s.v[1] ** 2 + s.v[2] ** 2)
