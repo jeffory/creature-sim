@@ -1,6 +1,6 @@
 # Sim Engine
 
-A browser evolution sandbox. One ancestor, a single cell, evolves separately in two habitats. They open as a food web and as chaos; Warm and Cold are the plain pair.
+A browser evolution sandbox. One ancestor, a single cell, evolves separately in two habitats. They open as Divided and Chaos; Warm and Cold are the plain pair.
 
 To add a scenario, add an entry to `src/view/scenarios.ts`.
 

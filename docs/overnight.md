@@ -6,15 +6,16 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
-- **The viewer has 11 scenarios, and settings you can change while it runs.** You can also strike with lightning.
-- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, and currents.
+- **The viewer has 12 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, and warm and cold sides.
 - **New tissues:** leaf, armour and spike.
 
 ## Worth trying first
 
-1. Open the page. Food web and Chaos start side by side. Fast-forward for an hour, then switch to Live.
-2. Pick Hot springs and watch creatures crowd round the vents. Then raise the heat of the vents until it kills them.
-3. In Chaos, turn spores off. Most populations die out without them.
+1. Open the page. Divided and Chaos start side by side. Fast-forward for an hour, then switch to Live. The two sides of Divided should look like different species.
+2. Remove the wall in Divided's settings and see who wins. Then set Warm and cold sides to Off.
+3. Pick Hot springs and watch creatures crowd round the vents. Then raise the heat of the vents until it kills them.
+4. In Chaos, turn spores off. Most populations die out without them.
 
 ## Decisions to check
 
@@ -22,7 +23,7 @@ Each of these is easy to undo.
 
 | Decision | Why | To change it |
 |---|---|---|
-| The page opens on Food web and Chaos, not Warm and Cold | They are more interesting to watch | `DEFAULT_PAIR` in `src/view/scenarios.ts` |
+| The page opens on Divided and Chaos, not Warm and Cold | They are more interesting to watch | `DEFAULT_PAIR` in `src/view/scenarios.ts` |
 | The first creature no longer hunts; hunting must evolve | Populations that began as cannibals died out in half the runs | `hunt` in `ancestor()`, `src/sim/genome.ts` |
 | Prey is slow to digest | Fast digestion let hunters wipe out everyone | `TOUGHNESS` in `src/sim/hunting.ts` |
 | Leaves shade only their neighbours, and creatures find food and prey only near them | Everyone was crowding into one corner at no cost, and live already worked this way | `PLOT` and `PATCH` |
@@ -39,6 +40,6 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 ## Still weak
 
 - Muscle and flagella are rare in living water. Basking and drifting pay better than swimming. I added currents to change that, and they did not clearly help.
-- Populations rarely split into separate species.
+- Without a wall, populations rarely split into separate species.
 - Fast-forward finds about a quarter less food than live, so it has fewer births.
 - Creatures still pass through each other.

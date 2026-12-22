@@ -27,7 +27,7 @@ export const SCENARIOS: readonly Scenario[] = [
 ]
 
 /** Which scenarios the two tanks start with. */
-export const DEFAULT_PAIR = ['web', 'chaos']
+export const DEFAULT_PAIR = ['divided', 'chaos']
 
 export const scenario = (id: string | null, or: string): Scenario =>
   SCENARIOS.find(s => s.id === id) ?? SCENARIOS.find(s => s.id === or)!

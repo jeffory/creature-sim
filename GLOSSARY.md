@@ -128,6 +128,14 @@ _Avoid_: Weed (which is shelter), tree
 A hot spring in the floor that warms the water near it and from which food rises.
 _Avoid_: Volcano, heater
 
+**Wall**:
+Glass that parts the two halves of a habitat, so that each half evolves alone until it is lifted.
+_Avoid_: Barrier, border
+
+**Contrast**:
+How much warmer one side of a habitat is than the other.
+_Avoid_: Gradient (which is from bottom to surface), season
+
 **Current**:
 A steady flow across a habitat that brings food in on one side and carries off whatever reaches the other.
 _Avoid_: River (the name of a scenario), wind

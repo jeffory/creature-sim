@@ -86,7 +86,7 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 ## Open risks
 
 - **Bodies stay tiny: solved in living water, not in plain water.** With cold blood, light, tough plants and biting, bodies reach about 12 cells (see [Living water](#living-water-passed)). In plain water they still settle at 2 to 4 cells.
-- **Few populations split into kinds.** Different ways of living do coexist, but nothing stops lineages mixing across a habitat, so separate species are rare.
+- **Populations split into kinds only when something keeps them apart.** In open water different ways of living coexist but lineages stay mixed. A glass wall between warm and cold water splits them reliably (see [Glass wall](#glass-wall)).
 - **Muscle rarely evolves.** Muscle-driven swimming works and can be evolved when selected for directly, but flagella are an easier first step.
 - **Creatures pass through each other.** Collisions are not simulated yet, and they will cost speed.
 
@@ -189,3 +189,21 @@ A current runs along the habitat, fastest at the surface and still at the floor,
 - **It was meant to make swimming pay, and it did not clearly do so.** In exploration on seeds 1671–1675, flagella made up 2 to 3% of bodies in a current of 0.3 to 0.45 against about 1% in still living water, too small a difference to trust from five runs. The urge to swim upstream stayed near zero.
 - At first the food drifted down to the brink and lured creatures over it. Every living-water population died out at a surface speed of 0.6 (seeds 1661–1665). Letting food wash in from upstream fixed that at gentler speeds.
 - Even at 0.3 to 0.45, about one population in five died out without spores.
+
+Adding the urge to swim upstream changed how mutations fall in every habitat, so both formal tests were repeated with it on fresh seeds. Living water (1901–1920): 20 of 20 at least doubled, 0 extinct. Warm/cold (2001–2040): 20 of 20 on both criteria. The wall and contrast came after these runs, and a habitat using neither behaved identically before and after they were added.
+
+## Glass wall
+
+A wall parts the left half from the right for bodies, senses, food and the current. Contrast makes the left warmer than the right, with or without a wall. All of this is exploration, not a formal test.
+
+- With living water, a wall and 14° of contrast, the sides became different creatures. In the 5 of 6 runs where both sides survived (seeds 1691–1696), warm-side bodies were 45 to 81% leaf with no insulation, and cold-side bodies had almost no leaf and 11 to 27% of their surface insulated. Without the wall the difference was much weaker.
+- Some runs lose one side entirely.
+
+**Lifting the wall** (`experiments/lift.ts`, seeds 1701–1712): 2,000 seconds apart, then 1,000 together. In 10 of 12 runs both sides were still populated when it was lifted.
+
+| After lifting | Both lineages alive | Warm lineage only | Cold lineage only |
+|---|---|---|---|
+| Contrast kept | 9 | 1 | 0 |
+| Contrast removed as well, leaving 11° everywhere | 8 | 0 | 2 |
+
+With contrast kept, most of each lineage stayed on its own side and kept its look. Without it the lineages mixed, insulation faded, and in two more runs the cold lineage was down to 2 or 3 creatures.
