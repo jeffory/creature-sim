@@ -1,0 +1,119 @@
+# Sim Engine
+
+A browser-based evolution sandbox and idle game. The player shapes environments; populations of voxel creatures adapt to them through mutation and survival.
+
+## Language
+
+### Life
+
+**Creature**:
+A single living individual with one body, from its birth to its death. A creature never evolves; its population does.
+_Avoid_: Organism, animal, monster, "the cell" (for a multi-voxel individual)
+
+**Cell**:
+One functional voxel of a creature's body. The first creature in a habitat is made of exactly one.
+_Avoid_: Block, body part
+
+**Core Cell**:
+The cell a creature grows from. Losing it kills the creature.
+_Avoid_: Heart, brain, nucleus
+
+**Tissue**:
+The kind of a cell, such as muscle, armour or insulation, which fixes what it does and what it costs to keep alive.
+_Avoid_: Cell type, material, organ
+
+**Genome**:
+The heritable description a creature is born with and passes on, with mutations, to its offspring.
+_Avoid_: DNA, stats, build
+
+**Growth**:
+The development of a creature's body from one cell to its adult form, as its genome directs.
+_Avoid_: Evolution, levelling up
+
+**Temperament**:
+A creature's inherited boldness, aggression and sociability.
+_Avoid_: Mood, personality, behaviour
+
+**Instinct**:
+An inherited tendency to respond to something sensed, such as approaching food or fleeing larger creatures.
+_Avoid_: AI, brain, behaviour
+
+**Rhythm**:
+The inherited speed, strength and timing with which a joint's muscles move. Instinct sets where a creature goes; rhythm sets how.
+_Avoid_: Gait (the visible result), animation
+
+**Trial**:
+A short physical test of a body design that measures its abilities.
+_Avoid_: Simulation, benchmark, fitness test
+
+**Ability**:
+How fast and how efficiently a body design moves in a given way, as measured by a trial.
+_Avoid_: Stat, skill
+
+**Species**:
+A cluster of creatures with similar genomes, recognised and named by observation. It does not restrict who may do what.
+_Avoid_: Breed, type, class
+
+**Population**:
+All the living creatures in one habitat.
+_Avoid_: Colony, swarm
+
+**Extinction**:
+The death of a population's last creature. It ends the population, not the game.
+_Avoid_: Game over, loss
+
+**Fossil Record**:
+The lasting history of past creatures and their ancestry, from which an ancestor can be reseeded. It survives extinction.
+_Avoid_: Save, archive, graveyard
+
+**Flora**:
+Simple plant-like food that grows from light and nutrients and does not evolve. A creature that absorbs light is still a creature, not flora.
+_Avoid_: Plant, vegetation
+
+### World
+
+**Habitat**:
+A self-contained environment holding one population, isolated from every other habitat.
+_Avoid_: World, level, biome, tank
+
+**Pressure**:
+Any condition of a habitat that makes some creatures likelier to survive and reproduce than others, whether or not the player caused it.
+_Avoid_: Challenge, difficulty
+
+**Hazard**:
+A pressure that directly damages creatures.
+_Avoid_: Disaster, attack
+
+### Time
+
+**Live**:
+Time passing at watching speed, with creatures moving by real physics. Handling is possible only in live time.
+_Avoid_: Real time, play mode
+
+**Fast-Forward**:
+Time passing far faster than live, with creatures relying on their measured abilities.
+_Avoid_: Skip, offline mode
+
+**Time Away**:
+The capped span of absence that is played out in fast-forward when the player returns. It pauses before any extinction.
+_Avoid_: Offline progress, idle time
+
+### Player acts
+
+**Introduction**:
+The deliberate move of creatures from one habitat into another.
+_Avoid_: Migration, invasion, transfer
+
+**Handling**:
+The player's direct contact with one creature, either petting or bullying. It is a pressure, never an edit to the creature's genome.
+_Avoid_: Training, taming
+
+### Progress
+
+**Discovery**:
+The first time any of the player's creatures achieves something notable, such as leaving the water. It unlocks new ways to shape habitats.
+_Avoid_: Achievement, quest, level
+
+**Field Guide**:
+The player's collected record of discoveries and species.
+_Avoid_: Fossil Record (which holds ancestry), codex
