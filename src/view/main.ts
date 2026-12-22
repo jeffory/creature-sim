@@ -294,7 +294,7 @@ function drawDock(): void {
   }
   if (view === 'story') { drawStory(); return }
   const same = tanks[0].scenario === tanks[1].scenario
-  trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [] })), Number(trait.value), view === 'table')
+  trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [], story: t.frame?.story ?? [] })), Number(trait.value), view === 'table')
 }
 
 for (const t of tanks) {

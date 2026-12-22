@@ -105,3 +105,14 @@ test('those killed by the player are not told again as a crash', () => {
   s.at(0, some(90)); s.c.struck(s.h, 80); s.at(10, some(10))
   expect(s.texts()).toEqual(['Your lightning killed 80.'])
 })
+
+test('what was done to a habitat is told apart from what came of it, for the chart', () => {
+  const s = story()
+  s.at(0, some(30)); s.c.changed(s.h, 'Acid', '20%'); s.c.struck(s.h, 2)
+  s.h.upheave('famine', 60); s.at(20, some(30)); s.at(90, some(29))
+  s.at(100, some(8))
+  const told = s.c.entries.map(e => [e.text.split(' ').slice(0, 2).join(' '), !!e.cause])
+  expect(told).toEqual([['Acid set', true], ['Your lightning', true], ['A famine', true], ['The population', false]])
+  const famine = s.c.entries[2]
+  expect(famine.since).toBeLessThan(famine.time)
+})

@@ -3,7 +3,8 @@ import type { Creature } from '../sim/life.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import type { Upheaval } from '../sim/upheaval.ts'
 
-export interface Entry { time: number; text: string }
+/** `cause` marks what was done to a habitat, rather than what came of it. If that went on for a while, it began at `since`. */
+export interface Entry { time: number; text: string; cause?: boolean; since?: number }
 export type Living = 'light' | 'prey' | 'food'
 
 const MOST = 100
@@ -35,7 +36,7 @@ export class Chronicle {
   private alive = true
   /** Population over the last couple of minutes. */
   private recent: { time: number; n: number }[] = []
-  private trial: { kind: Upheaval; until: number; before: number; low: number; high: number } | null = null
+  private trial: { kind: Upheaval; from?: number; until: number; before: number; low: number; high: number } | null = null
   private slider = ''
   /** Whether a line of newcomers lives here, and whether it has taken over. */
   private newcomers: 'none' | 'here' | 'over' = 'none'
@@ -67,12 +68,12 @@ export class Chronicle {
   changed(h: Habitat, name: string, value: string): void {
     // Dragging a slider reports every step; only where it ends up matters.
     if (this.slider === name) this.entries.pop()
-    this.add(h, `${name} set to ${value}.`)
+    this.cause(h, `${name} set to ${value}.`)
     this.slider = name
   }
 
   sent(h: Habitat, n: number, left: readonly Creature[]): void {
-    this.add(h, n === 1 ? 'One creature was sent to the other habitat.' : `${n} creatures were sent to the other habitat.`)
+    this.cause(h, n === 1 ? 'One creature was sent to the other habitat.' : `${n} creatures were sent to the other habitat.`)
     // Those sent away are not dead, so nothing that follows may count them as lost.
     this.recent = []
     if (this.trial) { this.trial.before -= n; this.trial.low -= n; this.trial.high -= n }
@@ -84,20 +85,22 @@ export class Chronicle {
   /** `natives` is how many already lived here. */
   arrived(h: Habitat, n: number, natives: number): void {
     if (!n) return
-    this.add(h, n === 1 ? 'A newcomer arrived from the other habitat.' : `${n} newcomers arrived from the other habitat.`)
+    this.cause(h, n === 1 ? 'A newcomer arrived from the other habitat.' : `${n} newcomers arrived from the other habitat.`)
     // Newcomers to an empty habitat bring it back to life; that needs no second telling.
     // Where nobody lived, there is nobody to take over from.
     if (this.newcomers === 'none') this.newcomers = natives ? 'here' : 'over'
     this.alive = true
   }
 
-  putBack(h: Habitat): void { this.add(h, 'Settings put back.') }
+  putBack(h: Habitat): void { this.cause(h, 'Settings put back.') }
 
-  struck(h: Habitat, killed: number): void { this.add(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }
+  struck(h: Habitat, killed: number): void { this.cause(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }
 
-  private add(h: Habitat, text: string): void {
+  private cause(h: Habitat, text: string, since?: number): void { this.add(h, text, { cause: true, ...(since === undefined ? {} : { since }) }) }
+
+  private add(h: Habitat, text: string, more: Partial<Entry> = {}): void {
     this.slider = ''
-    this.entries.push({ time: h.time, text })
+    this.entries.push({ time: h.time, text, ...more })
     if (this.entries.length > MOST) this.entries.shift()
   }
 
@@ -107,13 +110,13 @@ export class Chronicle {
     if (t && now?.kind === t.kind && now.until === t.until) return
     if (t && t.before > 0) {
       const spell = `A ${t.kind}`.replace(/^A (?=[aeiou])/, 'An ').replace('An acid', 'Acid').replace('A darkness', 'Darkness')
-      if (t.kind === 'feast') this.add(h, t.high > 1.2 * t.before ? `${spell} raised the population from ${t.before} to ${t.high}.` : `${spell} passed without much gain.`)
-      else this.add(h, t.low < 0.8 * t.before ? `${spell} cut the population from ${t.before} to ${t.low}.` : `${spell} passed without much harm.`)
+      if (t.kind === 'feast') this.cause(h, t.high > 1.2 * t.before ? `${spell} raised the population from ${t.before} to ${t.high}.` : `${spell} passed without much gain.`, t.from)
+      else this.cause(h, t.low < 0.8 * t.before ? `${spell} cut the population from ${t.before} to ${t.low}.` : `${spell} passed without much harm.`, t.from)
       // What it did is told; the fall must not be told again as a crash.
       this.recent = []
     }
     const before = this.recent.at(-1)?.n ?? n
-    this.trial = now ? { kind: now.kind, until: now.until, before, low: n, high: n } : null
+    this.trial = now ? { kind: now.kind, from: now.from, until: now.until, before, low: n, high: n } : null
   }
 
   private lineage(h: Habitat, n: number): void {

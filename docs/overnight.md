@@ -11,6 +11,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **Reef and Seabed are the liveliest habitats.** They mix light, plants, darters and hunting, and Seabed adds deep sand. In a survey of all 17 scenarios, only Radioactive held as many kinds of body: about 12 each, against 9 in Chaos.
 - **You can introduce creatures from one habitat to the other.** Click a creature, then send it across, alone or with up to nine of its nearest relatives. The story tells whether their line took over or died out.
 - **Creatures adapt to their own water, though not overwhelmingly.** I moved ten creatures at a time between Warm, Cold, Shoals and Reef. Those from the same kind of water beat outsiders in 50 of 96 match-ups, lost 13 and drew 33.
+- **The chart shows what was done and when.** Bars above the lines mark upheavals, settings you changed, lightning and creatures moved. Point near one to read what it was.
 - **Creatures push past each other** in live, instead of passing through. The *Solid bodies* switch turns it off.
 - **Sand is in, and it makes muscle evolve.** Some food lies buried, and only muscle can dig it out. In *Dunes*, muscle grew from 2% to 38% of the body, in 20 of 20 pairs of runs. *Seabed* is a rich habitat over deep sand.
 - **You can pet and bully creatures.** Click one while in live. Bold creatures are calmed by petting, and timid ones are frightened by it. One player's touches are too few to tame a whole population. A robot making eight a second did it. *To decide:* should a touch reach everyone nearby?

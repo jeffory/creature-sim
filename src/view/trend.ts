@@ -1,3 +1,4 @@
+import type { Entry } from './chronicle.ts'
 import type { HistoryPoint } from './session.ts'
 
 export const SHOWN: { name: string; percent: boolean; value: (p: HistoryPoint) => number }[] = [
@@ -10,8 +11,10 @@ export const SHOWN: { name: string; percent: boolean; value: (p: HistoryPoint) =
   { name: 'Kinds of body living together', percent: false, value: t => t.variety },
 ]
 /** `short` stands in for the name where the chart is narrow. */
-export interface Series { name: string; short: string; colour: string; points: HistoryPoint[] }
+export interface Series { name: string; short: string; colour: string; points: HistoryPoint[]; story: readonly Entry[] }
 
+/** How near the pointer must be to a mark to read it, in pixels, and the most read at once for each habitat. */
+const NEAR = 5, MOST_NOTES = 3
 const NS = 'http://www.w3.org/2000/svg'
 function add(parent: Element, tag: string, attrs: Record<string, string | number>, text?: string): Element {
   const e = document.createElementNS(NS, tag)
@@ -47,7 +50,7 @@ export class Trend {
     if (table) { this.table(series, end, (s, t) => { const p = nearest(s, t); return p ? show(value(p)) : '' }); return }
 
     const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, label = (s: Series) => (w < 520 ? s.short : s.name)
-    const right = w - 72 - 7.2 * Math.max(...series.map(s => label(s).length)), top = 10, bottom = h - 22
+    const right = w - 72 - 7.2 * Math.max(...series.map(s => label(s).length)), marks = series.map(s => s.story.filter(e => e.cause && e.time <= end)), top = marks.some(m => m.length) ? 24 : 10, bottom = h - 22
     const peak = Math.max(percent ? 20 : 4, ...series.flatMap(s => s.points.map(value))) * 1.08
     const step = [1, 2, 5, 10, 20, 25, 50].find(s => peak / s <= 4) ?? 50
     const x = (t: number) => left + (right - left) * t / end, y = (v: number) => bottom - (bottom - top) * v / peak
@@ -59,6 +62,11 @@ export class Trend {
       add(svg, 'text', { x: left - 7, y: y(v) + 4, 'text-anchor': 'end' }, percent ? `${v}%` : String(v))
     }
     for (const t of [0, end / 2, end]) add(svg, 'text', { x: x(t), y: h - 5, 'text-anchor': t ? (t === end ? 'end' : 'middle') : 'start' }, clock(t))
+    // What was done to each habitat, in a row of its own above the lines.
+    marks.forEach((m, i) => m.forEach(e => {
+      const to = x(e.time), from = Math.min(to - 3, x(e.since ?? e.time))
+      add(svg, 'rect', { x: Math.max(left, from), y: 4 + 9 * i, width: Math.max(3, to - Math.max(left, from)), height: 6, rx: 1.5, fill: series[i].colour })
+    }))
     const ends = series.map(s => (s.points.length ? y(value(s.points.at(-1)!)) : bottom))
     // Keep the two end labels from overlapping.
     const gap = ends[1] - ends[0], nudge = Math.max(0, 16 - Math.abs(gap)) / 2 * (gap < 0 ? -1 : 1)
@@ -87,7 +95,13 @@ export class Trend {
       row.append(key, strong, ` ${s.name}`)
       tip.append(row)
     }
-    tip.style.left = `${this.hover > w / 2 ? this.hover - 190 : this.hover + 12}px`
+    marks.forEach((m, i) => m.filter(e => this.hover! >= x(e.since ?? e.time) - NEAR && this.hover! <= x(e.time) + NEAR).slice(-MOST_NOTES).forEach(e => {
+      const note = document.createElement('p'), key = document.createElement('i')
+      key.style.background = series[i].colour
+      note.append(key, e.text)
+      tip.append(note)
+    }))
+    if (this.hover > w / 2) tip.style.right = `${w - this.hover + 12}px`; else tip.style.left = `${this.hover + 12}px`
     this.box.append(tip)
   }
 
