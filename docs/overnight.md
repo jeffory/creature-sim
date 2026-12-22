@@ -54,6 +54,7 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 - Fast-forward gave creatures too little food when they were few, and fed ones that would have starved in live. I corrected both and repeated every main test. All passed except darters.
 - That correction broke something else: creatures drawn strongly to light stopped hunting in fast-forward. A review caught it, and I fixed it and repeated the main tests again, with the same outcome.
 - Fast-forward creatures were still too clumsy at finding food in a crowd, which cost Food web and Reef a fifth to a third of their births. I corrected that last, and repeated the main tests once more. All passed except darters.
+- That correction changed Tough garden for the better: bodies there now grow to about 6 cells instead of 2 or 3, with strong mouths for its tough plants. River still varies widely from run to run.
 - Three reviews by fresh eyes found 30 faults in the night's code. All are fixed and tested.
 - Details of every run, including the failures, are in [design.md](design.md#living-water-passed).
 
