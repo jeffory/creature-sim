@@ -1,14 +1,16 @@
-import type { Traits } from '../sim/stats.ts'
 import type { HistoryPoint } from './session.ts'
 
-export const SHOWN: { key: keyof Traits; name: string; percent: boolean; value: (t: Traits) => number }[] = [
-  { key: 'coat', name: 'Insulated surface', percent: true, value: t => 100 * t.coat },
-  { key: 'size', name: 'Cells per adult', percent: false, value: t => 2 ** t.size },
-  { key: 'flagella', name: 'Body that is flagellum', percent: true, value: t => 100 * t.flagella },
-  { key: 'mouths', name: 'Body that is mouth', percent: true, value: t => 100 * t.mouths },
-  { key: 'muscle', name: 'Body that is muscle', percent: true, value: t => 100 * t.muscle },
+export const SHOWN: { name: string; percent: boolean; value: (p: HistoryPoint) => number }[] = [
+  { name: 'Insulated surface', percent: true, value: t => 100 * t.coat },
+  { name: 'Cells per adult', percent: false, value: t => 2 ** t.size },
+  { name: 'Body that is flagellum', percent: true, value: t => 100 * t.flagella },
+  { name: 'Body that is mouth', percent: true, value: t => 100 * t.mouths },
+  { name: 'Body that is muscle', percent: true, value: t => 100 * t.muscle },
+  { name: 'Body that is leaf', percent: true, value: t => 100 * t.leaf },
+  { name: 'Kinds of body living together', percent: false, value: t => t.variety },
 ]
-export interface Series { name: string; colour: string; points: HistoryPoint[] }
+/** `short` stands in for the name where the chart is narrow. */
+export interface Series { name: string; short: string; colour: string; points: HistoryPoint[] }
 
 const NS = 'http://www.w3.org/2000/svg'
 function add(parent: Element, tag: string, attrs: Record<string, string | number>, text?: string): Element {
@@ -44,13 +46,14 @@ export class Trend {
     const nearest = (s: Series, t: number) => s.points.reduce<HistoryPoint | null>((b, p) => (!b || Math.abs(p.time - t) < Math.abs(b.time - t) ? p : b), null)
     if (table) { this.table(series, end, (s, t) => { const p = nearest(s, t); return p ? show(value(p)) : '' }); return }
 
-    const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, right = w - 92, top = 10, bottom = h - 22
+    const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, label = (s: Series) => (w < 520 ? s.short : s.name)
+    const right = w - 72 - 7.2 * Math.max(...series.map(s => label(s).length)), top = 10, bottom = h - 22
     const peak = Math.max(percent ? 20 : 4, ...series.flatMap(s => s.points.map(value))) * 1.08
     const step = [1, 2, 5, 10, 20, 25, 50].find(s => peak / s <= 4) ?? 50
     const x = (t: number) => left + (right - left) * t / end, y = (v: number) => bottom - (bottom - top) * v / peak
     const svg = document.createElementNS(NS, 'svg')
     svg.setAttribute('role', 'img')
-    svg.setAttribute('aria-label', `${SHOWN[trait].name} over time in warm and cold water`)
+    svg.setAttribute('aria-label', `${SHOWN[trait].name} over time: ${series.map(s => s.name).join(' and ')}`)
     for (let v = 0; v <= peak; v += step) {
       add(svg, 'line', { x1: left, x2: right, y1: y(v), y2: y(v), stroke: 'var(--line)' })
       add(svg, 'text', { x: left - 7, y: y(v) + 4, 'text-anchor': 'end' }, percent ? `${v}%` : String(v))
@@ -65,7 +68,10 @@ export class Trend {
       add(svg, 'polyline', { points: s.points.map(p => `${x(p.time)},${y(value(p))}`).join(' '), fill: 'none', stroke: s.colour, 'stroke-width': 2, 'stroke-linejoin': 'round' })
       const p = s.points.at(-1)!
       add(svg, 'circle', { cx: x(p.time), cy: ends[i], r: 4.5, fill: s.colour, stroke: 'var(--surface)', 'stroke-width': 2 })
-      add(svg, 'text', { class: 'end', x: x(p.time) + 10, y: ends[i] + 4 + (i ? nudge : -nudge) - lift }, `${s.name} ${show(value(p))}`)
+      // Tanks may have run for different times, so labels line up at the side, clear of the other line.
+      const level = ends[i] + 4 + (i ? nudge : -nudge) - lift
+      add(svg, 'circle', { cx: right + 15, cy: level - 4, r: 4, fill: s.colour })
+      add(svg, 'text', { class: 'end', x: right + 24, y: level }, `${label(s)} ${show(value(p))}`)
     })
     this.box.replaceChildren(svg)
     if (this.hover === null || this.hover < left || this.hover > right) return
@@ -81,7 +87,7 @@ export class Trend {
       row.append(key, strong, ` ${s.name}`)
       tip.append(row)
     }
-    tip.style.left = `${this.hover > w / 2 ? this.hover - 128 : this.hover + 12}px`
+    tip.style.left = `${this.hover > w / 2 ? this.hover - 190 : this.hover + 12}px`
     this.box.append(tip)
   }
 

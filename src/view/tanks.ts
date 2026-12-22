@@ -1,42 +1,42 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Vec3 } from '../sim/growth.ts'
+import { BLAST } from '../sim/habitat.ts'
 import type { Tissue } from '../sim/tissue.ts'
+import { Scenery } from './scenery.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
 export const TISSUE_COLOUR: Record<Tissue, string> = {
-  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#4fa83d',
+  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#6cc936',
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
-const MOST_CELLS = 30000, GAP = 9
+/** Room for 150 creatures of the largest size, 200 cells. */
+const MOST_CELLS = 30000, MOST_FOOD = 400, GAP = 9
 
-/** One tank of water, its creatures and its food. */
+/** One tank: its scenery, its creatures and its food. */
 class Tank {
   readonly group = new THREE.Group()
   readonly cells: THREE.InstancedMesh
+  readonly scenery: Scenery
   owners: Int32Array = new Int32Array(0)
   private food: THREE.InstancedMesh
   private ring: THREE.Mesh
+  private aim: THREE.Mesh
   private size: Vec3
 
-  constructor(size: Vec3, tint: string) {
+  constructor(size: Vec3, edge: string) {
     this.size = size
-    const [w, h, d] = size, margin = 2
-    const box = new THREE.BoxGeometry(w + margin, h + margin, d + margin)
-    const water = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false }))
-    water.position.set(w / 2, h / 2, d / 2)
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: tint, transparent: true, opacity: 0.6 }))
-    edges.position.copy(water.position)
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
-    base.position.set(w / 2, -margin / 2 - 0.9, d / 2)
+    this.scenery = new Scenery(size, edge)
     this.cells = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 0.96, 0.96), new THREE.MeshLambertMaterial(), MOST_CELLS)
     this.cells.setColorAt(0, COLOURS[0])
-    this.food = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshLambertMaterial({ color: '#5a9a4a' }), 400)
+    this.food = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshLambertMaterial({ color: '#5a9a4a' }), MOST_FOOD)
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ color: '#17302f' }))
+    this.aim = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#17302f', transparent: true, opacity: 0.12, depthWrite: false }))
+    this.aim.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.6), new THREE.MeshBasicMaterial({ color: '#17302f' })))
     this.cells.count = this.food.count = 0
     for (const m of [this.cells, this.food]) m.frustumCulled = false
-    this.ring.visible = false
-    this.group.add(water, edges, base, this.cells, this.food, this.ring)
+    this.ring.visible = this.aim.visible = false
+    this.group.add(this.scenery.group, this.cells, this.food, this.ring, this.aim)
   }
 
   show(f: Frame, camera: THREE.Camera): void {
@@ -48,11 +48,11 @@ class Tank {
       this.cells.setColorAt(i, COLOURS[f.cells[o + 7]])
     }
     this.cells.count = n
-    this.cells.instanceMatrix.needsUpdate = true
-    this.cells.instanceColor!.needsUpdate = true
+    // Only what is drawn is sent to the graphics card, not room for the most.
+    for (const a of [this.cells.instanceMatrix, this.cells.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true }
     this.cells.boundingSphere = null
     this.owners = f.owners
-    this.food.count = Math.min(400, f.food.length / 3)
+    this.food.count = Math.min(MOST_FOOD, f.food.length / 3)
     for (let i = 0; i < this.food.count; i++) this.food.setMatrixAt(i, m.makeTranslation(f.food[3 * i], f.food[3 * i + 1], f.food[3 * i + 2]))
     this.food.instanceMatrix.needsUpdate = true
     this.ring.visible = !!f.selected
@@ -63,30 +63,58 @@ class Tank {
     }
   }
 
+  /** The middle of the water that a line of sight passes through, or null if it misses. */
+  within(ray: THREE.Ray): Vec3 | null {
+    const local = ray.clone().applyMatrix4(this.group.matrixWorld.clone().invert()), box = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(...this.size))
+    const near = local.intersectBox(box, new THREE.Vector3())
+    if (!near) return null
+    const back = new THREE.Ray(local.at(1000, new THREE.Vector3()), local.direction.clone().negate()), far = back.intersectBox(box, new THREE.Vector3())
+    return near.add(far ?? near).multiplyScalar(0.5).toArray() as Vec3
+  }
+
+  aimAt(pos: Vec3 | null): void { this.aim.visible = !!pos; if (pos) this.aim.position.set(...pos) }
+
   /** Just above the back rim, where its name goes. */
   crown(): THREE.Vector3 { return this.group.localToWorld(new THREE.Vector3(this.size[0] / 2, this.size[1] + 2.5, -1)) }
 }
 
-/** The tabletop: draws every tank and turns clicks into creatures. */
+interface Aim { tank: number; pos: Vec3 }
+export interface Handlers {
+  picked: (tank: number, creature: number) => void
+  struck: (tank: number, pos: Vec3) => void
+  /** Escape was pressed while aiming. */
+  dropped: () => void
+}
+
+/** The tabletop: draws every tank and turns clicks into creatures, or into lightning. */
 export class Tabletop {
   readonly tanks: Tank[]
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
-  private camera = new THREE.PerspectiveCamera(32, 1, 1, 600)
+  private camera = new THREE.PerspectiveCamera(32, 1, 1, 900)
   private controls: OrbitControls
   private canvas: HTMLCanvasElement
+  private size: Vec3
+  private handlers: Handlers
+  private away = 0
+  private aiming = false
+  private aim: Aim | null = null
+  /** Where the pointer is, if it moved since the last drawing. */
+  private pointer: [number, number] | null = null
 
-  constructor(canvas: HTMLCanvasElement, size: Vec3, tints: string[], picked: (tank: number, creature: number) => void) {
+  constructor(canvas: HTMLCanvasElement, size: Vec3, edges: string[], handlers: Handlers) {
     this.canvas = canvas
+    this.size = size
+    this.handlers = handlers
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     this.scene.background = new THREE.Color('#dfe9ea')
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#9fb3b3', 2.1))
     const sun = new THREE.DirectionalLight('#fff6e4', 1.9)
     sun.position.set(-30, 60, 45)
     this.scene.add(sun)
-    this.tanks = tints.map((tint, i) => {
-      const t = new Tank(size, tint)
-      t.group.position.set((i - tints.length / 2) * (size[0] + GAP) + GAP / 2, 0, -size[2] / 2)
+    this.tanks = edges.map((edge, i) => {
+      const t = new Tank(size, edge)
+      t.group.position.set((i - edges.length / 2) * (size[0] + GAP) + GAP / 2, 0, -size[2] / 2)
       this.scene.add(t.group)
       return t
     })
@@ -94,44 +122,104 @@ export class Tabletop {
     this.controls.target.set(0, size[1] / 2 - 2, 0)
     this.controls.maxPolarAngle = Math.PI * 0.55
     this.controls.minDistance = 12
-    this.controls.maxDistance = 320
-    new ResizeObserver(() => this.resize(false)).observe(canvas.parentElement!)
-    this.resize(true)
+    this.controls.maxDistance = 500
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(0, 0.42, 1).normalize())
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!)
+    this.resize()
 
     let down = [0, 0]
     canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY] })
+    canvas.addEventListener('pointermove', e => { this.pointer = [e.clientX, e.clientY] })
+    canvas.addEventListener('pointerleave', () => { if (document.activeElement !== canvas) { this.pointer = null; this.setAim(null) } })
     canvas.addEventListener('pointerup', e => {
       if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return
-      const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster()
-      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.camera)
-      const hits = this.tanks.flatMap((t, tank) => ray.intersectObject(t.cells).map(h => ({ tank, distance: h.distance, id: t.owners[h.instanceId!] })))
-      hits.sort((a, b) => a.distance - b.distance)
-      picked(hits[0]?.tank ?? -1, hits[0]?.id ?? 0)
+      if (this.aiming) {
+        this.setAim(this.target(e.clientX, e.clientY))
+        this.fire()
+        return
+      }
+      const hit = this.touched(this.sight(e.clientX, e.clientY))
+      handlers.picked(hit?.tank ?? -1, hit?.id ?? 0)
     })
+    canvas.addEventListener('focus', () => { if (this.aiming && !this.aim) this.setAim({ tank: 0, pos: size.map(s => s / 2) as Vec3 }) })
+    canvas.addEventListener('keydown', e => { if (this.aiming && this.steer(e.key)) e.preventDefault() })
   }
 
-  private resize(frame: boolean): void {
+  /** Switches between picking creatures and aiming lightning. */
+  setAiming(on: boolean): void {
+    this.aiming = on
+    this.canvas.tabIndex = on ? 0 : -1
+    this.canvas.style.cursor = on ? 'crosshair' : ''
+    if (!on) this.setAim(null)
+  }
+
+  private setAim(aim: Aim | null): void { this.aim = aim; this.tanks.forEach((t, i) => t.aimAt(aim?.tank === i ? aim.pos : null)) }
+  private fire(): void { if (this.aim) this.handlers.struck(this.aim.tank, this.aim.pos) }
+
+  /** Moves the aim by keyboard. Going off the side leads into the next tank. */
+  private steer(key: string): boolean {
+    if (key === 'Escape') { this.handlers.dropped(); return true }
+    if (key === 'Enter' || key === ' ') { this.fire(); return true }
+    const step = ({ ArrowLeft: [0, -2], ArrowRight: [0, 2], PageUp: [1, 2], PageDown: [1, -2], ArrowUp: [2, -2], ArrowDown: [2, 2] } as Record<string, [number, number]>)[key]
+    if (!step || !this.aim) return false
+    const pos = [...this.aim.pos] as Vec3, [axis, by] = step
+    let { tank } = this.aim
+    pos[axis] += by
+    if (axis === 0 && pos[0] < 0 && tank > 0) { tank--; pos[0] = this.size[0] }
+    if (axis === 0 && pos[0] > this.size[0] && tank < this.tanks.length - 1) { tank++; pos[0] = 0 }
+    pos[axis] = Math.min(this.size[axis], Math.max(0, pos[axis]))
+    this.setAim({ tank, pos })
+    return true
+  }
+
+  private sight(x: number, y: number): THREE.Raycaster {
+    const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), this.camera)
+    return ray
+  }
+
+  /** The nearest creature along a line of sight. */
+  private touched(ray: THREE.Raycaster): { tank: number; id: number; distance: number; point: THREE.Vector3 } | null {
+    const hits = this.tanks.flatMap((t, tank) => ray.intersectObject(t.cells).map(h => ({ tank, distance: h.distance, point: h.point, id: t.owners[h.instanceId!] })))
+    return hits.sort((a, b) => a.distance - b.distance)[0] ?? null
+  }
+
+  /** Where lightning would land: on the creature pointed at, or midway through the water. */
+  private target(x: number, y: number): Aim | null {
+    const ray = this.sight(x, y), hit = this.touched(ray)
+    if (hit) return { tank: hit.tank, pos: this.tanks[hit.tank].group.worldToLocal(hit.point).toArray() as Vec3 }
+    const through = this.tanks.map((t, tank) => ({ tank, pos: t.within(ray.ray), far: t.group.position.clone().setX(t.group.position.x + this.size[0] / 2).distanceTo(this.camera.position) }))
+    const best = through.filter(t => t.pos).sort((a, b) => a.far - b.far)[0]
+    return best ? { tank: best.tank, pos: best.pos! } : null
+  }
+
+  /** Fits the drawing to its space, moving the camera so that as much of the tanks stays in view as before. */
+  private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!
+    if (!w || !h) return
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    // Back off until both tanks fit the width and the height.
-    if (frame) {
-      const half = Math.tan(this.camera.fov * Math.PI / 360), away = Math.max(56 / (half * this.camera.aspect), 24 / half) + 22
-      this.camera.position.copy(this.controls.target).add(new THREE.Vector3(0, 0.42, 1).normalize().multiplyScalar(away))
-    }
+    const half = Math.tan(this.camera.fov * Math.PI / 360), away = Math.max(56 / (half * this.camera.aspect), 24 / half) + 22
+    this.camera.position.sub(this.controls.target).multiplyScalar(this.away ? away / this.away : away).add(this.controls.target)
+    this.away = away
   }
 
-  show(tank: number, f: Frame): void { this.tanks[tank].show(f, this.camera) }
+  show(tank: number, f: Frame, light: number, acid: number): void {
+    this.tanks[tank].show(f, this.camera)
+    this.tanks[tank].scenery.show(f, light, acid, performance.now())
+  }
 
   draw(tags: HTMLElement[]): void {
+    if (this.aiming && this.pointer) { this.setAim(this.target(...this.pointer)); this.pointer = null }
     this.controls.update()
+    for (const t of this.tanks) t.scenery.animate(performance.now())
     this.renderer.render(this.scene, this.camera)
     this.tanks.forEach((t, i) => {
       const p = t.crown().project(this.camera)
       tags[i].style.left = `${(p.x + 1) / 2 * this.canvas.clientWidth}px`
-      tags[i].style.top = `${Math.max(26, (1 - p.y) / 2 * this.canvas.clientHeight)}px`
+      tags[i].style.top = `${Math.max(46, (1 - p.y) / 2 * this.canvas.clientHeight)}px`
     })
   }
 }

@@ -66,3 +66,51 @@ test('history covers the whole run without growing without limit', () => {
   expect(f.history[0].time).toBe(0)
   expect(f.time - f.history.at(-1)!.time).toBeLessThan(250)
 }, 20000)
+
+/** Every creature adds up: founders and births, less all deaths. */
+const settle = (s: Session) => { for (let i = 0; i < 40; i++) s.tick(33) }
+
+for (const mode of ['paused', 'live', 'fast', 'paused after live', 'fast after a strike in live'] as const) {
+  test(`a strike by hand removes the struck at once and for good: ${mode}`, () => {
+    // Nothing breeds without food, so nobody new can take a struck creature's place.
+    const s = new Session({ ...small, founders: 30, foodRate: 0 }, 6)
+    if (mode !== 'paused') { s.setMode(mode === 'fast' ? 'fast' : 'live'); s.tick(33) }
+    if (mode === 'paused after live') s.setMode('paused')
+    const before = s.frame()
+    s.strike([10, 8, 10])
+    const after = s.frame(), struck = after.recentDeaths.struck
+    expect(struck).toBeGreaterThan(0)
+    expect(after.population).toBe(before.population - struck)
+    expect(new Set(after.owners).size).toBe(after.population)
+    expect(after.scars).toHaveLength(1)
+    s.strike([10, 8, 10])
+    expect(s.frame().recentDeaths.struck).toBe(struck)
+    const alive = new Set(after.owners)
+    s.setMode(mode === 'fast after a strike in live' ? 'fast' : 'live')
+    settle(s)
+    expect([...s.frame().owners].every(id => alive.has(id))).toBe(true)
+    expect(s.frame().recentDeaths.struck).toBe(struck)
+  })
+}
+
+test('settings changed while running show in the frame, and weed is planted by its share of the floor', () => {
+  const s = new Session(small, 7)
+  s.setMode('live'); s.tick(33)
+  s.change({ temp: 6, plants: 1, foodRate: 40, light: 0.2 }, 0.3)
+  settle(s)
+  const f = s.frame()
+  expect(f.water).toBeCloseTo(6)
+  expect(f.plants.length).toBeGreaterThan(0)
+  expect(f.plants.length % 4).toBe(0)
+  expect(f.weed.reduce((a, w) => a + Math.PI * w.r ** 2, 0) / 400).toBeCloseTo(0.3)
+  s.change({}, 0)
+  expect(s.frame().weed).toEqual([])
+})
+
+test('history follows leaf share and variety, and details tell the newer traits', () => {
+  const s = new Session({ ...small, coldBlood: true }, 8)
+  s.select(1)
+  const f = s.frame()
+  expect(f.history[0]).toMatchObject({ leaf: 0, variety: 1 })
+  expect(f.selected).toMatchObject({ warmth: 30, hatch: 1, invest: 12, gape: 0, swallows: 0, tears: 1 })
+})

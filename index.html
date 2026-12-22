@@ -3,26 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Warm and cold: one ancestor, two waters</title>
+<title>Sim Engine: one ancestor, two waters</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/view/style.css">
 </head>
 <body>
 <div id="stage">
-  <canvas id="scene" aria-label="Two water tanks holding evolving creatures"></canvas>
-  <div class="tag" id="tag-warm"></div>
-  <div class="tag" id="tag-cold"></div>
-  <div id="time" role="group" aria-label="Time">
-    <button data-mode="paused" aria-pressed="true">Pause</button>
-    <button data-mode="live" aria-pressed="false">Live</button>
-    <button data-mode="fast" aria-pressed="false">Fast-forward</button>
-    <output id="clock"></output>
+  <aside id="settings-left" class="settings" aria-labelledby="settings-left-title" hidden></aside>
+  <div id="view">
+    <canvas id="scene" tabindex="-1" aria-label="Two habitats of water holding evolving creatures"></canvas>
+    <div class="tag" id="tag-left"><b></b><span></span></div>
+    <div class="tag" id="tag-right"><b></b><span></span></div>
+    <div id="bar">
+      <div id="time" role="group" aria-label="Time">
+        <button data-mode="paused" aria-pressed="true">Pause</button>
+        <button data-mode="live" aria-pressed="false">Live</button>
+        <button data-mode="fast" aria-pressed="false">Fast-forward</button>
+      </div>
+      <button id="lightning" aria-pressed="false" aria-describedby="lightning-help">Lightning</button>
+    </div>
+    <p id="lightning-help" hidden>Click in the water to strike, or press Tab to reach it, then arrow keys, Page up or down, and Enter. Escape puts it away.</p>
+    <ul id="key" aria-label="Tissue colours"></ul>
+    <aside id="creature" hidden><h2></h2><dl></dl><button>Close</button></aside>
   </div>
-  <ul id="key" aria-label="Tissue colours"></ul>
-  <aside id="creature" hidden><h2></h2><dl></dl><button>Close</button></aside>
+  <aside id="settings-right" class="settings" aria-labelledby="settings-right-title" hidden></aside>
 </div>
 <main id="dock">
-  <section id="panel-warm" class="panel"></section>
+  <section id="panel-left" class="panel" aria-label="Left habitat"></section>
   <section id="trend">
     <header>
       <label>How bodies changed <select id="trait"></select></label>
@@ -30,7 +37,7 @@
     </header>
     <div id="plot"></div>
   </section>
-  <section id="panel-cold" class="panel"></section>
+  <section id="panel-right" class="panel" aria-label="Right habitat"></section>
 </main>
 <script type="module" src="/src/view/main.ts"></script>
 </body>

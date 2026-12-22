@@ -1,20 +1,35 @@
+import type { Vec3 } from '../sim/growth.ts'
 import type { HabitatParams } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
-import { type Mode, Session } from './session.ts'
+import { type Frame, type Mode, Session } from './session.ts'
 
 export type ToWorker =
-  | { type: 'start'; params: HabitatParams; seed: number }
+  /** `run` comes back with every frame, so that late frames of an earlier start can be told apart. */
+  | { type: 'start'; params: HabitatParams; seed: number; mode: Mode; run: number }
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
+  | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
+  | { type: 'strike'; pos: Vec3 }
 
 const FRAME_MS = 33
-let session: Session | null = null
+/** A frame and the start it belongs to. */
+export interface FromWorker { run: number; frame: Frame }
+let session: Session | null = null, run = 0
 const waiting: ToWorker[] = []
 
 function handle(m: ToWorker): void {
-  if (m.type === 'start') session = new Session(m.params, m.seed)
-  else if (m.type === 'mode') session?.setMode(m.mode)
-  else session?.select(m.id)
+  switch (m.type) {
+    case 'start':
+      session?.dispose()
+      session = new Session(m.params, m.seed)
+      session.setMode(m.mode)
+      run = m.run
+      break
+    case 'mode': session?.setMode(m.mode); break
+    case 'select': session?.select(m.id); break
+    case 'change': session?.change(m.params, m.weed); break
+    case 'strike': session?.strike(m.pos)
+  }
 }
 
 let ready = false
@@ -30,7 +45,7 @@ function loop(): void {
   if (session) {
     session.tick(now - last)
     const f = session.frame()
-    postMessage(f, { transfer: [f.cells.buffer, f.owners.buffer, f.food.buffer] })
+    postMessage({ run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer] })
   }
   last = now
   setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - now)))
