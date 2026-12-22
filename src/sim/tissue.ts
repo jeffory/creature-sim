@@ -1,4 +1,4 @@
-export type Tissue = 'core' | 'flesh' | 'muscle' | 'flagellum' | 'mouth' | 'insulation' | 'leaf'
+export type Tissue = 'core' | 'flesh' | 'muscle' | 'flagellum' | 'mouth' | 'insulation' | 'leaf' | 'armour' | 'spike'
 
 export interface TissueInfo {
   /** Energy spent per second to keep one cell alive. */
@@ -19,7 +19,9 @@ export const TISSUES: Record<Tissue, TissueInfo> = {
   mouth: { upkeep: 0.03, build: 2.5, store: 0, mass: 1 },
   insulation: { upkeep: 0.008, build: 1.5, store: 3, mass: 0.7 },
   leaf: { upkeep: 0.015, build: 2, store: 3, mass: 0.7 },
+  armour: { upkeep: 0.008, build: 3, store: 0, mass: 1.6 },
+  spike: { upkeep: 0.012, build: 3, store: 0, mass: 0.8 },
 }
 
 /** Tissues a gene may specify. A creature has exactly one core cell. */
-export const GROWABLE: readonly Tissue[] = ['flesh', 'muscle', 'flagellum', 'mouth', 'insulation', 'leaf']
+export const GROWABLE: readonly Tissue[] = ['flesh', 'muscle', 'flagellum', 'mouth', 'insulation', 'leaf', 'armour', 'spike']

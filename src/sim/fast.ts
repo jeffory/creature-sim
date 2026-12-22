@@ -1,7 +1,7 @@
 import { ancestor } from './genome.ts'
 import { grow, type Vec3 } from './growth.ts'
 import { Habitat, SENSE } from './habitat.ts'
-import { canSwallow, foodShare, largestPrey, meal, willingness } from './hunting.ts'
+import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, MOUTHFUL, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
 import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
@@ -11,9 +11,6 @@ import { fits, inWeed, outOfWeed, towardsWeed, weedVolume } from './weed.ts'
 const NEAREST = 0.554
 /** How much further creatures travel per meal because rivals chase the same food; matched to live runs. */
 const RIVALRY = 1.8
-
-/** How near a bigger creature must be to cause alarm. */
-const ALARM = 6
 
 /** Open water, or the inside of the weed. Whatever is in one cannot reach the other without swimming across. */
 interface Zone {
@@ -106,9 +103,17 @@ export class FastForward {
       // It closes at its own speed towards the prey, less the prey's speed away; ambush is always possible.
       const pace = p.can.speed * p.hunt, closing = Math.max(0.05 * pace, pace - plans.get(p.prey)!.can.speed * plans.get(p.prey)!.flee)
       if (!rng.chance(1 - Math.exp(-closing / p.distance))) continue
+      if (!params.swallowing || !canSwallow(p.creature, p.prey)) {
+        if (!params.biting) continue
+        const { gained, killed, cells } = bite(p.creature, p.prey, rng)
+        meals.set(p.creature, gained)
+        p.creature.chewing = p.creature.chewTime() * MOUTHFUL * Math.max(1, cells)
+        if (!killed) continue
+      } else {
+        meals.set(p.creature, meal(p.prey))
+        p.creature.chewing = p.creature.chewTime() * p.prey.form.cells
+      }
       eaten.add(p.prey)
-      meals.set(p.creature, meal(p.prey))
-      p.creature.chewing = p.creature.chewTime() * p.prey.form.cells
       h.apply(p.prey, { death: 'eaten' })
     }
 
@@ -156,10 +161,10 @@ export class FastForward {
 
   /** Sorts food and creatures into those in open water and those among the weed, if there is any. */
   private zones(): { open: Zone; sheltered: Zone | null } {
-    const { creatures, food, plants, params: { size, weed, swallowing } } = this.habitat, volume = size[0] * size[1] * size[2]
+    const { creatures, food, plants, params: { size, weed, swallowing, biting } } = this.habitat, volume = size[0] * size[1] * size[2]
     const tough = [...plants].sort((a, b) => a.tough - b.tough)
     const zone = (volume: number, food: Vec3[], plants: Plant[], bySize: Creature[]): Zone => ({ volume, food, plants, bySize, reaches: bySize.map(largestPrey).sort((a, b) => a - b) })
-    const bySize = swallowing ? [...creatures].sort((a, b) => a.form.cells - b.form.cells) : []
+    const bySize = swallowing || biting ? [...creatures].sort((a, b) => a.form.cells - b.form.cells) : []
     if (!weed.length) return { open: zone(volume, food, tough, bySize), sheltered: null }
     const inside = weedVolume(size, weed)
     return {
@@ -181,14 +186,15 @@ export class FastForward {
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
       let hunt = 0, flee = 0
-      if (params.swallowing) {
+      if (params.swallowing || params.biting) {
         const reach = largestPrey(c)
-        const threats = reaches.length - count(reaches, r => r < c.form.cells)
-        flee = 3 * instincts.flee * near(threats, ALARM, volume)
-        const choice = count(bySize, o => o.form.cells <= reach)
+        const threats = !params.swallowing ? 0 : reaches.length - count(reaches, r => r < c.form.cells)
+        flee = 3 * instincts.flee * Math.max(c.hurt, near(threats, ALARM, volume))
+        // Where biting is possible, anything is fair game, though bare bodies without a mouth can do nothing.
+        const choice = params.biting ? (c.form.mouths.length ? bySize.length : 0) : count(bySize, o => o.form.cells <= reach)
         if (hungry && c.chewing <= 0 && choice && instincts.hunt > 0 && rng.chance(near(choice, SENSE, volume))) {
           const prey = bySize[rng.int(choice)]
-          if (canSwallow(c, prey)) {
+          if (prey !== c) {
             p.prey = prey
             hunt = instincts.hunt * willingness(c.genome, prey.genome)
             p.distance = Math.max(0.5, Math.min(SENSE, NEAREST * (choice / volume) ** (-1 / 3)) - REACH)

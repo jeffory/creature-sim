@@ -1,5 +1,7 @@
 import type { Genome } from './genome.ts'
 import type { Creature } from './life.ts'
+import type { Rng } from './rng.ts'
+import { TISSUES } from './tissue.ts'
 
 /** How many times bigger a creature must be than what it swallows, with its mouth at its widest. */
 const GULP = 1.5
@@ -7,6 +9,8 @@ const GULP = 1.5
 const SLIP = 0.25
 /** Share of the prey's energy and substance that the hunter gains. */
 const YIELD = 0.9
+/** How near a creature that could swallow it must be to alarm another. */
+export const ALARM = 6
 /** How alike scents must be to pass for family. */
 const FAMILY = 0.15
 
@@ -32,3 +36,31 @@ export const willingness = (hunter: Genome, prey: Genome): number => 1 - hunter.
 
 /** Share of the energy in drifting food that a creature gets, by how wide its mouth opens. */
 export const foodShare = (g: Genome): number => 1 - SLIP * g.gape
+
+/** Energy lost, and chance of losing a cell, per bite at a creature covered entirely in spikes. */
+const STING = 8, MAIM = 1
+
+/**
+ * One creature bites another. More mouths take more cells at once. Armour can turn the bite aside and spikes can
+ * wound the biter, each as often as it covers the surface. Returns what the biter gains and whether the bitten one dies.
+ */
+export function bite(hunter: Creature, prey: Creature, rng: Rng): { gained: number; killed: boolean; cells: number } {
+  const { spikes, armour, cells } = prey.form
+  if (rng.chance(spikes)) {
+    hunter.energy -= STING * rng.next()
+    if (rng.chance(MAIM * spikes)) hunter.lose(1)
+    hunter.hurt = 1
+  }
+  if (rng.chance(armour)) return { gained: 0, killed: false, cells: 0 }
+  prey.hurt = 1
+  if (cells === 1) return { gained: meal(prey), killed: true, cells: 1 }
+  const torn = Math.min(cells - 1, Math.max(1, hunter.form.mouths.reduce((n, m) => n + (m.core ? 0 : 1), 0)))
+  const flesh = prey.body.cells.slice(cells - torn, cells).reduce((sum, c) => sum + TISSUES[c.tissue].build, 0)
+  const juice = Math.max(0, prey.energy) * torn / cells
+  prey.energy -= juice
+  prey.lose(torn)
+  return { gained: YIELD * (flesh + juice), killed: false, cells: torn }
+}
+
+/** Seconds that a mouthful of one cell takes, relative to a piece of drifting food. */
+export const MOUTHFUL = 0.5

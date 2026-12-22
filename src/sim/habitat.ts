@@ -15,9 +15,11 @@ export interface HabitatParams {
   foodEnergy: number
   maxFood: number
   founders: number
-  /** Whether creatures can swallow smaller ones. Only fast-forward supports this so far. */
+  /** Whether creatures can swallow smaller ones. */
   swallowing: boolean
-  /** Clumps that only small creatures can enter. Only fast-forward supports this so far. */
+  /** Whether creatures can bite pieces off others. */
+  biting: boolean
+  /** Clumps that only small creatures can enter. */
   weed: Weed[]
   /** Share of the food energy that grows as tough plants instead of drifting, and how tough they get. */
   plants: number
@@ -42,7 +44,7 @@ export interface HabitatParams {
 }
 
 export const TANK: HabitatParams = {
-  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, weed: [],
+  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
   season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0,

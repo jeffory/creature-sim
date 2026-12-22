@@ -39,6 +39,8 @@ export class Creature {
   chill = 0
   /** Seconds until it can swallow again. */
   chewing = 0
+  /** How freshly wounded it is, from 1 to 0. */
+  hurt = 0
   /** Pace of life: 1 at normal body heat, less when cold. Scales speed, upkeep and ageing. */
   vigour = 1
   pos: Vec3
@@ -60,9 +62,17 @@ export class Creature {
     return this.bearing
   }
 
-  growCell(): void {
-    this.form = physique(this.body, this.form.cells + 1)
-    this.adult = this.form.cells === this.body.cells.length
+  growCell(): void { this.resize(this.form.cells + 1) }
+
+  /** Loses its last-grown cells to a wound. They can grow back. The core is never lost this way. */
+  lose(cells: number): void {
+    this.resize(Math.max(1, this.form.cells - cells))
+    this.energy = Math.min(this.energy, this.form.store)
+  }
+
+  private resize(cells: number): void {
+    this.form = physique(this.body, cells)
+    this.adult = cells === this.body.cells.length
   }
 
   /** Pull towards warmer (+) or cooler (-) water. */
@@ -101,6 +111,7 @@ export function live(
   c.eaten += eaten
   c.spent += spending * dt
   c.age += dt
+  c.hurt *= Math.exp(-dt / 8)
   c.wear += c.vigour * dt
 
   if (rules.mortal) {

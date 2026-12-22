@@ -7,7 +7,7 @@ import { Rng } from '../src/sim/rng.ts'
 import type { Tissue } from '../src/sim/tissue.ts'
 
 const COLOUR: Record<Tissue, string> = {
-  core: '#ffd23f', flesh: '#f08a8a', muscle: '#c0392b', flagellum: '#5dade2', mouth: '#8e44ad', insulation: '#ece5d8', leaf: '#4fa83d',
+  core: '#ffd23f', flesh: '#f08a8a', muscle: '#c0392b', flagellum: '#5dade2', mouth: '#8e44ad', insulation: '#ece5d8', leaf: '#4fa83d', armour: '#7a8691', spike: '#26313a',
 }
 
 function drawBody(b: Body, cx: number, cy: number, box: number): string {
