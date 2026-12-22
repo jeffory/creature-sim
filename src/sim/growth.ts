@@ -71,7 +71,8 @@ export function grow(genome: Genome): Body {
       const lo: Vec3 = [0, 0, 0]
       lo[along] = sign > 0 ? from.lo[along] + from.size[along] : from.lo[along] - gene.size[along]
       across.forEach((k, i) => {
-        lo[k] = Math.floor(from.lo[k] + (from.size[k] - gene.size[k]) / 2) + (n === 0 ? gene.shift[i] : 0)
+        const middle = Math.floor(from.lo[k] + (from.size[k] - gene.size[k]) / 2)
+        lo[k] = Math.min(from.lo[k] + from.size[k] - 1, Math.max(from.lo[k] - gene.size[k] + 1, middle + (n === 0 ? gene.shift[i] : 0)))
       })
 
       const free = new Map<number, Vec3>()

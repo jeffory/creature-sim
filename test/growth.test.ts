@@ -59,6 +59,13 @@ test('cells never overlap: a blocked gene is skipped along with its children', (
   expect(b.cells).toHaveLength(2)
 })
 
+test('a sideways shift slides a limb along its parent but never off it', () => {
+  for (const shift of [[2, 2], [-2, -2]] as [number, number][]) {
+    expect(grow(genome(gene({ shift }))).cells).toHaveLength(2)
+  }
+  expect(at(grow(genome(gene({ dir: 0, size: [1, 3, 1] }), gene({ parent: 1, dir: 0, shift: [1, 0] }))), 2, 1, 0)).toBeDefined()
+})
+
 test('thousands of random mutants all grow into valid connected bodies within limits', () => {
   const rng = new Rng(42)
   let biggest = 0
