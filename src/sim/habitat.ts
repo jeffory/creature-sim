@@ -3,6 +3,7 @@ import type { Vec3 } from './growth.ts'
 import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Rules, born } from './life.ts'
 import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
+import { CALM, effect, type Effect, SPELL, UPHEAVALS, type Upheaval } from './upheaval.ts'
 import { inWeed, type Weed } from './weed.ts'
 
 export interface HabitatParams {
@@ -52,13 +53,15 @@ export interface HabitatParams {
   wall: boolean
   /** How many degrees warmer the left side is than the right. */
   contrast: number
+  /** Random upheavals per 1,000 seconds. */
+  upheavals: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
-  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, upheavals: 0,
 }
 
 /** How far a creature can sense food. */
@@ -99,6 +102,10 @@ export class Habitat {
   readonly past: Genome[] = []
   /** Struck by the player but still listed, until whoever moves time removes them. */
   readonly doomed = new Set<number>()
+  /** The upheaval under way, if any. */
+  upheaval: { kind: Upheaval; from: number; until: number } | null = null
+  private now: Effect = CALM
+  private readonly fate: Rng
   private nextId = 1
   /** Where vents can open, spread over the quarters of the floor. */
   private readonly spots: readonly Vec3[]
@@ -109,6 +116,8 @@ export class Habitat {
     // Vents have their own dice, so that having them changes nothing else.
     const dice = new Rng(seed + 77777), [w, , d] = params.size, first = dice.int(MOST_VENTS)
     this.spots = [0, 3, 1, 2].map(i => (i + first) % MOST_VENTS).map(q => [w * (0.5 * (q % 2) + dice.range(0.15, 0.35)), 0, d * (0.5 * (q >> 1) + dice.range(0.15, 0.35))])
+    // Upheavals have their own dice too.
+    this.fate = new Rng(seed + 55555)
     this.rules = NATURE
     this.change({})
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
@@ -119,7 +128,26 @@ export class Habitat {
   /** Changes settings while time runs. */
   change(params: Partial<HabitatParams>): void {
     const { mutation, coldBlood, acid } = Object.assign(this.params, params)
-    this.rules = { ...this.rules, mutation, coldBlood, acid }
+    this.rules = { ...this.rules, mutation, coldBlood, acid: acid + this.now.acid }
+  }
+
+  /** Starts an upheaval that lasts some seconds. */
+  upheave(kind: Upheaval, seconds: number): void { this.upheaval = { kind, from: this.time, until: this.time + seconds } }
+
+  /** Light at the surface now. */
+  get shining(): number { return this.params.light * this.now.light }
+
+  /** Lets upheavals come and go. `seconds` is the time since the last call. */
+  weather(seconds: number): void {
+    const { upheavals, light } = this.params
+    if (this.upheaval && this.time >= this.upheaval.until) this.upheaval = null
+    else if (!this.upheaval && upheavals && this.fate.chance(1 - Math.exp(-upheavals * seconds / 1000))) {
+      this.upheave(this.fate.pick(UPHEAVALS.filter(k => k !== 'darkness' || light > 0)), this.fate.range(...SPELL))
+    }
+    if (!this.upheaval && this.now === CALM) return
+    const { kind, from, until } = this.upheaval ?? { kind: 'feast', from: 0, until: 0 }
+    this.now = this.upheaval ? effect(kind, Math.sin(Math.PI * (this.time - from) / (until - from)) ** 0.5) : CALM
+    this.rules = { ...this.rules, acid: this.params.acid + this.now.acid }
   }
 
   anywhere(): Vec3 { return this.params.size.map(s => this.rng.range(0, s)) as Vec3 }
@@ -127,7 +155,7 @@ export class Habitat {
   /** Temperature of open water at a height, away from any vent. */
   waterAt(y: number): number {
     const { temp, gradient, size, season, seasonLength } = this.params
-    return temp + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
+    return temp + this.now.heat + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
   }
 
   /** Speed at which the water at a point moves, always along x. */
@@ -203,7 +231,7 @@ export class Habitat {
 
   /** Energy per second that leaves make for each creature, in the same order. Leaves shade their neighbours. */
   sunlight(creatures: Creature[]): number[] {
-    const { light, size } = this.params
+    const { size } = this.params, light = this.shining
     if (!light) return creatures.map(() => 0)
     const wide = Math.ceil(size[0] / PLOT), deep = Math.ceil(size[2] / PLOT), leaves = new Float64Array(wide * deep)
     const plot = (c: Creature) => Math.min(wide - 1, Math.floor(c.pos[0] / PLOT)) + wide * Math.min(deep - 1, Math.floor(c.pos[2] / PLOT))
@@ -224,7 +252,7 @@ export class Habitat {
 
   /** Everyone struck within some seconds, by chance or by the player since the last call. */
   storm(seconds: number): Set<number> {
-    const { strikes } = this.params, hit = new Set(this.doomed)
+    const strikes = this.params.strikes + this.now.strikes, hit = new Set(this.doomed)
     this.doomed.clear()
     if (!strikes) return hit
     for (let n = this.rng.poisson(strikes * seconds / 1000); n > 0; n--) for (const id of this.strike(this.anywhere(), hit)) hit.add(id)
@@ -232,7 +260,7 @@ export class Habitat {
   }
 
   /** How fast food arrives now, compared with its average. */
-  plenty(): number { return 1 + this.params.bloom * Math.sin(2 * Math.PI * this.time / this.params.bloomLength) }
+  plenty(): number { return this.now.plenty * (1 + this.params.bloom * Math.sin(2 * Math.PI * this.time / this.params.bloomLength)) }
 
   addFood(seconds: number): void {
     const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants } = this.params

@@ -22,6 +22,7 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
   const s = scenario(asked.get(side), DEFAULT_PAIR[i]), seed = Math.max(1, Math.floor(Number(asked.get(`${side}-seed`) ?? asked.get('seed'))) || 1)
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   const panel = new SettingsPanel(get(`settings-${side}`), cap(side), {
+    upheave: kind => tell(t, { type: 'upheave', kind }),
     change: (params, weed) => {
       Object.assign(t.params, params)
       if (weed !== undefined) t.weed = weed
@@ -145,8 +146,9 @@ function drawReport(t: TankState, f: Frame): void {
 
 function drawTag(t: TankState, f: Frame): void {
   const { season, temp } = t.params, notes = [`${clock(f.time)} passed`]
+  if (f.upheaval) notes.push(f.upheaval)
   if (season && Math.abs(f.water - temp) > season / 2) notes.push(f.water > temp ? 'summer' : 'winter')
-  if (Math.abs(f.plenty - 1) > 0.3) notes.push(f.plenty > 1 ? 'food plentiful' : 'food scarce')
+  if (Math.abs(f.plenty - 1) > 0.3 && f.upheaval !== 'famine' && f.upheaval !== 'feast') notes.push(f.plenty > 1 ? 'food plentiful' : 'food scarce')
   t.tag.querySelector('b')!.textContent = `${t.scenario.name}${t.changed ? ', changed' : ''}, ${Math.round(f.water)}°`
   t.tag.querySelector('span')!.textContent = notes.join(', ')
 }
@@ -188,7 +190,7 @@ function drawDock(): void {
 tanks.forEach(start)
 let dockAt = 0
 function loop(now: number): void {
-  tanks.forEach((t, i) => { if (t.frame && t.fresh) { top.show(i, t.frame, t.params.light, t.params.acid); t.fresh = false } })
+  tanks.forEach((t, i) => { if (t.frame && t.fresh) { top.show(i, t.frame, t.frame.light, t.frame.acid); t.fresh = false } })
   top.draw(tanks.map(t => t.tag))
   if (now - dockAt > 250) { dockAt = now; drawDock(); drawCreature(tanks[watching]?.frame?.selected ?? null, tanks[watching]) }
   requestAnimationFrame(loop)

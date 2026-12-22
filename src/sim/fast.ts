@@ -108,6 +108,7 @@ export class FastForward {
 
   step(): void {
     const h = this.habitat, { rng, params } = h, { weed } = params
+    h.weather(1)
     h.carry(1)
     h.addFood(1)
     const struck = h.storm(1)

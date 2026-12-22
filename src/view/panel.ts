@@ -1,4 +1,5 @@
 import type { HabitatParams } from '../sim/habitat.ts'
+import { UPHEAVALS, type Upheaval } from '../sim/upheaval.ts'
 import type { Scenario } from './scenarios.ts'
 import { CONTROLS, read, shown, write } from './settings.ts'
 
@@ -7,6 +8,7 @@ export interface PanelHandlers {
   /** Puts back the settings of the scenario without starting over. */
   undo: () => void
   restart: (seed: number) => void
+  upheave: (kind: Upheaval) => void
   closed: () => void
 }
 export interface TankSettings { scenario: Scenario; seed: number; params: HabitatParams; weed: number; changed: boolean }
@@ -42,6 +44,8 @@ export class SettingsPanel {
         make('button', { textContent: 'Restart', onclick: () => restart(this.seed.valueAsNumber) }),
         make('button', { textContent: 'New seed', title: 'Restart with a different history', onclick: () => restart(1 + Math.floor(Math.random() * 9999)) })),
     )
+    const kinds = UPHEAVALS.map(k => make('button', { textContent: k[0].toUpperCase() + k.slice(1), onclick: () => on.upheave(k) }))
+    box.append(make('fieldset', { className: 'unleash' }, make('legend', { textContent: 'Unleash an upheaval' }), ...kinds))
     for (const c of CONTROLS) {
       const id = `${box.id}-${c.key}`, hint = make('small', { id: `${id}-hint`, textContent: c.hint, hidden: !c.hint }), name = make('label', { htmlFor: id, textContent: c.name })
       const input = make('input', { id })

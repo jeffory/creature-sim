@@ -11,6 +11,7 @@ import { bodyTraits, mean, type Traits } from '../sim/stats.ts'
 import { DT, type Pose } from '../sim/swim.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import { AbilityCache } from '../sim/trial.ts'
+import { SPELL, type Upheaval } from '../sim/upheaval.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
 import { leafShare, variety } from './variety.ts'
 
@@ -41,7 +42,7 @@ export interface Frame {
   cells: Float32Array; owners: Int32Array; food: Float32Array
   /** Position and toughness of each plant. */
   plants: Float32Array
-  weed: Weed[]; vents: readonly Vec3[]; current: number; wall: boolean; contrast: number; scars: Habitat['scars']
+  weed: Weed[]; vents: readonly Vec3[]; upheaval: Upheaval | null; light: number; acid: number; current: number; wall: boolean; contrast: number; scars: Habitat['scars']
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
   history: HistoryPoint[]; recentDeaths: Record<Death, number>; selected: Details | null
@@ -92,6 +93,9 @@ export class Session {
 
   /** Lightning from the player's hand. */
   strike(pos: Vec3): void { this.habitat.smite(pos) }
+
+  /** An upheaval at the player's bidding, in place of any under way. */
+  upheave(kind: Upheaval): void { this.habitat.upheave(kind, (SPELL[0] + SPELL[1]) / 2) }
 
   tick(elapsedMs: number): void {
     const until = performance.now() + BUDGET_MS
@@ -146,7 +150,7 @@ export class Session {
       livings: this.livings(), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
-      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, vents: h.vents(), current: h.params.wall ? 0 : h.params.current, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
+      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.params.wall ? 0 : h.params.current, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       water: h.waterAt(h.params.size[1] / 2), plenty: h.plenty(),
       history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),

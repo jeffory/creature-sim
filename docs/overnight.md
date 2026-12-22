@@ -6,16 +6,17 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
-- **The viewer has 12 scenarios, and settings you can change while it runs.** You can also strike with lightning.
-- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, and warm and cold sides.
+- **The viewer has 13 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
 - **New tissues:** leaf, armour and spike.
 
 ## Worth trying first
 
 1. Open the page. Divided and Chaos start side by side. Fast-forward for an hour, then switch to Live. The two sides of Divided should look like different species.
 2. Remove the wall in Divided's settings and see who wins. Then set Warm and cold sides to Off.
-3. Pick Hot springs and watch creatures crowd round the vents. Then raise the heat of the vents until it kills them.
-4. In Chaos, turn spores off. Most populations die out without them.
+3. Open a habitat's settings and unleash a cold snap. It usually kills about two thirds of a settled population.
+4. Pick Hot springs and watch creatures crowd round the vents. Then raise the heat of the vents until it kills them.
+5. In Chaos, turn spores off. Most populations die out without them.
 
 ## Decisions to check
 
@@ -41,5 +42,5 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 
 - Muscle and flagella are rare in living water. Basking and drifting pay better than swimming. I added currents to change that, and they did not clearly help.
 - Without a wall, populations rarely split into separate species.
-- Fast-forward finds about a quarter less food than live, so it has fewer births.
+- Fast-forward finds about 14% less food than live in living water, so it has slightly fewer births. In plain water the two match.
 - Creatures still pass through each other.

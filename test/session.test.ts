@@ -123,3 +123,14 @@ test('a frame tells how creatures make their living', () => {
   expect(total).toBeGreaterThan(0)
   expect(total).toBeLessThanOrEqual(population)
 })
+
+test('the player can unleash an upheaval, which shows in the frame', () => {
+  const s = new Session({ ...small, light: 0.3 }, 6)
+  s.setMode('fast')
+  expect(s.frame().upheaval).toBeNull()
+  s.upheave('darkness')
+  while (s.frame().time < 70) s.tick(33)
+  const f = s.frame()
+  expect(f.upheaval).toBe('darkness')
+  expect(f.light).toBeLessThan(0.1)
+})

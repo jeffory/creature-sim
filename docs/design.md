@@ -176,7 +176,7 @@ If the claim fails, evolution is fixed before any game is built around it.
 - **What held size back was heat and childhood.** Every creature had to stay at 35°, so each extra cell cost heating, and bigger bodies starved before they had finished growing. Rewards for size did little until that cost was optional.
 - The extinctions on seeds 1401–1420 all came within 400 seconds, with food plentiful and almost nobody eaten. Warm creatures lived faster, which warmed them further, and most of the founders overheated.
 - The warm/cold claim was repeated after fast-forward became local (seeds 1501–1540): 20 of 20 on both criteria. The two speeds ranked 32 bodies alike, at 0.98 for net energy and 0.83 or better for food alone.
-- Run from the same starting population for 40 seconds, the two speeds agree on size, population and hunting. Fast-forward still finds roughly a quarter less food and so has fewer births.
+- Run from the same starting population for 40 seconds, the two speeds agree on size, population and hunting. Fast-forward finds slightly less food: the median of 12 populations was 14% less in living water and 2% less in plain water (seeds 1721–1732), with single populations further off. Easing the factor responsible helps one and spoils the other, so it was left alone.
 
 ## Hot vents
 
@@ -207,3 +207,20 @@ A wall parts the left half from the right for bodies, senses, food and the curre
 | Contrast removed as well, leaving 11° everywhere | 8 | 0 | 2 |
 
 With contrast kept, most of each lineage stayed on its own side and kept its look. Without it the lineages mixed, insulation faded, and in two more runs the cold lineage was down to 2 or 3 creatures.
+
+## Upheavals
+
+An upheaval is a spell of one to four minutes in which one thing about a habitat changes and then goes back. They strike at random if switched on, never two at once, and the player can unleash any of them. Each was tried for 150 seconds on eight settled living-water populations (seeds 1751–1758, exploration only). The figures are medians, as shares of the population when it began.
+
+| Upheaval | Lowest point | 50 seconds after it ended |
+|---|---|---|
+| None | 93% | 134% |
+| Cold snap | 31% | 61% |
+| Acid rain | 46% | 102% |
+| Thunderstorm | 56% | 87% |
+| Famine | 65% | 76% |
+| Darkness | 69% | 88% |
+| Heat wave | 78% | 88% |
+| Feast | 94% | 200% |
+
+Without spores, 0 of 6 populations died out at one upheaval per 1,000 seconds, 1 of 6 at two and 2 of 6 at four. With spores, 0 of 6 died out at four.

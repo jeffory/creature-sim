@@ -45,6 +45,7 @@ export const CONTROLS: readonly Control[] = [
   { kind: 'range', key: 'acid', name: 'Acid', hint: 'Burns bare surfaces.', min: 0, max: 100, step: 5, scale: 2500, show: offOr(percent) },
   { kind: 'range', key: 'strikes', name: 'Lightning storms', hint: 'Random strikes kill all nearby.', min: 0, max: 40, step: 1, show: offOr(v => `${v} in 1,000 s`) },
   { kind: 'switch', key: 'coldBlood', name: 'Cold blood', hint: 'Creatures may live cooler and slower.' },
+  { kind: 'range', key: 'upheavals', name: 'Upheavals', hint: 'Cold snaps, famines, storms and more.', min: 0, max: 10, step: 1, show: offOr(v => `${v} in 1,000 s`) },
   { kind: 'range', key: 'spores', name: 'Spores', hint: 'Past creatures that hatch again.', min: 0, max: 40, step: 1, show: offOr(v => `${v} in 1,000 s`) },
   { kind: 'switch', key: 'biting', name: 'Biting', hint: 'Creatures can tear pieces off others.' },
   { kind: 'switch', key: 'swallowing', name: 'Swallowing', hint: 'Creatures can eat smaller ones.' },

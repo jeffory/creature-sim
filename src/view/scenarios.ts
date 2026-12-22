@@ -18,6 +18,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'vents', name: 'Hot springs', about: 'Near-freezing water with three warm vents, where half the food rises. Life crowds around them.', params: { coldBlood: true, plants: 0.4, biting: true, temp: 3, vents: 3, foodRate: 8, spores: 5 } },
   { id: 'river', name: 'River', about: 'A food web in moving water. Food washes in on one side, and whatever reaches the other is carried off.', params: { ...LIVING, current: 0.4, spores: 5 } },
   { id: 'divided', name: 'Divided', about: 'A glass wall between warm and cold water. Let each side go its own way, then remove the wall in the settings.', params: { ...LIVING, temp: 11, contrast: 14, wall: true, foodRate: 9, spores: 3 } },
+  { id: 'unsettled', name: 'Unsettled', about: 'A food web struck by one upheaval after another: cold snaps, famines, feasts, storms and worse.', params: { ...LIVING, upheavals: 4, spores: 5 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
   { id: 'sunlit', name: 'Sunlit shallows', about: 'Strong light feeds leaves, and half the food is tough plants.', params: { coldBlood: true, plants: 0.5, light: 0.2 } },

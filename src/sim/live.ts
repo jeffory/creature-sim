@@ -221,6 +221,7 @@ export class Live {
 
   private liveAll(): void {
     const h = this.habitat, dt = LIFE_STEPS * DT, survivors: Actor[] = [], newborn: Creature[] = []
+    h.weather(dt)
     h.addFood(dt)
     const struck = h.storm(dt), sun = h.sunlight(h.creatures)
     for (const [i, a] of this.actors.entries()) {
