@@ -126,7 +126,7 @@ test('restraint spares relatives in live time too', () => {
     h.rules = { ...h.rules, mortal: false, fertile: false }; h.food = []
     for (let i = 0; i < 12; i++) { const c = grown(i < 4 ? JAWS : LEAF, i + 1, { hunt: 2, restraint }, { scent: [1, 1, 1] }); c.pos = h.anywhere(); h.creatures.push(c) }
     const l = new Live(h)
-    for (let t = 0; t < 40; t++) { for (const c of h.creatures) c.energy = c.id > 4 ? 40 : 15; l.run(1) }
+    for (let t = 0; t < 40; t++) { for (const c of h.creatures) c.energy = c.id > 4 ? 1 : 15; l.run(1) }
     l.dispose()
     return h.creatures.reduce((s, c) => s + c.form.cells, 0)
   }
