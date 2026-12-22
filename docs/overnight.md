@@ -6,7 +6,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
-- **The viewer has 15 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **The viewer has 17 scenarios, and settings you can change while it runs.** You can also strike with lightning.
 - **Creatures can evolve to swim.** The new Shoals scenario has darters, food that flees, and the fastest is the richest. Tails spread through most populations there. The test needed 15 of 20 pairs and got 15, then 16 when repeated after a fix.
 - **Reef is the liveliest habitat so far.** It mixes light, plants, darters and hunting. About 15 to 20% of its creatures live by hunting, against 4% in Chaos, and it holds nearly twice as many kinds of body.
 - **You can introduce creatures from one habitat to the other.** Click a creature, then send it across, alone or with up to nine of its nearest relatives. The story tells whether their line took over or died out.
