@@ -40,6 +40,8 @@ export const CONTROLS: readonly Control[] = [
   { kind: 'range', key: 'bloomLength', needs: 'bloom', name: 'Time between blooms', hint: '', min: 1, max: 20, step: 1 / 3, scale: 1 / 60, show: v => minutes(+v.toFixed(1)) },
   { kind: 'range', key: 'plants', name: 'Tough plants', hint: 'Share of food that must be torn.', min: 0, max: 100, step: 5, scale: 100, show: offOr(percent) },
   { kind: 'range', key: 'toughest', needs: 'plants', name: 'Toughest plant', hint: 'Body cells needed. Mouths help.', min: 2, max: 60, step: 1, show: v => String(v) },
+  { kind: 'range', key: 'darters', name: 'Darters', hint: 'Share of food that flees.', min: 0, max: 100, step: 5, scale: 100, show: offOr(percent) },
+  { kind: 'range', key: 'swiftest', needs: 'darters', name: 'Fastest darter', hint: 'A lone cell swims at about 80.', min: 40, max: 150, step: 5, scale: 100, show: v => v.toFixed(0) },
   { kind: 'range', key: 'light', name: 'Light', hint: 'Feeds leaves near the surface.', min: 0, max: 100, step: 5, scale: 250, show: offOr(percent) },
   { kind: 'range', key: 'mutation', name: 'Radiation', hint: 'Mutations per birth, usually 0.7.', min: 0, max: 4, step: 0.1, show: v => v.toFixed(1) },
   { kind: 'range', key: 'acid', name: 'Acid', hint: 'Burns bare surfaces.', min: 0, max: 100, step: 5, scale: 2500, show: offOr(percent) },

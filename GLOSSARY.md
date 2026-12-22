@@ -193,3 +193,7 @@ _Avoid_: Fossil Record (which holds ancestry), codex
 **Story**:
 The running account of what happened in one habitat, both what evolved and what the player did.
 _Avoid_: Log, news feed, field guide (which collects across habitats)
+
+**Darter**:
+Food that swims away from any creature that comes near. Faster darters are richer. It is part of the habitat and does not evolve.
+_Avoid_: Fish, prey (which is another creature), fry

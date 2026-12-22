@@ -1,3 +1,4 @@
+import { MARGIN } from '../sim/darters.ts'
 import { FastForward } from '../sim/fast.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { Vec3 } from '../sim/growth.ts'
@@ -36,6 +37,8 @@ export interface Details {
   warmth: number; hatch: number; invest: number; gape: number
   /** The most cells it can swallow at once, and the toughest plant it can tear. */
   swallows: number; tears: number
+  /** The fastest darter it can run down now, if the habitat has any. */
+  outruns: number
 }
 export interface Frame {
   /** How many creatures live mostly on light, on others, and on drifting food and plants. */
@@ -44,6 +47,8 @@ export interface Frame {
   cells: Float32Array; owners: Int32Array; food: Float32Array
   /** Position and toughness of each plant. */
   plants: Float32Array
+  /** Position, top speed and heading of each darter. */
+  darters: Float32Array
   weed: Weed[]; vents: readonly Vec3[]; upheaval: Upheaval | null; light: number; acid: number; current: number; seasonal: number; wall: boolean; contrast: number; scars: Habitat['scars']
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
@@ -168,7 +173,7 @@ export class Session {
       livings: livings(h), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
-      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
+      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       water: h.waterAt(h.params.size[1] / 2), plenty: h.plenty(),
       story: this.chronicle.entries, history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
@@ -184,7 +189,7 @@ export class Session {
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
       warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
-      swallows: Math.floor(largestPrey(c)), tears: pull(c),
+      swallows: Math.floor(largestPrey(c)), tears: pull(c), outruns: this.habitat.params.darters ? MARGIN * this.abilities.now(c).speed : 0,
     }
   }
 }

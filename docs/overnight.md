@@ -6,7 +6,8 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
-- **The viewer has 13 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **The viewer has 14 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **Creatures can evolve to swim.** The new Shoals scenario has darters, food that flees, and the fastest is the richest. Tails spread through most populations there. The test passed narrowly, 15 of the 15 pairs needed.
 - **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.
 - **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
 - **New tissues:** leaf, armour and spike.
@@ -43,7 +44,7 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 
 ## Still weak
 
-- Muscle and flagella are rare in living water. Basking and drifting pay better than swimming. I added currents to change that, and they did not clearly help.
+- Muscle is rare everywhere, and flagella are rare outside Shoals. Basking and drifting pay better than swimming. I added currents to change that, and they did not clearly help.
 - Without a wall, populations rarely split into separate species.
 - Fast-forward and live find slightly different amounts of food: typically within 6% of each other, but 15% less in fast-forward when the light is dim.
 - Creatures still pass through each other.

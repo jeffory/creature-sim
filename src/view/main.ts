@@ -198,6 +198,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
   if (params.light) rows.push(['Drawn to light', d.instincts.light.toFixed(1)])
   if (params.current) rows.push(['Swims upstream', d.instincts.upstream.toFixed(1)])
   if (params.plants) rows.push(['Tears plants up to', d.tears ? `${d.tears.toFixed(0)} tough` : 'None'])
+  if (params.darters) rows.push(['Can catch darters up to', `speed ${(100 * d.outruns).toFixed(0)}`])
   if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
   // The button is never rebuilt, so a press cannot be lost between updates.
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`

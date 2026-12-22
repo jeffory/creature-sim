@@ -268,3 +268,4 @@ Exploration, seeds 2521–2545: with half of all food darting and 9 pieces a sec
 1. **Swimmers evolve.** In at least 15 of 20 pairs, flagella are a larger share of the body with darters, by 10 points or more.
 2. **It is survivable.** At most 2 of 20 populations with darters die out.
 
+**Result, seeds 2601–2620: passed, narrowly.** 15 of 20 pairs gained 10 points or more, exactly the number needed, and no population died out. The medians were 38% flagella with darters and 14% without. One pair went the other way by 31 points, because tails also spread now and then in plain water.

@@ -7,7 +7,7 @@ import type { Frame } from './session.ts'
 
 /** How far the glass stands off from the water that creatures live in, below and to each side. */
 const FLOOR = -1
-const MOST_PLANTS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
+const MOST_PLANTS = 400, MOST_DARTERS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
 /** Milliseconds a flash lasts, and the least time between two, so that storms in fast-forward do not flicker. */
 const FLASH = 700, FLASH_GAP = 450
 const BOLT = 7
@@ -27,7 +27,7 @@ const mix = (stops: [number, string][]) => {
 }
 /** Colour of water by its temperature. */
 const waterColour = mix([[-5, '#5468cf'], [4, '#3d86dc'], [11, '#58b0a4'], [18, '#e8933f'], [32, '#d8482c']])
-const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SOUR = new THREE.Color('#b9c22a')
+const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SOUR = new THREE.Color('#b9c22a'), SLOW = new THREE.Color('#ffd0b0'), SWIFT = new THREE.Color('#e2432a')
 /** A fixed pseudo-random number from 0 to 1 for a place, so that scenery holds still between frames. */
 const quirk = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
 
@@ -35,6 +35,11 @@ const quirk = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.2
 function tuft(): THREE.BufferGeometry {
   const cubes = [[0, 0, 0, 0.8], [0, 0.75, 0, 0.6], [0.6, 0.45, 0.1, 0.5], [-0.55, 0.5, 0.25, 0.5], [0.05, 0.4, -0.6, 0.5], [0.95, 0.95, 0.15, 0.36], [-0.9, 1, 0.4, 0.36], [0, 1.3, 0.05, 0.4]]
   return mergeGeometries(cubes.map(([x, y, z, s]) => new THREE.BoxGeometry(s, s, s).translate(x, y - 0.4, z)))
+}
+
+/** A little fish of three cubes, heading along x. */
+function fish(): THREE.BufferGeometry {
+  return mergeGeometries([[0.18, 0.34, 0.34, 0.2], [-0.2, 0.42, 0.2, 0.14], [-0.52, 0.2, 0.44, 0.08]].map(([x, l, h, w]) => new THREE.BoxGeometry(l, h, w).translate(x, 0, 0)))
 }
 
 /** Everything in one tank that is not alive: water, plants, weed, light and lightning. */
@@ -45,6 +50,7 @@ export class Scenery {
   private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
   private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
+  private darters = new THREE.InstancedMesh(fish(), new THREE.MeshLambertMaterial(), MOST_DARTERS)
   private weed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1, 0.34).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#93b04a', transparent: true, opacity: 0.38, depthWrite: false }), MOST_STEMS)
   private blast = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, depthWrite: false }))
   private bolt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshBasicMaterial({ color: '#fffdf0', transparent: true }), BOLT)
@@ -81,10 +87,11 @@ export class Scenery {
     for (const m of [this.water, edges, this.glow, this.wall]) m.position.set(w / 2, h / 2, d / 2)
     const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
     base.position.set(w / 2, FLOOR - 0.9, d / 2)
-    for (const m of [this.tufts, this.stalks, this.weed, this.bolt, this.rocks, this.motes, this.streaks]) { m.count = 0; m.frustumCulled = false }
+    for (const m of [this.tufts, this.stalks, this.darters, this.weed, this.bolt, this.rocks, this.motes, this.streaks]) { m.count = 0; m.frustumCulled = false }
     this.tufts.setColorAt(0, SOFT)
+    this.darters.setColorAt(0, SLOW)
     this.blast.visible = false
-    this.group.add(this.water, this.wall, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
+    this.group.add(this.water, this.wall, this.glow, edges, base, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
@@ -96,6 +103,7 @@ export class Scenery {
     this.glow.visible = light > 0
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
     this.plant(f.plants)
+    this.shoal(f.darters)
     const planted = JSON.stringify(f.weed)
     if (f.current !== this.current) { this.current = f.current; this.streaks.count = f.current ? STREAKS : 0; this.flow(0) }
     if (f.vents.length !== this.vents.length || f.vents.some((v, i) => v[0] !== this.vents[i][0])) this.open(f.vents)
@@ -116,6 +124,18 @@ export class Scenery {
       this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(1, y - FLOOR, 1)))
     }
     this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
+  }
+
+  /** Fast darters are longer and redder. */
+  private shoal(darters: Float32Array): void {
+    const n = this.darters.count = Math.min(MOST_DARTERS, darters.length / 7)
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), ahead = new THREE.Vector3(1, 0, 0), way = new THREE.Vector3(), c = new THREE.Color()
+    for (let i = 0; i < n; i++) {
+      const [x, y, z, speed, a, b, d] = darters.subarray(7 * i, 7 * i + 7), t = Math.min(1, Math.max(0, (speed - 0.35) / 0.75))
+      this.darters.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromUnitVectors(ahead, way.set(a, b, d).normalize()), s.set(1 + 0.8 * t, 1, 1).multiplyScalar(0.9 + 0.3 * t)))
+      this.darters.setColorAt(i, c.lerpColors(SLOW, SWIFT, t))
+    }
+    this.darters.instanceMatrix.needsUpdate = this.darters.instanceColor!.needsUpdate = true
   }
 
   /** Colours the water by its temperature, from the warm side to the cold. */
