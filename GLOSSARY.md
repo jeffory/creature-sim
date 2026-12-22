@@ -82,6 +82,14 @@ _Avoid_: Plant, vegetation
 Eating another living creature whole, possible only when it is clearly smaller.
 _Avoid_: Attack, bite, combat
 
+**Gape**:
+How wide a creature's mouth opens, which is inherited. A wide gape swallows bigger prey but wastes drifting food.
+_Avoid_: Mouth size, bite, jaw
+
+**Hunter** and **Grazer**:
+Informal names for creatures with a wide or narrow gape. They describe what a creature mostly eats and are never assigned.
+_Avoid_: Predator class, herbivore, carnivore
+
 ### World
 
 **Habitat**:

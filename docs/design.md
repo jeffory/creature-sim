@@ -85,7 +85,7 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 
 ## Open risks
 
-- **Bodies stay tiny.** In the prototype, evolved bodies settle at 2 to 4 cells, because size has costs and little benefit. Something must reward bigger, more complex bodies before the game is interesting; predation is the leading candidate.
+- **Bodies stay tiny.** In the prototype, evolved bodies settle at 2 to 4 cells, because size has costs and little benefit. Something must reward bigger, more complex bodies before the game is interesting; swallowing was tried and is not enough (see below).
 - **Muscle rarely evolves.** Muscle-driven swimming works and can be evolved when selected for directly, but flagella are an easier first step.
 - **Creatures pass through each other.** Collisions are not simulated yet, and they will cost speed.
 
@@ -137,6 +137,18 @@ Weed shelters creatures small enough to fit between its stems, which includes ev
 - **Survival passed:** 0 of 20 died out, against 10 of 20 without weed. It is not entirely safe: two populations fell to 2 or 3 creatures at some point, and three ended with 14 to 21 creatures.
 - **Size failed:** 4 of 20 doubled. Every population still grew, by 1.4 to 2.5 times.
 - In exploration, less weed with wider gaps gave bigger bodies but more extinctions. Shelter alone trades one for the other.
+
+### Gape
+
+Each creature inherits a gape: a wide mouth swallows bigger prey but wastes part of every piece of drifting food. This was meant to make hunters depend on prey, so that size kept paying. In exploration on seeds 701–705, a wide mouth wasting 50% or more made hunting vanish in nearly every run, so the formal run used the mildest cost tried (25%), with founders' mouths half open. Seeds 801–820, same criteria and weed:
+
+- **Survival passed:** 0 of 20 died out.
+- **Size failed, worse than before:** 0 of 20 doubled. In 12 of 20 runs hunting all but disappeared (at most 2% of deaths) and bodies stayed at their usual size.
+- 3 of 20 runs ended split into bigger, wide-mouthed hunters and smaller grazers. This was measured for interest and was not part of the verdict.
+
+**Conclusion:** swallowing is not a reliable reward for size, and we stopped pursuing it as one. When drifting food is plentiful, grazing as a tiny body beats hunting. Hunting may return later for its own sake.
+
+Gape also changed how mutation works in every habitat, so the warm/cold experiment was repeated on seeds 901–940: 20 of 20 pairs differed and 20 of 20 were explained, with no extinctions. Live and fast-forward still agreed (net energy 0.96 and 0.98; food eaten alone 0.75 and 0.88).
 
 ## First prototype
 
