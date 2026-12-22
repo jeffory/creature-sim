@@ -108,6 +108,10 @@ _Avoid_: Disaster, attack
 Clumps rooted in a habitat that only the smallest creatures can enter, sheltering them and the food inside. It is scenery, neither eaten nor evolving.
 _Avoid_: Flora (which is food), plant, cover
 
+**Scenario**:
+A named starting point that sets a habitat's conditions in one pick. Its conditions can still be changed afterwards.
+_Avoid_: Preset, level, map
+
 ### Time
 
 **Live**:
