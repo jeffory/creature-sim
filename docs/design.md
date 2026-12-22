@@ -101,6 +101,19 @@ Measured 2026-12-22 on the development laptop, with 20 warm/cold pairs from the 
 
 **Replication, same day, seeds 201–240.** Genomes had been filling with growth rules that grew nothing, which made lineages slow to change, so mutation now prunes them. Repeated on fresh seeds with the same criteria, 20 of 20 pairs differed and 19 of 20 had matching causes of death; mode agreement was unchanged. Bodies came out slightly smaller (2.7 cells in cold, 1.7 in warm, where the commonest body is often still the bare ancestor), so dead rules were not what kept them tiny.
 
+## Swallowing experiment: failed
+
+2026-12-22, fast-forward only (`experiments/hunt.sh`). A creature could swallow another at most two thirds its size, with inherited instincts to hunt, flee and spare relatives. The question was whether this makes bodies at least double in size in 15 of 20 pairs, with at most 2 extinctions.
+
+| Run | Doubled | Extinct |
+|---|---|---|
+| Seeds 401–420 | 5 of 20 | 9 of 20 |
+| Seeds 501–520, after fixing hunters chasing prey they could not sense | 5 of 20 | 10 of 20 |
+
+- Swallowing does push size up: every surviving population grew, by 1.3 to 4.2 times, and single lineages reached 16 cells in earlier exploration.
+- It is not stable. Populations collapse to a handful of creatures that then die out even when food is plentiful. The cause is not established; the sensing flaw was a real bug but fixing it did not help.
+- Swallowing is therefore off by default and is not in the viewer.
+
 ## First prototype
 
 **Claim to prove:** the same ancestor, placed in a warm and a cold habitat, produces visibly different descendants, for understandable reasons, in most repeated runs. Fast-forward must also favour the same bodies as live physics.

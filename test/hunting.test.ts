@@ -82,7 +82,12 @@ test('a hunter wastes no effort on prey too far away to sense', () => {
     const hunter = make([gene({ tissue: 'mouth' })], { hunt: 3, restraint: 0 }, [5, 5, 5])
     for (let i = 0; i < 20 + prey; i++) h.creatures.push(grown(i < 20 ? hunter : make([]), 1000 + i))
     const hunters = h.creatures.slice(0, 20), f = new FastForward(h, new AbilityCache())
-    for (let t = 0; t < 100; t++) { for (const c of hunters) c.energy = 15; f.step() }
+    for (let t = 0; t < 100; t++) {
+      // Replace the prey whenever it is caught, so there is always one somewhere.
+      if (prey && h.creatures.length === hunters.length) h.creatures.push(grown(make([]), 5000 + t))
+      for (const c of hunters) c.energy = 15
+      f.step()
+    }
     return h.eaten
   }
   // One creature somewhere in 800,000 cubic voxels of water is almost never within reach.
