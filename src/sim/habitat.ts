@@ -41,13 +41,15 @@ export interface HabitatParams {
   acid: number
   /** Lightning strikes per 1,000 seconds. */
   strikes: number
+  /** Dormant spores of past creatures that hatch per 1,000 seconds. */
+  spores: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
-  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0,
 }
 
 /** How far a creature can sense food. */
@@ -56,6 +58,8 @@ export const SENSE = 12
 const BLAST = 10
 /** Depth over which light fades to about a third, and leaf cells per square of surface that halve each other's light. */
 const MURK = 7, SHADE = 0.2
+/** Past genomes kept as spores. */
+const MOST_PAST = 200
 
 /** One population and its water. Time is moved on by `Live` or `FastForward`. */
 export class Habitat {
@@ -71,6 +75,8 @@ export class Habitat {
   deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0 }
   /** Where recent strikes landed, for drawing. */
   scars: { pos: Vec3; time: number }[] = []
+  /** Genomes from this habitat's past, a random sample of all that ever lived here. */
+  readonly past: Genome[] = []
   private nextId = 1
 
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {
@@ -78,6 +84,7 @@ export class Habitat {
     this.rng = new Rng(seed)
     this.rules = { ...NATURE, mutation: params.mutation, coldBlood: params.coldBlood, acid: params.acid }
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
+    this.past.push(founder)
     this.addFood(20)
   }
 
@@ -142,6 +149,20 @@ export class Habitat {
     const child = born(this.nextId++, o.offspring, c.genome.invest, pos)
     child.generation = c.generation + 1
     child.parent = c.id
+    if (this.params.spores && this.births % 20 === 0) {
+      if (this.past.length < MOST_PAST) this.past.push(o.offspring)
+      else this.past[this.rng.int(MOST_PAST)] = o.offspring
+    }
     return child
+  }
+
+  /** Spores that hatch within some seconds. */
+  hatching(seconds: number): Creature[] {
+    const { spores } = this.params
+    if (!spores) return []
+    return Array.from({ length: this.rng.poisson(spores * seconds / 1000) }, () => {
+      const g = this.rng.pick(this.past)
+      return born(this.nextId++, g, g.invest, this.anywhere())
+    })
   }
 }

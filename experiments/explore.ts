@@ -44,7 +44,7 @@ function trades(cs: Creature[]): Record<string, number> {
 
 const history: (Traits & { time: number; population: number; variety: number; largest: number; trades: Record<string, number> })[] = []
 let late = { ...h.deaths }, lowest = Infinity
-for (let t = 1; t <= seconds && h.creatures.length; t++) {
+for (let t = 1; t <= seconds && (h.creatures.length || h.params.spores); t++) {
   f.step()
   if (t > 500) lowest = Math.min(lowest, h.creatures.length)
   if (t === Math.floor(seconds * 0.75)) late = { ...h.deaths }

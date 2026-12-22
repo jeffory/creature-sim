@@ -76,3 +76,19 @@ test('strikes happen at the asked-for rate in both speeds', () => {
   expect(g.deaths.struck).toBeGreaterThan(0)
   expect(g.creatures.length).toBe(60 + g.births - Object.values(g.deaths).reduce((a, b) => a + b, 0))
 })
+
+test('spores bring back genomes from the past, even after extinction, in both speeds', () => {
+  for (const live of [false, true]) {
+    const h = new Habitat({ ...TANK, founders: 5, spores: 300 }, 4), old = JSON.stringify(ancestor().genes)
+    h.creatures = []
+    const l = live ? new Live(h) : null, f = new FastForward(h, new AbilityCache())
+    for (let t = 0; t < 20; t++) if (l) l.run(1); else f.step()
+    l?.dispose()
+    expect(h.creatures.length).toBeGreaterThan(0)
+    expect(h.creatures.some(c => JSON.stringify(c.genome.genes) === old)).toBe(true)
+  }
+  const none = new Habitat({ ...TANK, founders: 5 }, 4), f = new FastForward(none, new AbilityCache())
+  none.creatures = []
+  for (let t = 0; t < 50; t++) f.step()
+  expect(none.creatures.length).toBe(0)
+})

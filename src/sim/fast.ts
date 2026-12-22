@@ -152,7 +152,7 @@ export class FastForward {
       if (!outcome.death) survivors.push(c)
       if (child) survivors.push(child)
     }
-    h.creatures = survivors
+    h.creatures = [...survivors, ...h.hatching(1)]
     if (sheltered) h.food = [...open.food, ...sheltered.food]
     h.plants = sheltered ? [...open.plants, ...sheltered.plants] : open.plants
     h.time += 1

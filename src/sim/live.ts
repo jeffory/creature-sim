@@ -216,7 +216,7 @@ export class Live {
       this.outlive(a, dt, survivors, newborn)
     }
     this.actors = survivors
-    for (const c of newborn) this.enter(c)
+    for (const c of [...newborn, ...h.hatching(dt)]) this.enter(c)
     h.creatures = this.actors.map(a => a.creature)
   }
 
