@@ -271,3 +271,7 @@ Exploration, seeds 2521–2545: with half of all food darting and 9 pieces a sec
 **Result, seeds 2601–2620: passed, narrowly.** 15 of 20 pairs gained 10 points or more, exactly the number needed, and no population died out. The medians were 38% flagella with darters and 14% without. One pair went the other way by 31 points, because tails also spread now and then in plain water.
 
 **Mixing darters with everything else** (exploration, seeds 2631–2660). Light, plants, darters and biting together, at 12 pieces a second, gave the most varied populations yet. Over ten seeds, a median of 21% of creatures lived mainly on others, against 4% in Chaos. There were 9.3 equally common kinds of body against 5.2, and no population fell below 38. That mix is the Reef scenario. Tails stay rare in it, at about 4% of the body, because bodies there are large and slow. Adding a current to darters without light killed 2 of 5 populations.
+
+## Saving
+
+A save (`src/sim/save.ts`) is plain data: the settings, the food, every creature's genome and condition, and where the dice have got to. Bodies regrow from genomes. A habitat reopened in fast-forward lives exactly the future it would have had, which a test checks; the exceptions are a grip that one creature has on another, and strokes under way in live, which start afresh. Settings and instincts added later take their usual values when an older save is opened. A save of a full habitat is about 0.4 MB.

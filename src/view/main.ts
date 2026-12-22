@@ -1,5 +1,6 @@
 import type { Death } from '../sim/life.ts'
 import { TANK } from '../sim/habitat.ts'
+import { keep, type Kept, matches, readKept } from './keeping.ts'
 import { SettingsPanel, type TankSettings } from './panel.ts'
 import { DEFAULT_PAIR, paramsOf, type Scenario, scenario, SCENARIOS } from './scenarios.ts'
 import { type Details, type Frame, type Mode, TISSUE_ORDER } from './session.ts'
@@ -12,7 +13,8 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 interface TankState extends TankSettings {
   side: 'left' | 'right'; colour: string
-  worker: Worker; run: number; frame: Frame | null; fresh: boolean; failed: string
+  /** Counts starts. `opening` is a kept tank waiting to be taken up, and the run to go back to if that fails. */
+  worker: Worker; run: number; opening: { kept: Kept; before: number } | null; toFile: boolean; frame: Frame | null; fresh: boolean; failed: string
   panel: SettingsPanel; tag: HTMLElement; menu: HTMLSelectElement; report: HTMLElement
 }
 
@@ -22,6 +24,8 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
   const s = scenario(asked.get(side), DEFAULT_PAIR[i]), seed = Math.max(1, Math.floor(Number(asked.get(`${side}-seed`) ?? asked.get('seed'))) || 1)
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   const panel = new SettingsPanel(get(`settings-${side}`), cap(side), {
+    keep: () => { t.toFile = true; tell(t, { type: 'save' }) },
+    open: async file => { const kept = readKept(await file.text()); if (kept) resume(t, kept); else panel.say('That file is not a saved habitat.') },
     upheave: kind => tell(t, { type: 'upheave', kind }),
     change: (params, weed) => {
       Object.assign(t.params, params)
@@ -53,10 +57,15 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
   head.append(menu, opener)
   get(`panel-${side}`).append(head, report)
   const t: TankState = {
-    side, colour: ['#d9631e', '#2a78d6'][i], worker, run: 0, frame: null, fresh: false, failed: '', panel, menu, report, tag: get(`tag-${side}`),
+    side, colour: ['#d9631e', '#2a78d6'][i], worker, run: 0, opening: null, toFile: false, frame: null, fresh: false, failed: '', panel, menu, report, tag: get(`tag-${side}`),
     scenario: s, seed, params: paramsOf(s, seed), weed: s.weed ?? 0, changed: false,
   }
-  worker.onmessage = (e: MessageEvent<FromWorker>) => { if (e.data.run === t.run) { t.frame = e.data.frame; t.fresh = true } }
+  worker.onmessage = ({ data: m }: MessageEvent<FromWorker>) => {
+    if (m.run !== t.run) return
+    if (m.type === 'frame') { t.frame = m.frame; t.fresh = true }
+    else if (m.type === 'saved') store(t, keep(t, m.saved))
+    else resumed(t, m.ok)
+  }
   worker.onerror = e => { t.failed = `Stopped: ${e.message || 'something went wrong'}. Reload the page to restart.` }
   return t
 })
@@ -70,12 +79,55 @@ function settle(t: TankState, s: Scenario): void {
 function start(t: TankState): void {
   if (watching === tanks.indexOf(t)) watch(-1, 0)
   top.tanks[tanks.indexOf(t)].scenery.reset()
+  t.opening = null
+  t.panel.say('')
   tell(t, { type: 'start', params: t.params, seed: t.seed, mode, run: ++t.run })
   // Weed is laid out by seed, so a new seed moves it.
   if (t.changed) tell(t, { type: 'change', params: {}, weed: t.weed })
   t.panel.update(t)
+  address()
+}
+function address(): void {
   const q = new URLSearchParams(tanks.flatMap(o => [[o.side, o.scenario.id], [`${o.side}-seed`, String(o.seed)]]))
   history.replaceState(null, '', `?${q}`)
+}
+
+const shelf = (t: TankState) => `sim-engine-${t.side}`
+/** Keeps a tank in the browser, or in a file if one was asked for. */
+function store(t: TankState, k: Kept): void {
+  const text = JSON.stringify(k)
+  if (t.toFile) {
+    t.toFile = false
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    a.href = url; a.download = `${k.scenario}-${k.seed}-${Math.round(k.session.habitat.time / 60)}min.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    t.panel.say(`Saved as ${a.download}.`)
+  }
+  // One that has not begun yet must not push out one with a past.
+  if (!k.session.habitat.time) return
+  try { localStorage.setItem(shelf(t), text) } catch (e) { console.warn('Could not keep this habitat in the browser', e) }
+}
+/** Takes up a kept tank in place of the present one. */
+function resume(t: TankState, kept: Kept): void {
+  t.opening = { kept, before: t.run }
+  tell(t, { type: 'resume', saved: kept.session, mode, run: ++t.run })
+}
+function resumed(t: TankState, ok: boolean): void {
+  const { kept, before } = t.opening!
+  t.opening = null
+  if (!ok) {
+    t.run = before
+    if (before) t.panel.say('That habitat could not be opened.'); else start(t)
+    return
+  }
+  if (watching === tanks.indexOf(t)) watch(-1, 0)
+  top.tanks[tanks.indexOf(t)].scenery.reset()
+  Object.assign(t, { scenario: scenario(kept.scenario, kept.scenario), seed: kept.seed, weed: kept.weed, changed: kept.changed, params: { ...TANK, ...kept.session.habitat.params } })
+  t.menu.value = kept.scenario
+  if (before) t.panel.say('Opened.')
+  t.panel.update(t)
+  address()
 }
 
 const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
@@ -89,6 +141,7 @@ function watch(tank: number, id: number): void {
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('#time button')]
 for (const b of buttons) b.onclick = () => {
   mode = b.dataset.mode as Mode
+  if (mode === 'paused') tanks.forEach(t => tell(t, { type: 'save' }))
   tanks.forEach(t => tell(t, { type: 'mode', mode }))
   buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
 }
@@ -216,7 +269,14 @@ function drawDock(): void {
   trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [] })), Number(trait.value), view === 'table')
 }
 
-tanks.forEach(start)
+for (const t of tanks) {
+  const kept = readKept(localStorage.getItem(shelf(t)))
+  if (kept && matches(kept, asked.get(t.side), asked.get(`${t.side}-seed`) ?? asked.get('seed'))) resume(t, kept); else start(t)
+}
+/** Time does not pass while paused, so there is nothing new to keep. */
+const KEEP_MS = 10000
+setInterval(() => { if (mode !== 'paused') tanks.forEach(t => tell(t, { type: 'save' })) }, KEEP_MS)
+document.addEventListener('visibilitychange', () => { if (document.hidden) tanks.forEach(t => tell(t, { type: 'save' })) })
 let dockAt = 0
 function loop(now: number): void {
   tanks.forEach((t, i) => { if (t.frame && t.fresh) { top.show(i, t.frame, t.frame.light, t.frame.acid); t.fresh = false } })

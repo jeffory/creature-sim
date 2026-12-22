@@ -37,6 +37,12 @@ export class Chronicle {
   private trial: { kind: Upheaval; until: number; before: number; low: number; high: number } | null = null
   private slider = ''
 
+  save(): object { return structuredClone({ entries: this.entries, common: [...this.common], milestone: this.milestone, living: this.living, alive: this.alive, recent: this.recent, trial: this.trial }) }
+  static resume(saved: any): Chronicle {
+    const { common, ...rest } = structuredClone(saved)
+    return Object.assign(new Chronicle(), rest, { common: new Set(common) })
+  }
+
   /** Notes whatever is new since the last look. */
   watch(h: Habitat): void {
     const n = h.creatures.length

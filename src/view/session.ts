@@ -13,6 +13,7 @@ import { DT, type Pose } from '../sim/swim.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import { AbilityCache } from '../sim/trial.ts'
 import { SPELL, type Upheaval } from '../sim/upheaval.ts'
+import { pack, type SavedHabitat, unpack } from '../sim/save.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
 import { Chronicle, type Entry, livings } from './chronicle.ts'
 import { CONTROLS, read } from './settings.ts'
@@ -58,6 +59,9 @@ export interface Frame {
 
 const STILL = { x: 0, y: 0, z: 0, w: 1 }
 
+/** A session as plain data. */
+export interface SavedSession { habitat: SavedHabitat; seed: number; history: HistoryPoint[]; historyGap: number; tolls: Session['tolls']; story: object }
+
 /** One habitat being watched: moves its time on and describes it for drawing. */
 export class Session {
   private habitat: Habitat
@@ -71,7 +75,7 @@ export class Session {
   private looked = -Infinity
   private history: HistoryPoint[] = []
   private historyGap = SAMPLE_SECONDS
-  private tolls: { time: number; deaths: Record<Death, number> }[] = []
+  tolls: { time: number; deaths: Record<Death, number> }[] = []
 
   private mostHistory: number
   private seed: number
@@ -81,6 +85,17 @@ export class Session {
     this.seed = seed
     this.habitat = new Habitat(params, seed)
     this.sample()
+  }
+
+  save(): SavedSession {
+    this.live?.settle()
+    return { habitat: pack(this.habitat), ...structuredClone({ seed: this.seed, history: this.history, historyGap: this.historyGap, tolls: this.tolls }), story: this.chronicle.save() }
+  }
+
+  /** Takes up a saved session, paused. Throws if it is not one. */
+  static resume(saved: SavedSession): Session {
+    const habitat = unpack(saved.habitat), s = new Session({ ...habitat.params, founders: 0 }, saved.seed), { history, historyGap, tolls } = structuredClone(saved)
+    return Object.assign(s, { habitat, history, historyGap, tolls, chronicle: Chronicle.resume(saved.story), looked: habitat.time })
   }
 
   setMode(mode: Mode): void {

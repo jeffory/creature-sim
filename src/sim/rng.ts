@@ -4,6 +4,9 @@ export class Rng {
   constructor(seed: number) {
     this.s = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0
   }
+  /** Where the sequence has got to; setting it takes up the sequence from there. */
+  get state(): number { return this.s }
+  set state(s: number) { this.s = s >>> 0 }
   /** Uniform in [0, 1). */
   next(): number {
     this.s = (this.s + 0x6d2b79f5) >>> 0

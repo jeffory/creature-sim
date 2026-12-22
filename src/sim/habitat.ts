@@ -92,6 +92,7 @@ const MOST_PAST = 200
 /** One population and its water. Time is moved on by `Live` or `FastForward`. */
 export class Habitat {
   readonly params: HabitatParams
+  readonly seed: number
   readonly rng: Rng
   creatures: Creature[] = []
   food: Vec3[] = []
@@ -120,6 +121,7 @@ export class Habitat {
 
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {
     this.params = { ...params }
+    this.seed = seed
     this.rng = new Rng(seed)
     // Vents have their own dice, so that having them changes nothing else.
     const dice = new Rng(seed + 77777), [w, , d] = params.size, first = dice.int(MOST_VENTS)
@@ -131,6 +133,16 @@ export class Habitat {
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
     this.past.push(founder)
     this.addFood(20)
+  }
+
+  /** The next creature's number and where the dice have got to, for saving. */
+  counters(): { nextId: number; dice: [number, number] } { return { nextId: this.nextId, dice: [this.rng.state, this.fate.state] } }
+
+  /** Takes up a saved habitat's numbering, dice and weather. */
+  restore(nextId: number, [rng, fate]: [number, number]): void {
+    this.nextId = nextId
+    this.blow()
+    this.rng.state = rng; this.fate.state = fate
   }
 
   /** Changes settings while time runs. */
@@ -152,6 +164,11 @@ export class Habitat {
     else if (!this.upheaval && upheavals && this.fate.chance(1 - Math.exp(-upheavals * seconds / 1000))) {
       this.upheave(this.fate.pick(UPHEAVALS.filter(k => k !== 'darkness' || light > 0)), this.fate.range(...SPELL))
     }
+    this.blow()
+  }
+
+  /** Brings the weather into line with the upheaval under way. */
+  private blow(): void {
     if (!this.upheaval && this.now === CALM) return
     const { kind, from, until } = this.upheaval ?? { kind: 'feast', from: 0, until: 0 }
     this.now = this.upheaval ? effect(kind, Math.sin(Math.PI * (this.time - from) / (until - from)) ** 0.5) : CALM

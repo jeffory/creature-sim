@@ -2,11 +2,15 @@ import type { Upheaval } from '../sim/upheaval.ts'
 import type { Vec3 } from '../sim/growth.ts'
 import type { HabitatParams } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
-import { type Frame, type Mode, Session } from './session.ts'
+import { type Frame, type Mode, type SavedSession, Session } from './session.ts'
 
 export type ToWorker =
   /** `run` comes back with every frame, so that late frames of an earlier start can be told apart. */
   | { type: 'start'; params: HabitatParams; seed: number; mode: Mode; run: number }
+  /** Takes up a saved session. If it cannot, the present one goes on. */
+  | { type: 'resume'; saved: SavedSession; mode: Mode; run: number }
+  /** Asks for the session as plain data. */
+  | { type: 'save' }
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
   | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
@@ -14,8 +18,11 @@ export type ToWorker =
   | { type: 'upheave'; kind: Upheaval }
 
 const FRAME_MS = 33
-/** A frame and the start it belongs to. */
-export interface FromWorker { run: number; frame: Frame }
+/** What a worker sends, and the start it belongs to. */
+export type FromWorker =
+  | { type: 'frame'; run: number; frame: Frame }
+  | { type: 'saved'; run: number; saved: SavedSession }
+  | { type: 'resumed'; run: number; ok: boolean }
 let session: Session | null = null, run = 0
 const waiting: ToWorker[] = []
 
@@ -27,6 +34,14 @@ function handle(m: ToWorker): void {
       session.setMode(m.mode)
       run = m.run
       break
+    case 'resume': {
+      let next: Session | null = null
+      try { next = Session.resume(m.saved); next.frame() } catch (e) { console.warn('Could not open a saved habitat', e); next = null }
+      if (next) { session?.dispose(); session = next; session.setMode(m.mode); run = m.run }
+      postMessage({ type: 'resumed', run: m.run, ok: !!next } satisfies FromWorker)
+      break
+    }
+    case 'save': if (session) postMessage({ type: 'saved', run, saved: session.save() } satisfies FromWorker); break
     case 'mode': session?.setMode(m.mode); break
     case 'select': session?.select(m.id); break
     case 'change': session?.change(m.params, m.weed); break
@@ -48,7 +63,7 @@ function loop(): void {
   if (session) {
     session.tick(now - last)
     const f = session.frame()
-    postMessage({ run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.darters.buffer] })
+    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.darters.buffer] })
   }
   last = now
   setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - now)))

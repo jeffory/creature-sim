@@ -294,6 +294,16 @@ export class Live {
     survivors.push(a)
   }
 
+  /** Notes where every creature has swum to since the rules of life were last applied, for saving. */
+  settle(): void {
+    for (const { creature: c, swimmer } of this.actors) {
+      const right = this.habitat.rightOf(c.pos), at = [...swimmer.position()] as Vec3
+      this.habitat.keepInside(at)
+      this.habitat.keepToSide(at, right)
+      c.pos = at
+    }
+  }
+
   /** Where every part of every creature is, for drawing. */
   view(): { creature: Creature; poses: Pose[] }[] {
     return this.actors.map(a => ({ creature: a.creature, poses: a.swimmer.poses() }))

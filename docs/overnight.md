@@ -9,6 +9,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **The viewer has 15 scenarios, and settings you can change while it runs.** You can also strike with lightning.
 - **Creatures can evolve to swim.** The new Shoals scenario has darters, food that flees, and the fastest is the richest. Tails spread through most populations there. The test passed narrowly, 15 of the 15 pairs needed.
 - **Reef is the liveliest habitat so far.** It mixes light, plants, darters and hunting. About a fifth of its creatures live by hunting, against 4% in Chaos, and it holds nearly twice as many kinds of body.
+- **Habitats survive a reload.** The page keeps both in the browser every 10 seconds while time runs, and when you pause. Settings can also save one to a file, or open a file on either side. To begin again, use Restart or New seed.
 - **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.
 - **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
 - **New tissues:** leaf, armour and spike.
