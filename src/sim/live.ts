@@ -1,6 +1,6 @@
 import type { Vec3 } from './growth.ts'
 import { type Habitat, SENSE } from './habitat.ts'
-import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, MOUTHFUL, willingness } from './hunting.ts'
+import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
 import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
@@ -128,11 +128,12 @@ export class Live {
     }
     if (aim(a.swimmer, spot, way) >= REACH) return
     if (h.params.swallowing && canSwallow(c, o)) {
-      a.eaten += meal(o); c.hunted += meal(o); c.chewing = c.chewTime() * o.form.cells
+      const gained = meal(o)
+      a.eaten += gained; c.hunted += gained; c.chewing = chewing(c, gained, h.params.foodEnergy)
       prey.gone = true
     } else if (h.params.biting) {
       const mine = c.form.cells, { gained, killed, cells } = bite(c, o, h.rng)
-      a.eaten += gained; c.hunted += gained; c.chewing = c.chewTime() * MOUTHFUL * Math.max(1, cells)
+      a.eaten += gained; c.hunted += gained; c.chewing = chewing(c, gained, h.params.foodEnergy)
       if (killed) prey.gone = true
       else if (cells) this.reshape(prey)
       if (c.form.cells !== mine) this.reshape(a)

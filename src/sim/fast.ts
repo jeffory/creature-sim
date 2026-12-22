@@ -1,7 +1,7 @@
 import { ancestor } from './genome.ts'
 import { grow, type Vec3 } from './growth.ts'
 import { Habitat, SENSE } from './habitat.ts'
-import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, MOUTHFUL, willingness } from './hunting.ts'
+import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
 import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
@@ -118,14 +118,14 @@ export class FastForward {
         for (let bites = 0; bites < MOST_BITES && !killed && c.chewing < 1 && c.energy > 0 && c.energy + gained < 0.92 * c.form.store; bites++) {
           const b = bite(c, p.prey, rng)
           gained += b.gained; killed = b.killed
-          c.chewing += c.chewTime() * MOUTHFUL * Math.max(1, b.cells)
+          c.chewing += chewing(c, b.gained, params.foodEnergy)
           if (!c.form.mouths.length) break
         }
         meals.set(c, gained)
         if (!killed) { this.held.set(c, p.prey); continue }
       } else {
         meals.set(p.creature, meal(p.prey))
-        p.creature.chewing = p.creature.chewTime() * p.prey.form.cells
+        p.creature.chewing = chewing(p.creature, meals.get(p.creature)!, params.foodEnergy)
       }
       this.held.delete(p.creature)
       eaten.add(p.prey)

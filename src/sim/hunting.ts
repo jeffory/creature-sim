@@ -64,5 +64,11 @@ export function bite(hunter: Creature, prey: Creature, rng: Rng): { gained: numb
   return { gained: SCRAPS * (flesh + juice), killed: false, cells: torn }
 }
 
-/** Seconds that a mouthful of one cell takes, relative to a piece of drifting food. */
-export const MOUTHFUL = 0.5
+/** How much slower flesh goes down than drifting food with the same energy. */
+const TOUGHNESS = 4
+/** The least time any bite takes, relative to one piece of drifting food. */
+const NIP = 0.3
+
+/** Seconds a creature needs to get down what it tore from another. */
+export const chewing = (c: Creature, gained: number, foodEnergy: number): number =>
+  c.chewTime() * Math.max(NIP, TOUGHNESS * gained / foodEnergy)

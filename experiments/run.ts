@@ -15,7 +15,7 @@ import { Rng } from '../src/sim/rng.ts'
 await initPhysics()
 const [temp, seed, seconds] = process.argv.slice(2, 5).map(Number)
 const hunting = process.argv[6], weed = plantWeed(TANK.size, Number(process.argv[7] ?? 0), new Rng(seed))
-const h = new Habitat({ ...TANK, temp, weed, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed, { ...ancestor(), gape: hunting ? 0.5 : 0 }), cache = new AbilityCache(), f = new FastForward(h, cache)
+const h = new Habitat({ ...TANK, temp, weed, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed, hunting ? { ...ancestor(), gape: 0.5, instincts: { ...ancestor().instincts, hunt: 0.3 } } : ancestor()), cache = new AbilityCache(), f = new FastForward(h, cache)
 const samples: Traits[] = [], history: (Traits & { time: number; population: number })[] = [], started = performance.now()
 /** Deaths while the ancestor's body is still common, before adaptation. */
 let early = { ...h.deaths }

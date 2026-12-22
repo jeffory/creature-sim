@@ -63,7 +63,7 @@ const SCENT_DRIFT = 0.05
 const BEHAVIOUR = 0.8
 
 export function ancestor(): Genome {
-  return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0.3, flee: 0.3, restraint: 0.5, light: 0 }, scent: [0, 0, 0], gape: 0, warmth: 30, hatch: 1, invest: 12 }
+  return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0, flee: 0.3, restraint: 0.5, light: 0 }, scent: [0, 0, 0], gape: 0, warmth: 30, hatch: 1, invest: 12 }
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
