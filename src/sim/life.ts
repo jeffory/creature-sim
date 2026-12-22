@@ -14,7 +14,7 @@ const HOT = 44, NUMB = 15
 /** Average mutations per birth in ordinary water. */
 export const MUTATION_RATE = 0.7
 
-export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten' | 'struck' | 'dissolved'
+export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten' | 'struck' | 'dissolved' | 'swept'
 export interface Effort { thrust: number; muscle: number }
 
 export class Creature {

@@ -10,7 +10,7 @@ import { AbilityCache } from '../src/sim/trial.ts'
 beforeAll(initPhysics)
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
 const empty = (p: Partial<HabitatParams>) => { const h = new Habitat({ ...TANK, founders: 0, foodRate: 0, ...p }, 1); h.food = []; return h }
-const still = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0 }
+const still = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0 }
 const LEAFY = [gene({ dir: 0, tissue: 'leaf', size: [3, 1, 3] })]
 const grown = (g: Partial<Genome>, id: number, y = 10) => { const c = born(id, { ...ancestor(), ...g }, 15, [10, y, 10]); while (!c.adult) c.growCell(); return c }
 

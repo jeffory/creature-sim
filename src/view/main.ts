@@ -119,7 +119,7 @@ trait.onchange = drawDock
 /** The first four are always listed; the rest only when they happen. */
 const CAUSES: [Death, string][] = [
   ['starved', 'Starved'], ['froze', 'Froze'], ['overheated', 'Overheated'], ['old age', 'Old age'],
-  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['unsound', 'Unstable'],
+  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['swept', 'Swept away'], ['unsound', 'Unstable'],
 ]
 /** How the population makes its living, wherever there is more than one way to. */
 function livings({ livings: { light, prey, food } }: Frame): string {
@@ -167,6 +167,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
     ['Drawn to food', d.instincts.food.toFixed(1)], ['Seeks comfort', d.instincts.comfort.toFixed(1)],
   ]
   if (params.light) rows.push(['Drawn to light', d.instincts.light.toFixed(1)])
+  if (params.current) rows.push(['Swims upstream', d.instincts.upstream.toFixed(1)])
   if (params.plants) rows.push(['Tears plants up to', d.tears ? `${d.tears.toFixed(0)} tough` : 'None'])
   if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
   // The button is never rebuilt, so a press cannot be lost between updates.

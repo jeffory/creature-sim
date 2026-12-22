@@ -41,7 +41,7 @@ export interface Frame {
   cells: Float32Array; owners: Int32Array; food: Float32Array
   /** Position and toughness of each plant. */
   plants: Float32Array
-  weed: Weed[]; vents: readonly Vec3[]; scars: Habitat['scars']
+  weed: Weed[]; vents: readonly Vec3[]; current: number; scars: Habitat['scars']
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
   history: HistoryPoint[]; recentDeaths: Record<Death, number>; selected: Details | null
@@ -146,7 +146,7 @@ export class Session {
       livings: this.livings(), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
-      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, vents: h.vents(), scars: h.scars,
+      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, vents: h.vents(), current: h.params.current, scars: h.scars,
       water: h.waterAt(h.params.size[1] / 2), plenty: h.plenty(),
       history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),

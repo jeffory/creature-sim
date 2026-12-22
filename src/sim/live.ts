@@ -69,6 +69,10 @@ export class Live {
       if ((n + i) % LOOK_STEPS === 0) this.look(a)
       a.swimmer.act(a.want, a.drive * Math.min(1, a.creature.vigour), h.time + a.creature.id)
     })
+    if (h.params.current && n % LOOK_STEPS === 0) {
+      h.carry(LOOK_STEPS * DT)
+      for (const { swimmer } of this.actors) swimmer.shift([h.flowAt(swimmer.position()) * LOOK_STEPS * DT, 0, 0])
+    }
     this.world.step()
     h.time += DT
     if (this.actors.some(a => a.gone)) this.bury()
@@ -162,8 +166,8 @@ export class Live {
   private look(a: Actor): void {
     const h = this.habitat, c = a.creature
     if (a.gone) return
-    const { flee } = c.genome.instincts, fear = 3 * flee * Math.max(c.hurt, a.threat && !a.threat.gone ? 1 : 0), hungry = !c.sated()
-    if (!c.form.mouths.length || (!hungry && fear < 1e-3)) { a.drive = 0; return }
+    const { flee } = c.genome.instincts, stem = h.params.current ? c.genome.instincts.upstream : 0, fear = 3 * flee * Math.max(c.hurt, a.threat && !a.threat.gone ? 1 : 0), hungry = !c.sated()
+    if (!c.form.mouths.length || (!hungry && fear < 1e-3 && !stem)) { a.drive = 0; return }
     if (a.prey && !a.prey.gone && hungry && c.chewing <= 0) this.strikeAt(a, a.prey)
     let to = a.wander
     if (a.target) {
@@ -190,11 +194,11 @@ export class Live {
     // While it hunts, food can wait.
     const forage = chase ? 0 : pull * food
     const ease = pull * 3 * comfort * c.unease(), warm = ease ? h.warmer(p) : NOWHERE
-    const x = forage * to[0] + ease * warm[0] + chase * hunt[0] + fear * away[0]
+    const x = -stem + forage * to[0] + ease * warm[0] + chase * hunt[0] + fear * away[0]
     const y = forage * to[1] + ease * warm[1] + pull * light + chase * hunt[1] + fear * away[1]
     const z = forage * to[2] + ease * warm[2] + chase * hunt[2] + fear * away[2], size = Math.hypot(x, y, z)
     // Chewing creatures still swim for the next piece, but those with weak instincts hardly stir.
-    a.drive = Math.min(1, pull * (food + 3 * comfort * Math.abs(c.unease()) + light) + chase + fear)
+    a.drive = Math.min(1, pull * (food + 3 * comfort * Math.abs(c.unease()) + light) + chase + fear + stem)
     if (size > 1e-6) a.want = [x / size, y / size, z / size]
   }
 
@@ -235,6 +239,7 @@ export class Live {
   private outlive(a: Actor, dt: number, survivors: Actor[], newborn: Creature[]): void {
     const h = this.habitat
     const c = a.creature, s = a.swimmer, at = s.position(), from: Vec3 = [...at]
+    if (h.sweptAway(at)) { h.apply(c, { death: 'swept' }); this.leave(a); return }
     if (!s.audit()) { h.apply(c, { death: 'unsound' }); this.leave(a); return }
     h.keepInside(at)
     if (h.params.weed.length && !fits(c)) outOfWeed(at, h.params.weed)

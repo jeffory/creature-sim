@@ -11,7 +11,7 @@ import { AbilityCache } from '../src/sim/trial.ts'
 
 beforeAll(initPhysics)
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
-const idle = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0 }
+const idle = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0 }
 const grown = (genes: Gene[], id: number, instincts: Partial<Genome['instincts']> = {}, more: Partial<Genome> = {}): Creature => {
   const c = born(id, { ...ancestor(), scent: [id, 0, 0], ...more, genes, instincts: { ...idle, ...instincts } }, 15, [10, 10, 10])
   while (!c.adult) c.growCell()

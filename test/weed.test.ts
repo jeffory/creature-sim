@@ -11,7 +11,7 @@ import { inWeed, plantWeed, type Weed } from '../src/sim/weed.ts'
 beforeAll(initPhysics)
 
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
-const make = (genes: Gene[], instincts: Partial<Genome['instincts']>): Genome => ({ ...ancestor(), gape: 1, genes, instincts: { food: 1, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, ...instincts } })
+const make = (genes: Gene[], instincts: Partial<Genome['instincts']>): Genome => ({ ...ancestor(), gape: 1, genes, instincts: { food: 1, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0, ...instincts } })
 const grown = (g: Genome, id: number, x: number) => { const c = born(id, g, 15, [x, 10, 20]); while (!c.adult) c.growCell(); return c }
 const HUNTER = [gene({ tissue: 'mouth', size: [2, 1, 1] }), gene({ dir: 0, tissue: 'flesh', size: [2, 1, 1] })]
 const PATCH: Weed[] = [{ x: 10, z: 20, r: 8 }]

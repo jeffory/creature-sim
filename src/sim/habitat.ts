@@ -3,7 +3,7 @@ import type { Vec3 } from './growth.ts'
 import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Rules, born } from './life.ts'
 import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
-import type { Weed } from './weed.ts'
+import { inWeed, type Weed } from './weed.ts'
 
 export interface HabitatParams {
   size: Vec3
@@ -46,13 +46,15 @@ export interface HabitatParams {
   /** Hot springs in the floor, at most `MOST_VENTS`, and how many degrees they add at their mouths. */
   vents: number
   ventHeat: number
+  /** Speed of the current at the surface. It slows with depth and carries off what reaches the far side. */
+  current: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
-  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0,
 }
 
 /** How far a creature can sense food. */
@@ -66,6 +68,10 @@ const PLOT = 8
 /** How far a vent's heat reaches, how widely its food scatters, and the share of all food that rises from vents. */
 export const MOST_VENTS = 4
 const PLUME = 5, SCATTER = 3.5, VENTED = 0.5
+/** How much of the current gets through weed. */
+const THROUGH_WEED = 0.2
+/** Share of loose food that a current washes in from upstream. */
+const INFLOW = 0.5
 /** Past genomes kept as spores. */
 const MOST_PAST = 200
 
@@ -80,7 +86,7 @@ export class Habitat {
   rules: Rules
   births = 0
   eaten = 0
-  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0 }
+  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0, swept: 0 }
   /** Where recent strikes landed, for drawing. */
   scars: { pos: Vec3; time: number }[] = []
   /** Genomes from this habitat's past, a random sample of all that ever lived here. */
@@ -118,6 +124,22 @@ export class Habitat {
     return temp + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
   }
 
+  /** Speed at which the water at a point moves, always along x. */
+  flowAt(p: Vec3): number {
+    const { current, size, weed } = this.params
+    return current * p[1] / size[1] * (weed.length && inWeed(p, weed) ? THROUGH_WEED : 1)
+  }
+
+  /** Whether something has been carried out of the habitat. */
+  sweptAway(p: Vec3): boolean { return this.params.current > 0 && p[0] >= this.params.size[0] }
+
+  /** Lets loose food drift for some seconds. */
+  carry(seconds: number): void {
+    if (!this.params.current) return
+    for (const p of this.food) p[0] += this.flowAt(p) * seconds
+    this.food = this.food.filter(p => !this.sweptAway(p))
+  }
+
   vents(): readonly Vec3[] { return this.spots.slice(0, this.params.vents) }
 
   /** Temperature at a point, vents included. */
@@ -145,7 +167,11 @@ export class Habitat {
   /** Where the next piece of food appears. */
   private source(): Vec3 {
     const vents = this.vents()
-    if (!vents.length || !this.rng.chance(VENTED)) return this.anywhere()
+    if (!vents.length || !this.rng.chance(VENTED)) {
+      const p = this.anywhere()
+      if (this.params.current && this.rng.chance(INFLOW)) p[0] *= 0.1
+      return p
+    }
     const [x, y, z] = this.rng.pick(vents), p: Vec3 = [x + SCATTER * this.rng.gauss(), y + Math.abs(1.6 * SCATTER * this.rng.gauss()), z + SCATTER * this.rng.gauss()]
     this.keepInside(p)
     return p

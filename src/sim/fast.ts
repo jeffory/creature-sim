@@ -108,6 +108,7 @@ export class FastForward {
 
   step(): void {
     const h = this.habitat, { rng, params } = h, { weed } = params
+    h.carry(1)
     h.addFood(1)
     const struck = h.storm(1)
     if (struck.size) h.creatures = h.creatures.filter(c => !struck.has(c.id))
@@ -178,6 +179,8 @@ export class FastForward {
         for (let k = 0; k < 3; k++) c.pos[k] += speed * p.drift[k] + roam * rng.gauss()
         h.keepInside(c.pos)
       }
+      c.pos[0] += h.flowAt(c.pos)
+      if (h.sweptAway(c.pos)) { h.apply(c, { death: 'swept' }); continue }
       if (weed.length && !fits(c)) outOfWeed(c.pos, weed)
       c.chewing = Math.max(0, c.chewing - c.vigour)
       const outcome = live(c, 1, h.heatAt(c.pos), effort, gained, rng, h.rules), child = h.apply(c, outcome)
@@ -254,14 +257,13 @@ export class FastForward {
         }
       }
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
-      const light = hungry ? instincts.light : 0, total = food + hunt + flee + comfort + light + 1e-6
+      const light = hungry ? instincts.light : 0, stem = params.current ? instincts.upstream : 0, total = food + hunt + flee + comfort + light + stem + 1e-6
       p.food = food / total; p.hunt = hunt / total; p.flee = flee / total
       const ease = Math.sign(unease) * comfort, warm = ease ? this.habitat.warmer(c.pos) : p.drift
-      p.drift = [ease * warm[0] / total, (ease * warm[1] + light) / total, ease * warm[2] / total]
+      p.drift = [(ease * warm[0] - stem) / total, (ease * warm[1] + light) / total, ease * warm[2] / total]
       // A hungry creature is on the move, unless its instincts are weak; a sated one stirs only to escape.
-      p.drive = hungry ? Math.min(1, total) : Math.min(1, flee)
+      p.drive = hungry ? Math.min(1, total) : Math.min(1, flee + stem)
       if (total < 1) { p.food *= p.drive; p.hunt *= p.drive; p.flee *= p.drive; p.drift = p.drift.map(v => v * p.drive) as Vec3 }
-      if (!hungry) p.flee = p.drive
     }
     return plans
   }

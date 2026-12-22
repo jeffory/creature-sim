@@ -76,6 +76,7 @@ const brief = {
   seed, alive, extinctAt: alive ? null : h.time, population: h.creatures.length, lowest,
   cells: +(2 ** avg(x => x.size)).toFixed(2), largest: Math.round(avg(x => x.largest)), variety: +avg(x => x.variety).toFixed(1),
   muscle: +avg(x => x.muscle).toFixed(3), mouths: +avg(x => x.mouths).toFixed(3), flagella: +avg(x => x.flagella).toFixed(3), flesh: +avg(x => x.flesh).toFixed(3), coat: +avg(x => x.coat).toFixed(2),
+  upstream: +(h.creatures.reduce((s, c) => s + c.genome.instincts.upstream, 0) / Math.max(1, h.creatures.length)).toFixed(2), across: Math.round(h.creatures.reduce((s, c) => s + c.pos[0], 0) / Math.max(1, h.creatures.length)), deep: Math.round(h.creatures.reduce((s, c) => s + c.pos[1], 0) / Math.max(1, h.creatures.length)),
   living: Object.fromEntries(['leaf', 'prey', 'drift'].map(k => [k, `${Math.round(100 * avg(x => x.trades[k]))}%`])),
   ...(h.params.vents ? { places: Object.fromEntries(Object.entries(places).map(([k, [n, size, warmth, coat]]) => [k, { n: Math.round(n / (seconds / 400)), cells: +(2 ** (size / n)).toFixed(1), warmth: +(warmth / n).toFixed(1), coat: +(coat / n).toFixed(2) }])) } : {}),
   deaths: Object.fromEntries(Object.entries(deaths).filter(([, v]) => v).map(([k, v]) => [k, `${Math.round(100 * v / total)}%`])),

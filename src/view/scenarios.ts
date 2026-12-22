@@ -16,6 +16,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'chaos', name: 'Chaos', about: 'A food web with seasons, blooms, lightning and extra mutations.', params: { ...LIVING, spores: 10, swallowing: true, season: 6, bloom: 0.7, strikes: 10, mutation: 1.2 } },
   { id: 'dusk', name: 'Dusk', about: 'A food web in dim, hungry water, where moving pays more than basking.', params: { ...LIVING, spores: 5, light: 0.15, foodRate: 4 } },
   { id: 'vents', name: 'Hot springs', about: 'Near-freezing water with three warm vents, where half the food rises. Life crowds around them.', params: { coldBlood: true, plants: 0.4, biting: true, temp: 3, vents: 3, foodRate: 8, spores: 5 } },
+  { id: 'river', name: 'River', about: 'A food web in moving water. Food washes in on one side, and whatever reaches the other is carried off.', params: { ...LIVING, current: 0.4, spores: 5 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
   { id: 'sunlit', name: 'Sunlit shallows', about: 'Strong light feeds leaves, and half the food is tough plants.', params: { coldBlood: true, plants: 0.5, light: 0.2 } },

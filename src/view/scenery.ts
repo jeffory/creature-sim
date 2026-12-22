@@ -13,6 +13,8 @@ const FLASH = 700, FLASH_GAP = 450
 const BOLT = 7
 /** Rocks round a vent, and motes rising from it. */
 const ROCKS = 7, MOTES = 14, PLUME_HEIGHT = 13
+/** Streaks that show a current, and how much faster than the water they are drawn, since it is slow to the eye. */
+const STREAKS = 46, HASTE = 5
 
 const mix = (stops: [number, string][]) => {
   const at = stops.map(([t, c]) => [t, new THREE.Color(c)] as const)
@@ -45,6 +47,8 @@ export class Scenery {
   private bolt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshBasicMaterial({ color: '#fffdf0', transparent: true }), BOLT)
   private rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#6b5a52' }), MOST_VENTS * ROCKS)
   private motes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#fff1d6', transparent: true, opacity: 0.8, depthWrite: false }), MOST_VENTS * MOTES)
+  private streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }), STREAKS)
+  private current = 0
   private vents: readonly Vec3[] = []
   private size: Vec3
   private planted = ''
@@ -66,10 +70,10 @@ export class Scenery {
     for (const m of [water, edges, this.glow]) m.position.set(w / 2, h / 2, d / 2)
     const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
     base.position.set(w / 2, FLOOR - 0.9, d / 2)
-    for (const m of [this.tufts, this.stalks, this.weed, this.bolt, this.rocks, this.motes]) { m.count = 0; m.frustumCulled = false }
+    for (const m of [this.tufts, this.stalks, this.weed, this.bolt, this.rocks, this.motes, this.streaks]) { m.count = 0; m.frustumCulled = false }
     this.tufts.setColorAt(0, SOFT)
     this.blast.visible = false
-    this.group.add(water, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes)
+    this.group.add(water, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
@@ -81,6 +85,7 @@ export class Scenery {
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
     this.plant(f.plants)
     const planted = JSON.stringify(f.weed)
+    if (f.current !== this.current) { this.current = f.current; this.streaks.count = f.current ? STREAKS : 0; this.flow(0) }
     if (f.vents.length !== this.vents.length || f.vents.some((v, i) => v[0] !== this.vents[i][0])) this.open(f.vents)
     if (planted !== this.planted) { this.planted = planted; this.sow(f.weed) }
     const keys = f.scars.map(s => `${s.time} ${s.pos}`), fresh = this.seen ? keys.findLastIndex(k => !this.seen!.has(k)) : -1
@@ -129,6 +134,18 @@ export class Scenery {
     this.motes.instanceMatrix.needsUpdate = true
   }
 
+  /** Streaks run with the current, longer and faster towards the surface. */
+  private flow(now: number): void {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), [w, h, d] = this.size
+    for (let i = 0; i < this.streaks.count; i++) {
+      const up = (i + 0.5) / STREAKS, speed = this.current * up, x = (quirk(i, 1) * w + speed * HASTE * now / 1000) % w
+      // They fade in and out by width, so that none pops up at the edges.
+      const long = (0.6 + 5 * speed) * Math.min(1, x / 4, (w - x) / 4)
+      this.streaks.setMatrixAt(i, m.compose(new THREE.Vector3(x, up * h, quirk(1, i) * d), q, new THREE.Vector3(Math.max(0.01, long), 1, 1)))
+    }
+    this.streaks.instanceMatrix.needsUpdate = true
+  }
+
   private sow(weed: Weed[]): void {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), axis = new THREE.Vector3()
     let n = 0
@@ -163,6 +180,7 @@ export class Scenery {
   /** Moves what rises from vents, and fades the last flash. */
   animate(now: number): void {
     if (this.vents.length && !this.calm.matches) this.rise(now)
+    if (this.current && !this.calm.matches) this.flow(now)
     const t = (now - this.flashAt) / FLASH, on = t < 1
     this.blast.visible = this.bolt.visible = on
     if (!on) return

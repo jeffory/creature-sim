@@ -57,7 +57,7 @@ test('chilled creatures that seek comfort gather round a vent, in both speeds', 
     const h = water({ vents: 1, ventHeat: 18, temp: 4, foodRate: 0 }), [x, , z] = h.vents()[0], side = x > 20 ? -9 : 9
     h.food = []
     h.rules = { ...h.rules, mortal: false, fertile: false }
-    const g = { ...ancestor(), instincts: { food: 0, comfort, hunt: 0, flee: 0, restraint: 0, light: 0 } }
+    const g = { ...ancestor(), instincts: { food: 0, comfort, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0 } }
     for (let i = 0; i < 12; i++) h.creatures.push(born(i + 1, g, 12, [x + side, 2, z]))
     const l = live ? new Live(h) : null, f = new FastForward(h, new AbilityCache())
     for (let t = 0; t < 60; t++) { for (const c of h.creatures) c.energy = 8; if (l) l.run(1); else f.step() }
