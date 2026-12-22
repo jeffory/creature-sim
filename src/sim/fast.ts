@@ -123,6 +123,7 @@ export class FastForward {
       if (!p.can.sound) { h.apply(c, { death: 'unsound' }); continue }
       const effort = { thrust: p.can.thrustPower * p.drive, muscle: p.can.musclePower * p.drive }
       let gained = (meals.get(c) ?? 0) + sun.get(c)!
+      c.sunned += sun.get(c)!; c.hunted += meals.get(c) ?? 0
       if (p.food > 0) {
         const { food, plants, volume } = p.zone, strength = pull(c)
         let edible = plants.length ? count(plants, x => x.tough <= strength) : 0

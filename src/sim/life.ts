@@ -35,6 +35,9 @@ export class Creature {
   /** Energy eaten, and spent on living, so far. */
   eaten = 0
   spent = 0
+  /** How much of what it ate came from light, and from other creatures. */
+  sunned = 0
+  hunted = 0
   /** Recent share of spending that went on keeping warm. */
   chill = 0
   /** Seconds until it can swallow again. */

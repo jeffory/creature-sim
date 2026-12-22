@@ -123,11 +123,11 @@ export class Live {
     }
     if (aim(a.swimmer, spot, way) >= REACH) return
     if (h.params.swallowing && canSwallow(c, o)) {
-      a.eaten += meal(o); c.chewing = c.chewTime() * o.form.cells
+      a.eaten += meal(o); c.hunted += meal(o); c.chewing = c.chewTime() * o.form.cells
       prey.gone = true
     } else if (h.params.biting) {
       const mine = c.form.cells, { gained, killed, cells } = bite(c, o, h.rng)
-      a.eaten += gained; c.chewing = c.chewTime() * MOUTHFUL * Math.max(1, cells)
+      a.eaten += gained; c.hunted += gained; c.chewing = c.chewTime() * MOUTHFUL * Math.max(1, cells)
       if (killed) prey.gone = true
       else if (cells) this.reshape(prey)
       if (c.form.cells !== mine) this.reshape(a)
@@ -212,7 +212,7 @@ export class Live {
     const struck = h.storm(dt), sun = h.sunlight(h.creatures)
     for (const [i, a] of this.actors.entries()) {
       if (struck.has(a.creature.id)) { a.swimmer.remove(); continue }
-      a.eaten += sun[i] * dt
+      a.eaten += sun[i] * dt; a.creature.sunned += sun[i] * dt
       this.outlive(a, dt, survivors, newborn)
     }
     this.actors = survivors

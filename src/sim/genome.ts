@@ -59,6 +59,8 @@ export interface Genome {
 const MAX_GENES = 24
 const MAX_SIDE = 4
 const SCENT_DRIFT = 0.05
+/** Changes to behaviour per change to the body. */
+const BEHAVIOUR = 0.8
 
 export function ancestor(): Genome {
   return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0.3, flee: 0.3, restraint: 0.5, light: 0 }, scent: [0, 0, 0], gape: 0, warmth: 30, hatch: 1, invest: 12 }
@@ -128,21 +130,23 @@ export function prune(g: Genome): Genome {
 export function mutate(parent: Genome, rng: Rng, rate: number): Genome {
   const g = structuredClone(parent)
   g.scent = g.scent.map(s => s + SCENT_DRIFT * rng.gauss()) as Genome['scent']
+  // Behaviour changes more readily than bodies, and in either direction.
+  for (let n = rng.poisson(BEHAVIOUR * rate); n > 0; n--) {
+    const k = rng.pick(['food', 'comfort', 'hunt', 'flee', 'restraint', 'light', 'gape', 'warmth'] as const)
+    if (k === 'gape') g.gape = clamp(g.gape + 0.2 * rng.gauss(), 0, 1)
+    else if (k === 'warmth') g.warmth = clamp(g.warmth + 4 * rng.gauss(), 10, 40)
+    else g.instincts[k] = clamp(g.instincts[k] + 0.4 * rng.gauss(), 0, k === 'restraint' ? 1 : 3)
+  }
   for (let n = rng.poisson(rate); n > 0; n--) {
     const roll = rng.next()
-    if (roll < 0.2) {
-      const k = rng.pick(['food', 'comfort', 'hunt', 'flee', 'restraint', 'light', 'gape', 'warmth'] as const)
-      if (k === 'gape') g.gape = clamp(g.gape + 0.2 * rng.gauss(), 0, 1)
-      else if (k === 'warmth') g.warmth = clamp(g.warmth + 4 * rng.gauss(), 10, 40)
-      else g.instincts[k] = clamp(g.instincts[k] + 0.2 * rng.gauss(), 0, k === 'restraint' ? 1 : 3)
-    } else if (roll < 0.3) {
+    if (roll < 0.12) {
       if (rng.chance(0.5)) g.invest = clamp(g.invest * Math.exp(0.2 * rng.gauss()), 4, 200)
       else g.hatch = clamp(g.hatch + (rng.chance(0.5) ? 1 : -1) * Math.ceil(0.25 * g.hatch), 1, 200)
-    } else if (roll < 0.5 || g.genes.length === 0) {
+    } else if (roll < 0.36 || g.genes.length === 0) {
       if (g.genes.length < MAX_GENES) g.genes.push(randomGene(rng, g.genes.length))
-    } else if (roll < 0.62) {
+    } else if (roll < 0.5) {
       removeGene(g.genes, rng.int(g.genes.length))
-    } else if (roll < 0.68) {
+    } else if (roll < 0.57) {
       if (g.genes.length < MAX_GENES) {
         const copy = structuredClone(rng.pick(g.genes))
         copy.dir = rng.int(6)

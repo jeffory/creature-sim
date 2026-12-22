@@ -9,6 +9,7 @@ import { ancestor } from '../src/sim/genome.ts'
 import type { Body } from '../src/sim/growth.ts'
 import { Habitat, TANK } from '../src/sim/habitat.ts'
 import { Rng } from '../src/sim/rng.ts'
+import type { Creature } from '../src/sim/life.ts'
 import { bodyTraits, mean, type Traits } from '../src/sim/stats.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
@@ -33,7 +34,15 @@ function variety(bodies: Body[]): number {
   return Math.exp(-[...n.values()].reduce((s, v) => s + v / bodies.length * Math.log(v / bodies.length), 0))
 }
 
-const history: (Traits & { time: number; population: number; variety: number; largest: number })[] = []
+/** How creatures make their living, by where most of their energy came from. */
+function trades(cs: Creature[]): Record<string, number> {
+  const n: Record<string, number> = { leaf: 0, prey: 0, drift: 0 }
+  for (const c of cs) if (c.eaten > 5) n[c.sunned > 0.5 * c.eaten ? 'leaf' : c.hunted > 0.5 * c.eaten ? 'prey' : 'drift']++
+  const total = Math.max(1, Object.values(n).reduce((a, b) => a + b, 0))
+  return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v / total]))
+}
+
+const history: (Traits & { time: number; population: number; variety: number; largest: number; trades: Record<string, number> })[] = []
 let late = { ...h.deaths }, lowest = Infinity
 for (let t = 1; t <= seconds && h.creatures.length; t++) {
   f.step()
@@ -41,7 +50,7 @@ for (let t = 1; t <= seconds && h.creatures.length; t++) {
   if (t === Math.floor(seconds * 0.75)) late = { ...h.deaths }
   if (t % 100 === 0 && h.creatures.length) {
     const bodies = h.creatures.map(c => c.body)
-    history.push({ time: t, population: bodies.length, variety: variety(bodies), largest: Math.max(...bodies.map(b => b.cells.length)), ...mean(bodies.map(bodyTraits)) })
+    history.push({ time: t, population: bodies.length, variety: variety(bodies), trades: trades(h.creatures), largest: Math.max(...bodies.map(b => b.cells.length)), ...mean(bodies.map(bodyTraits)) })
   }
 }
 const last = history.filter(x => x.time > seconds * 0.75), alive = h.creatures.length > 0
@@ -56,6 +65,7 @@ const brief = {
   seed, alive, extinctAt: alive ? null : h.time, population: h.creatures.length, lowest,
   cells: +(2 ** avg(x => x.size)).toFixed(2), largest: Math.round(avg(x => x.largest)), variety: +avg(x => x.variety).toFixed(1),
   muscle: +avg(x => x.muscle).toFixed(3), mouths: +avg(x => x.mouths).toFixed(3), flagella: +avg(x => x.flagella).toFixed(3), flesh: +avg(x => x.flesh).toFixed(3), coat: +avg(x => x.coat).toFixed(2),
+  living: Object.fromEntries(['leaf', 'prey', 'drift'].map(k => [k, `${Math.round(100 * avg(x => x.trades[k]))}%`])),
   deaths: Object.fromEntries(Object.entries(deaths).filter(([, v]) => v).map(([k, v]) => [k, `${Math.round(100 * v / total)}%`])),
 }
 if (out) writeFileSync(out, JSON.stringify({ ...brief, settings: process.argv[5], history, bodies: [...common.values()].sort((a, b) => b.n - a.n).slice(0, 6) }))

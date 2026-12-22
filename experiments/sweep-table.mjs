@@ -8,5 +8,5 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.txt'))) {
 const med = xs => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN }
 console.table(Object.fromEntries(Object.entries(groups).map(([k, rs]) => {
   const ok = rs.filter(r => r.alive), m = key => med(ok.map(r => r[key]))
-  return [k, { runs: rs.length, extinct: rs.length - ok.length, lowest: Math.min(...rs.map(r => r.lowest ?? 0)), pop: m('population'), cells: m('cells'), range: ok.length ? `${Math.min(...ok.map(r => r.cells))}-${Math.max(...ok.map(r => r.cells))}` : '', largest: m('largest'), variety: m('variety'), muscle: m('muscle'), mouths: m('mouths'), flagella: m('flagella'), flesh: m('flesh'), coat: m('coat') }]
+  return [k, { runs: rs.length, extinct: rs.length - ok.length, lowest: Math.min(...rs.map(r => r.lowest ?? 0)), pop: m('population'), cells: m('cells'), range: ok.length ? `${Math.min(...ok.map(r => r.cells))}-${Math.max(...ok.map(r => r.cells))}` : '', largest: m('largest'), variety: m('variety'), 'leaf/prey/drift': ok.length ? ['leaf', 'prey', 'drift'].map(k => med(ok.map(r => parseInt(r.living[k])))).join('/') : '', muscle: m('muscle'), mouths: m('mouths'), flagella: m('flagella'), flesh: m('flesh'), coat: m('coat') }]
 })))
