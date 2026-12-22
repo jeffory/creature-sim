@@ -13,6 +13,8 @@ const COURSE = 6
 
 /** What a body design can do, as measured by a trial. */
 export interface Ability {
+  /** False if the physics cannot simulate this body honestly. */
+  sound: boolean
   /** Speed at which it closes on scattered food, including time spent turning. */
   speed: number
   /** Work per second at full effort: by core and flagella, and by muscle. */
@@ -22,7 +24,7 @@ export interface Ability {
   power: number
 }
 
-const CANNOT: Ability = { speed: 0, thrustPower: 0, musclePower: 0, power: 0 }
+const CANNOT: Ability = { sound: true, speed: 0, thrustPower: 0, musclePower: 0, power: 0 }
 
 /** Direction from the nearest mouth to the food, and the distance between them. */
 export function aim(s: Swimmer, food: Vec3, out: Vec3): number {
@@ -62,9 +64,9 @@ export function runTrial(body: Body): Ability {
   }
   covered += Math.max(0, start - distance)
   world.free()
-  if (!ok) return CANNOT
+  if (!ok) return { ...CANNOT, sound: false }
   const muscle = s.muscleWork / SECONDS, total = s.work / SECONDS
-  return { speed: covered / SECONDS, thrustPower: total - muscle, musclePower: muscle, power: total }
+  return { sound: true, speed: covered / SECONDS, thrustPower: total - muscle, musclePower: muscle, power: total }
 }
 
 /** Remembers the abilities of every body design seen, so each is tried once. */

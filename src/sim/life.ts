@@ -1,0 +1,99 @@
+import { type Genome, mutate } from './genome.ts'
+import { type Body, grow, type Vec3 } from './growth.ts'
+import { type Physique, physique } from './physique.ts'
+import type { Rng } from './rng.ts'
+import { TISSUES } from './tissue.ts'
+
+/** Energy per unit of work. Whipping flagella is far less efficient than swimming with muscle. */
+const THRUST_COST = 0.01, MUSCLE_COST = 0.0005
+/** Heat lost per bare face per degree, and heat held per cell per degree. */
+const LEAK = 0.002, HEAT_CAPACITY = 0.03
+/** Creatures burn energy to keep to this temperature, and suffer above `HOT`. */
+export const BODY_TEMP = 35, UNEASY = 41
+const HOT = 44, NUMB = 15
+const MUTATION_RATE = 0.7
+
+export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound'
+export interface Effort { thrust: number; muscle: number }
+
+export class Creature {
+  readonly id: number
+  readonly genome: Genome
+  readonly body: Body
+  /** The body as grown so far. */
+  form: Physique
+  energy: number
+  temp = BODY_TEMP
+  age = 0
+  adult = false
+  generation = 0
+  parent = 0
+  children = 0
+  eaten = 0
+  /** Recent share of spending that went on keeping warm. */
+  chill = 0
+  /** Seconds until it can swallow again. */
+  chewing = 0
+  pos: Vec3
+
+  constructor(id: number, genome: Genome, energy: number, pos: Vec3) {
+    this.id = id
+    this.genome = genome
+    this.body = grow(genome)
+    this.form = physique(this.body, 1)
+    this.energy = energy
+    this.pos = pos
+    this.adult = this.body.cells.length === 1
+  }
+
+  growCell(): void {
+    this.form = physique(this.body, this.form.cells + 1)
+    this.adult = this.form.cells === this.body.cells.length
+  }
+
+  /** Pull towards warmer (+) or cooler (-) water. */
+  unease(): number { return this.temp > UNEASY ? -(this.temp - UNEASY) / 3 : this.chill }
+  sated(): boolean { return this.energy > 0.92 * this.form.store }
+  /** Seconds to swallow one piece of food. Mouths are quicker than a bare core. */
+  chewTime(): number { return 1 / this.form.mouths.reduce((sum, m) => sum + (m.core ? 0.4 : 0.8), 0) }
+}
+
+export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
+
+export interface Outcome { death?: Death; offspring?: Genome; grew?: boolean }
+
+/** The rules of life, shared by live time and fast-forward. `water` is the temperature around the creature. */
+export function live(
+  c: Creature, dt: number, water: number, effort: Effort, eaten: number, rng: Rng,
+  rules = { mortal: true, fertile: true },
+): Outcome {
+  const { form } = c, out: Outcome = {}
+  const running = form.upkeep + effort.thrust * THRUST_COST + effort.muscle * MUSCLE_COST
+  const leak = Math.max(1e-6, LEAK * form.conductance), capacity = HEAT_CAPACITY * form.cells
+  const heating = Math.min(0.4 + 0.1 * form.cells,
+    Math.max(0, leak * (BODY_TEMP - water) - running + capacity * (BODY_TEMP - c.temp) * 0.3))
+  const settle = water + (running + heating) / leak
+  c.temp += (settle - c.temp) * (1 - Math.exp(-leak * dt / capacity))
+  c.chill += (heating / (running + heating) - c.chill) * (1 - Math.exp(-dt / 15))
+  c.energy = Math.min(form.store, c.energy + eaten - (running + heating) * dt)
+  c.eaten += eaten
+  c.age += dt
+
+  if (rules.mortal) {
+    if (c.energy <= 0) { out.death = c.chill > 0.35 ? 'froze' : 'starved'; return out }
+    if (rng.chance(1 - Math.exp(-Math.max(0, c.temp - HOT) * 0.05 * dt))) { out.death = 'overheated'; return out }
+    if (rng.chance(1 - Math.exp(-Math.max(0, NUMB - c.temp) * 0.05 * dt))) { out.death = 'froze'; return out }
+    // Bigger bodies age more slowly, as they do in nature.
+    const ageing = 0.001 + 0.0005 * Math.exp(c.age / (40 * form.cells ** 0.25))
+    if (rng.chance(1 - Math.exp(-ageing * dt))) { out.death = 'old age'; return out }
+  }
+
+  if (!c.adult) {
+    const cost = TISSUES[c.body.cells[form.cells].tissue].build
+    if (c.energy > cost + 8) { c.energy -= cost; c.growCell(); out.grew = true }
+  } else if (rules.fertile) {
+    const cost = c.genome.invest + TISSUES.core.build
+    if (c.energy > cost + 5) { c.energy -= cost; c.children++; out.offspring = mutate(c.genome, rng, MUTATION_RATE) }
+  }
+  return out
+}
