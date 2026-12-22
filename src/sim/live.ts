@@ -100,7 +100,7 @@ export class Live {
       c.chewing -= dt
       const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
       a.work = s.work; a.muscle = s.muscleWork
-      const outcome = live(c, dt, h.waterAt(at[1]), { thrust, muscle }, a.eaten, h.rng)
+      const outcome = live(c, dt, h.waterAt(at[1]), { thrust, muscle }, a.eaten, h.rng, h.rules)
       a.eaten = 0
       const child = h.apply(c, outcome)
       if (child) newborn.push(child)

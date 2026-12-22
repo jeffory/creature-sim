@@ -29,7 +29,9 @@ export class Creature {
   generation = 0
   parent = 0
   children = 0
+  /** Energy eaten, and spent on living, so far. */
   eaten = 0
+  spent = 0
   /** Recent share of spending that went on keeping warm. */
   chill = 0
   /** Seconds until it can swallow again. */
@@ -60,12 +62,16 @@ export class Creature {
 
 export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
 
+/** Whether creatures can die and breed. Studies of single bodies switch both off. */
+export interface Rules { mortal: boolean; fertile: boolean }
+export const NATURE: Rules = { mortal: true, fertile: true }
+
 export interface Outcome { death?: Death; offspring?: Genome; grew?: boolean }
 
 /** The rules of life, shared by live time and fast-forward. `water` is the temperature around the creature. */
 export function live(
   c: Creature, dt: number, water: number, effort: Effort, eaten: number, rng: Rng,
-  rules = { mortal: true, fertile: true },
+  rules: Rules = NATURE,
 ): Outcome {
   const { form } = c, out: Outcome = {}
   const running = form.upkeep + effort.thrust * THRUST_COST + effort.muscle * MUSCLE_COST
@@ -77,6 +83,7 @@ export function live(
   c.chill += (heating / (running + heating) - c.chill) * (1 - Math.exp(-dt / 15))
   c.energy = Math.min(form.store, c.energy + eaten - (running + heating) * dt)
   c.eaten += eaten
+  c.spent += (running + heating) * dt
   c.age += dt
 
   if (rules.mortal) {

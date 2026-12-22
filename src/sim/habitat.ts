@@ -1,6 +1,6 @@
 import { ancestor, type Genome } from './genome.ts'
 import type { Vec3 } from './growth.ts'
-import { type Creature, type Death, type Outcome, born } from './life.ts'
+import { type Creature, type Death, NATURE, type Outcome, type Rules, born } from './life.ts'
 import { Rng } from './rng.ts'
 
 export interface HabitatParams {
@@ -29,6 +29,7 @@ export class Habitat {
   creatures: Creature[] = []
   food: Vec3[] = []
   time = 0
+  rules: Rules = NATURE
   births = 0
   eaten = 0
   deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0 }

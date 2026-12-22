@@ -6,6 +6,8 @@ import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
 
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
 const NEAREST = 0.554
+/** How much further creatures travel per meal because rivals chase the same food; matched to live runs. */
+const RIVALRY = 1.8
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
@@ -56,7 +58,7 @@ export class FastForward {
         c.pos[2] += can.speed * towardsFood * 0.7 * rng.gauss()
         h.keepInside(c.pos)
       }
-      const outcome = live(c, 1, h.waterAt(c.pos[1]), effort, eaten, rng), child = h.apply(c, outcome)
+      const outcome = live(c, 1, h.waterAt(c.pos[1]), effort, eaten, rng, h.rules), child = h.apply(c, outcome)
       if (!outcome.death) survivors.push(c)
       if (child) survivors.push(child)
     }
@@ -68,7 +70,7 @@ export class FastForward {
   private feedingRate(c: Creature, speed: number, density: number): number {
     if (speed < 1e-3 || density <= 0) return 0
     const sensed = 1 - Math.exp(-density * (4 / 3) * Math.PI * SENSE ** 3)
-    const travel = Math.max(0.5, NEAREST * density ** (-1 / 3) - REACH) / speed
+    const travel = Math.max(0.5, RIVALRY * NEAREST * density ** (-1 / 3) - REACH) / speed
     // With nothing in range, it wanders until something is.
     const search = 1 / (density * Math.PI * SENSE ** 2 * speed)
     return 1 / (travel + (1 - sensed) * search + c.chewTime())

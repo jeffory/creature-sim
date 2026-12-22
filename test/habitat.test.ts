@@ -46,6 +46,18 @@ test('a habitat can switch between live and fast-forward and keep its creatures'
   expect(h.creatures.length).toBeGreaterThan(0)
 })
 
+test('births and deaths can be switched off to study bodies on their own', () => {
+  for (const mode of ['live', 'fast']) {
+    const h = new Habitat(small, 8)
+    h.rules = { mortal: false, fertile: false }
+    const ids = h.creatures.map(c => c.id)
+    if (mode === 'live') { const l = new Live(h); l.run(60); l.dispose() }
+    else { const f = new FastForward(h, new AbilityCache()); for (let t = 0; t < 60; t++) f.step() }
+    expect(h.creatures.map(c => c.id)).toEqual(ids)
+    expect(h.creatures[0].spent).toBeGreaterThan(5)
+  }
+})
+
 test('creatures and food stay inside the tank', () => {
   const h = new Habitat(small, 7), l = new Live(h)
   l.run(30); l.dispose()
