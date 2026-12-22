@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 rm -rf "results/sweep-living-$1"
 ./experiments/sweep.sh "living-$1" "$1" 20 4000 20 <<'S'
 plain {}
-living {"coldBlood":true,"light":0.2,"plants":0.5,"biting":true}
+living {"coldBlood":true,"light":0.3,"plants":0.5,"biting":true}
 S
 node - "results/sweep-living-$1" <<'J'
 const fs = require('fs'), dir = process.argv[2], load = k => fs.readdirSync(dir).filter(f => f.startsWith(k) && f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(`${dir}/${f}`)))

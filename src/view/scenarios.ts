@@ -9,12 +9,12 @@ import { plantWeed } from '../sim/weed.ts'
 export interface Scenario { id: string; name: string; about: string; params: Partial<HabitatParams>; weed?: number }
 
 /** What it takes for bodies to grow large and make a living in different ways. */
-const LIVING: Partial<HabitatParams> = { coldBlood: true, light: 0.2, plants: 0.5, biting: true }
+const LIVING: Partial<HabitatParams> = { coldBlood: true, light: 0.3, plants: 0.5, biting: true }
 
 export const SCENARIOS: readonly Scenario[] = [
   { id: 'web', name: 'Food web', about: 'Light feeds leaves, and creatures may hunt each other. Grazers and hunters have to evolve.', params: { ...LIVING, spores: 5 } },
   { id: 'chaos', name: 'Chaos', about: 'A food web with seasons, blooms, lightning and extra mutations.', params: { ...LIVING, spores: 10, swallowing: true, season: 6, bloom: 0.7, strikes: 10, mutation: 1.2 } },
-  { id: 'dusk', name: 'Dusk', about: 'A food web in dim, hungry water, where moving pays more than basking.', params: { ...LIVING, spores: 5, light: 0.12, foodRate: 4 } },
+  { id: 'dusk', name: 'Dusk', about: 'A food web in dim, hungry water, where moving pays more than basking.', params: { ...LIVING, spores: 5, light: 0.15, foodRate: 4 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
   { id: 'sunlit', name: 'Sunlit shallows', about: 'Strong light feeds leaves, and half the food is tough plants.', params: { coldBlood: true, plants: 0.5, light: 0.2 } },

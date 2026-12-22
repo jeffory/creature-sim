@@ -117,3 +117,12 @@ test('slow living delays old age', () => {
   }
   expect(span(16)).toBeGreaterThan(1.3 * span(35))
 })
+
+test('where cold blood is possible, an active ancestor near a warm surface gets no hotter than it would without', () => {
+  const heat = (coldBlood: boolean) => {
+    const c = born(1, ancestor(), 20, [0, 0, 0]), rng = new Rng(1)
+    for (let t = 0; t < 200; t++) { c.energy = 20; live(c, 1, 20, { thrust: 0.5, muscle: 0 }, 0, rng, { mortal: false, fertile: false, coldBlood }) }
+    return c.temp
+  }
+  expect(heat(true)).toBeLessThanOrEqual(heat(false) + 0.01)
+})

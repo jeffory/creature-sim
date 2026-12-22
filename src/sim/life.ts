@@ -99,8 +99,8 @@ export function live(
   rules: Rules = NATURE,
 ): Outcome {
   const { form } = c, out: Outcome = {}
-  // Living slows by half for every ten degrees of body heat lost.
-  c.vigour = rules.coldBlood ? Math.min(1.2, Math.max(0.1, 2 ** ((c.temp - BODY_TEMP) / 10))) : 1
+  // Living slows by half for every ten degrees of body heat lost. It never quickens, or heat would feed on itself.
+  c.vigour = rules.coldBlood ? Math.min(1, Math.max(0.1, 2 ** ((c.temp - BODY_TEMP) / 10))) : 1
   const target = rules.coldBlood ? c.genome.warmth : BODY_TEMP
   const running = form.upkeep * c.vigour + effort.thrust * THRUST_COST + effort.muscle * MUSCLE_COST
   const leak = Math.max(1e-6, LEAK * form.conductance), capacity = HEAT_CAPACITY * form.cells
