@@ -279,3 +279,16 @@ A save (`src/sim/save.ts`) is plain data: the settings, the food, every creature
 ## Introductions
 
 The player can send a creature to the other habitat, alone or with up to nine of its nearest relatives by scent. They keep their age, energy and wounds, and arrive close together at a random spot. Every creature carries a mark of the introduction its line came by, or none for natives, and passes it to its young. The mark only serves the story and the panel: no rule of life may read it. A spore of a newcomer's descendant hatches unmarked, so the share shown can be slightly low where spores are on.
+
+### Are creatures suited to the water they evolved in?
+
+`experiments/transplant.sh`, seeds 2701–2708, an exploration rather than a formal test. Eight populations evolved for 2,000 seconds in each of four waters. Then ten adults from each kind of water took the places of ten natives in another population, and their line was followed for 600 seconds. Same-water newcomers came from a different population, so they were strangers too. Each cell shows the newcomers' median share at the end, and in how many of eight runs their line died out.
+
+| Moved into | From Warm | From Cold | From Shoals | From Reef | Share at the start |
+|---|---|---|---|---|---|
+| Warm | **18%**, 2 | 4%, 3 | 0%, 5 | 0%, 8 | 16% |
+| Cold | 0%, 7 | **31%**, 1 | 0%, 6 | 0%, 8 | 17% |
+| Shoals | 1%, 4 | 0%, 8 | **1%**, 4 | 0%, 8 | 15% |
+| Reef | 0%, 8 | 0%, 8 | 0%, 6 | **3%**, 1 | 6% |
+
+Newcomers from the same kind of water did better than outsiders in 67 of 96 comparisons, worse in 6 and level in 23, mostly where both had died out. So populations do become suited to their own water. Shoals is the weak case: creatures from Warm did as well there as creatures from other Shoals. Part of the handicap for Reef creatures may be that Reef allows cold blood and the other three do not.
