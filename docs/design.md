@@ -292,3 +292,17 @@ The player can send a creature to the other habitat, alone or with up to nine of
 | Reef | 0%, 8 | 0%, 8 | 0%, 6 | **3%**, 1 | 6% |
 
 Newcomers from the same kind of water did better than outsiders in 67 of 96 comparisons, worse in 6 and level in 23, mostly where both had died out. So populations do become suited to their own water. Shoals is the weak case: creatures from Warm did as well there as creatures from other Shoals. Part of the handicap for Reef creatures may be that Reef allows cold blood and the other three do not.
+
+## Second review
+
+A second reviewer found eleven faults in darters, saving, stories and introductions, all since fixed. One touched results: in fast-forward, creatures that split their effort between food and something else, such as light, still ran down darters at full speed. Everything about darters above was measured with that fault, so it was repeated without it.
+
+| Repeat on fresh seeds | Result |
+|---|---|
+| Darters, formal test, 2801–2820 | **Passed**: swimmers evolved in 16 of 20 pairs, none died out; 42% flagella against 8% |
+| Darters alone, fast-forward against live, five bodies, 2851–2853 | 0.65 to 0.92 of live |
+| Reef, exploration, eight seeds, 2821–2828 | 15% living on others, 9.1 kinds of body, never fewer than 43 alive |
+
+The transplant test was not repeated.
+
+Live now tries out new bodies one at a time, five a second at most, and a creature ignores darters until its own speed is known.
