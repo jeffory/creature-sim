@@ -111,8 +111,32 @@ Measured 2026-12-22 on the development laptop, with 20 warm/cold pairs from the 
 | Seeds 501–520, after fixing hunters chasing prey they could not sense | 5 of 20 | 10 of 20 |
 
 - Swallowing does push size up: every surviving population grew, by 1.3 to 4.2 times, and single lineages reached 16 cells in earlier exploration.
-- It is not stable. Populations collapse to a handful of creatures that then die out even when food is plentiful. The cause is not established; the sensing flaw was a real bug but fixing it did not help.
+- It is not stable. Populations collapse to a handful of creatures that then die out even when food is plentiful. The sensing flaw was a real bug but fixing it did not help; the cause is below.
 - Swallowing is therefore off by default and is not in the viewer.
+
+### Why populations collapse
+
+Ten collapses were caught as they fell to 30 creatures, and each was continued four times for up to 1,200 seconds with one thing changed. Recovered means back above 90 creatures.
+
+| Change | Died out | Recovered |
+|---|---|---|
+| None | 10 of 40 | 10 of 40 |
+| No swallowing | 0 | 40 |
+| Young cannot be swallowed | 0 | 34 |
+| A creature's own young cannot be swallowed by it | 8 | 5 |
+| 20 single cells added | 3 | 4 |
+| No mutation | 2 | 13 |
+| No fleeing | 10 | 2 |
+
+Creatures eat each other's newborns faster than they can be replaced; in most of the collapses the young were the majority of those eaten. The bigger bodies live perfectly well on food alone, so neither they nor the loss of small types is to blame. A likely reason nothing stops it is that hunters also live on drifting food, so they do not decline when prey runs short; that part is not tested.
+
+### Weed
+
+Weed shelters creatures small enough to fit between its stems, which includes every newborn, and keeps the food inside it from bigger ones. Settings were chosen on used seeds, then fixed: gaps one cell wide, 35% of the floor. Formal run, seeds 701–720, same criteria, weed in both halves of each pair:
+
+- **Survival passed:** 0 of 20 died out, against 10 of 20 without weed. It is not entirely safe: two populations fell to 2 or 3 creatures at some point, and three ended with 14 to 21 creatures.
+- **Size failed:** 4 of 20 doubled. Every population still grew, by 1.4 to 2.5 times.
+- In exploration, less weed with wider gaps gave bigger bodies but more extinctions. Shelter alone trades one for the other.
 
 ## First prototype
 

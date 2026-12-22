@@ -38,6 +38,14 @@ _Avoid_: Mood, personality, behaviour
 An inherited tendency to respond to something sensed, such as approaching food or fleeing larger creatures.
 _Avoid_: AI, brain, behaviour
 
+**Restraint**:
+The inherited reluctance of a creature to swallow others that smell related to it. It is a tendency, not a ban on cannibalism.
+_Avoid_: Loyalty, friendliness
+
+**Scent**:
+An inherited mark that drifts slightly at each birth, so close relatives smell alike. It does nothing else.
+_Avoid_: Smell of food, team, tribe
+
 **Rhythm**:
 The inherited speed, strength and timing with which a joint's muscles move. Instinct sets where a creature goes; rhythm sets how.
 _Avoid_: Gait (the visible result), animation
@@ -70,6 +78,10 @@ _Avoid_: Save, archive, graveyard
 Simple plant-like food that grows from light and nutrients and does not evolve. A creature that absorbs light is still a creature, not flora.
 _Avoid_: Plant, vegetation
 
+**Swallowing**:
+Eating another living creature whole, possible only when it is clearly smaller.
+_Avoid_: Attack, bite, combat
+
 ### World
 
 **Habitat**:
@@ -83,6 +95,10 @@ _Avoid_: Challenge, difficulty
 **Hazard**:
 A pressure that directly damages creatures.
 _Avoid_: Disaster, attack
+
+**Weed**:
+Clumps rooted in a habitat that only the smallest creatures can enter, sheltering them and the food inside. It is scenery, neither eaten nor evolving.
+_Avoid_: Flora (which is food), plant, cover
 
 ### Time
 
