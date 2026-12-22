@@ -1,0 +1,8 @@
+[
+  {"parent":0,"dir":2,"size":[1,2,2],"tissue":"flesh","repeat":1,"mirror":false,"shift":[0,0],"joint":{"axis":1,"freq":1.2619568692985923,"amp":0.9008761771023275,"phase":1.797216903629324}},
+  {"parent":0,"dir":1,"size":[2,2,3],"tissue":"mouth","repeat":1,"mirror":true,"shift":[0,0],"joint":{"axis":0,"freq":1.5674795268292578,"amp":0.767767468166754,"phase":3.265393256420251}},
+  {"parent":0,"dir":3,"size":[2,2,3],"tissue":"mouth","repeat":1,"mirror":false,"shift":[0,0],"joint":{"axis":0,"freq":1.5674795268292578,"amp":0.767767468166754,"phase":3.265393256420251}},
+  {"parent":0,"dir":4,"size":[2,2,3],"tissue":"mouth","repeat":2,"mirror":true,"shift":[0,0],"joint":{"axis":0,"freq":1.5674795268292578,"amp":0.767767468166754,"phase":3.265393256420251}},
+  {"parent":1,"dir":4,"size":[1,2,2],"tissue":"flesh","repeat":1,"mirror":false,"shift":[0,0],"joint":{"axis":1,"freq":1.3461070569464937,"amp":0.7050911581143737,"phase":-0.8052980946637476}},
+  {"parent":4,"dir":5,"size":[1,1,1],"tissue":"insulation","repeat":1,"mirror":false,"shift":[0,0],"joint":{"axis":1,"freq":2.4821761648869143,"amp":0.646803392842412,"phase":0.5711179253082883}}
+]

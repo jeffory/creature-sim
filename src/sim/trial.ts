@@ -50,15 +50,16 @@ export function runTrial(body: Body): Ability {
   }
   place()
   const steps = SECONDS / DT
-  for (let i = 0; i < steps; i++) {
+  let ok = true
+  for (let i = 0; i < steps && ok; i++) {
     s.act(want, 1, i * DT)
     world.step()
+    if (i % 15 === 14) ok = s.audit()
     if (i % 4 === 3) {
       distance = aim(s, food, want)
       if (distance < REACH) { covered += start - distance; place() }
     }
   }
-  const ok = s.stable()
   covered += Math.max(0, start - distance)
   world.free()
   if (!ok) return CANNOT

@@ -63,6 +63,8 @@ export class Swimmer {
   /** The share of `work` done by muscle; the rest is thrust from the core and flagella. */
   muscleWork = 0
   private world: World
+  private auditedMotion = 0
+  private auditedWork = 0
   private parts: RAPIER.RigidBody[]
   private state: PartState[]
   private strength: number[]
@@ -271,6 +273,18 @@ export class Swimmer {
 
   stable(): boolean {
     return this.parts.every(b => { const v = b.linvel(), s = Math.hypot(v.x, v.y, v.z); return s < MAX_SPEED && Number.isFinite(s) })
+  }
+
+  /**
+   * Whether the body has gained no more motion since the last audit than it worked for. Rare bodies,
+   * mostly with many limbs on one part, defeat the joint solver; evolution must never profit from them.
+   */
+  audit(): boolean {
+    const motion = this.motion(), paid = this.work - this.auditedWork
+    const honest = motion - this.auditedMotion <= paid * 1.05 + 0.5
+    this.auditedMotion = motion
+    this.auditedWork = this.work
+    return honest && this.stable()
   }
 
   /** Shifts the whole body, keeping its motion. */

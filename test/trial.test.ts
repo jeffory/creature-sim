@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from 'vitest'
 import { ancestor, type Gene } from '../src/sim/genome.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache, runTrial } from '../src/sim/trial.ts'
+import unsound from './fixtures/unsound-body.json' with { type: 'json' }
 import { grow } from '../src/sim/growth.ts'
 
 beforeAll(initPhysics)
@@ -34,4 +35,9 @@ test('each body design is only tried once, whatever its instincts', () => {
   expect(cache.trials).toBe(1)
   cache.of(make(gene({ dir: 0 })))
   expect(cache.trials).toBe(2)
+})
+
+test('a body the solver cannot simulate honestly is good for nothing', () => {
+  // A real mutant whose joints create energy.
+  expect(runTrial(grow(make(...unsound as Gene[]))).speed).toBe(0)
 })
