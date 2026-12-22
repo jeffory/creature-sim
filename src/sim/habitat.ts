@@ -27,16 +27,33 @@ export interface HabitatParams {
   mutation: number
   /** Whether creatures may let themselves cool and live slower, or must all stay warm. */
   coldBlood: boolean
+  /** How far seasons warm and cool the water, in degrees, and seconds from one summer to the next. */
+  season: number
+  seasonLength: number
+  /** From 0 to 1, how unevenly food arrives, and seconds from one bloom to the next. */
+  bloom: number
+  bloomLength: number
+  /** Energy per second that a fully exposed leaf cell makes at the surface. */
+  light: number
+  /** Energy per second lost through each bare face. */
+  acid: number
+  /** Lightning strikes per 1,000 seconds. */
+  strikes: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0,
 }
 
 /** How far a creature can sense food. */
 export const SENSE = 12
+/** How far a strike reaches. */
+const BLAST = 10
+/** Depth over which light fades to about a third, and leaf cells per square of surface that halve each other's light. */
+const MURK = 7, SHADE = 0.2
 
 /** One population and its water. Time is moved on by `Live` or `FastForward`. */
 export class Habitat {
@@ -49,23 +66,59 @@ export class Habitat {
   rules: Rules
   births = 0
   eaten = 0
-  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0 }
+  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0 }
+  /** Where recent strikes landed, for drawing. */
+  scars: { pos: Vec3; time: number }[] = []
   private nextId = 1
 
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {
     this.params = params
     this.rng = new Rng(seed)
-    this.rules = { ...NATURE, mutation: params.mutation, coldBlood: params.coldBlood }
+    this.rules = { ...NATURE, mutation: params.mutation, coldBlood: params.coldBlood, acid: params.acid }
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
     this.addFood(20)
   }
 
   anywhere(): Vec3 { return this.params.size.map(s => this.rng.range(0, s)) as Vec3 }
 
-  waterAt(y: number): number { return this.params.temp + this.params.gradient * (y / this.params.size[1] - 0.5) }
+  waterAt(y: number): number {
+    const { temp, gradient, size, season, seasonLength } = this.params
+    return temp + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
+  }
+
+  /** Energy per second that leaves make for each creature, in the same order. Leaves shade one another. */
+  sunlight(creatures: Creature[]): number[] {
+    const { light, size } = this.params
+    if (!light) return creatures.map(() => 0)
+    const shade = 1 + creatures.reduce((s, c) => s + c.form.leaves, 0) / (SHADE * size[0] * size[2])
+    return creatures.map(c => light * c.form.leaves * Math.exp((c.pos[1] - size[1]) / MURK) / shade)
+  }
+
+  /** Kills everything near a point, and returns who died. Removing them is up to the caller. */
+  strike(pos: Vec3): number[] {
+    this.scars = [...this.scars.filter(s => this.time - s.time < 5), { pos, time: this.time }]
+    const hit = this.creatures.filter(c => Math.hypot(c.pos[0] - pos[0], c.pos[1] - pos[1], c.pos[2] - pos[2]) < BLAST)
+    this.deaths.struck += hit.length
+    return hit.map(c => c.id)
+  }
+
+  /** Strikes that chance brings within some seconds. */
+  storm(seconds: number): Set<number> {
+    const { strikes } = this.params, hit = new Set<number>()
+    if (!strikes) return hit
+    // Those already struck cannot be killed twice.
+    for (let n = this.rng.poisson(strikes * seconds / 1000); n > 0; n--) {
+      const before = this.creatures
+      this.creatures = before.filter(c => !hit.has(c.id))
+      for (const id of this.strike(this.anywhere())) hit.add(id)
+      this.creatures = before
+    }
+    return hit
+  }
 
   addFood(seconds: number): void {
-    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants } = this.params
+    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants, bloom, bloomLength } = this.params
+    seconds *= 1 + bloom * Math.sin(2 * Math.PI * this.time / bloomLength)
     if (plants > 0) {
       const rate = plants * foodRate * foodEnergy / averagePlant(toughest)
       for (let n = this.rng.poisson(rate * seconds); n > 0 && this.plants.length < maxPlants; n--) {

@@ -14,7 +14,7 @@ const HOT = 44, NUMB = 15
 /** Average mutations per birth in ordinary water. */
 export const MUTATION_RATE = 0.7
 
-export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten'
+export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten' | 'struck' | 'dissolved'
 export interface Effort { thrust: number; muscle: number }
 
 export class Creature {
@@ -75,7 +75,7 @@ export class Creature {
 export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
 
 /** Whether creatures can die and breed. Studies of single bodies switch both off. */
-export interface Rules { mortal: boolean; fertile: boolean; mutation?: number; coldBlood?: boolean }
+export interface Rules { mortal: boolean; fertile: boolean; mutation?: number; coldBlood?: boolean; acid?: number }
 export const NATURE: Rules = { mortal: true, fertile: true }
 
 export interface Outcome { death?: Death; offspring?: Genome; grew?: boolean }
@@ -96,14 +96,15 @@ export function live(
   const settle = water + (running + heating) / leak
   c.temp += (settle - c.temp) * (1 - Math.exp(-leak * dt / capacity))
   c.chill += (heating / (running + heating) - c.chill) * (1 - Math.exp(-dt / 15))
-  c.energy = Math.min(form.store, c.energy + eaten - (running + heating) * dt)
+  const corroded = (rules.acid ?? 0) * form.conductance, spending = running + heating + corroded
+  c.energy = Math.min(form.store, c.energy + eaten - spending * dt)
   c.eaten += eaten
-  c.spent += (running + heating) * dt
+  c.spent += spending * dt
   c.age += dt
   c.wear += c.vigour * dt
 
   if (rules.mortal) {
-    if (c.energy <= 0) { out.death = c.chill > 0.35 ? 'froze' : 'starved'; return out }
+    if (c.energy <= 0) { out.death = corroded > 0.35 * spending ? 'dissolved' : c.chill > 0.35 ? 'froze' : 'starved'; return out }
     if (rng.chance(1 - Math.exp(-Math.max(0, c.temp - HOT) * 0.05 * dt))) { out.death = 'overheated'; return out }
     if (rng.chance(1 - Math.exp(-Math.max(0, NUMB - c.temp) * 0.05 * dt))) { out.death = 'froze'; return out }
     // Bigger bodies age more slowly, as they do in nature.

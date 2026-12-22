@@ -43,6 +43,8 @@ export interface Physique {
   /** Energy that went into growing it. */
   build: number
   /** Cells that can eat: exposed mouths, and the core if exposed. */
+  /** Leaf cells, each counted by the share of its faces that are exposed. */
+  leaves: number
   mouths: { part: number; pos: Vec3; core: boolean }[]
 }
 
@@ -61,7 +63,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
   }
   for (const p of parts) p.com = p.com.map(v => v / p.mass) as Vec3
 
-  const out: Physique = { cells: count, parts, conductance: 0, upkeep: 0, store: 0, build: 0, mouths: [] }
+  const out: Physique = { cells: count, parts, conductance: 0, upkeep: 0, store: 0, build: 0, leaves: 0, mouths: [] }
   for (const c of cells) {
     const p = parts[c.part], info = TISSUES[c.tissue]
     const r: Vec3 = [c.x - p.com[0], c.y - p.com[1], c.z - p.com[2]]
@@ -90,6 +92,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
     if (exposed && (c.tissue === 'mouth' || c.tissue === 'core')) {
       out.mouths.push({ part: c.part, pos: [c.x, c.y, c.z], core: c.tissue === 'core' })
     }
+    if (c.tissue === 'leaf') out.leaves += exposed / 6
     if (c.tissue === 'flagellum' && exposed) {
       const push = DIRS[c.dir ^ 1], amount = exposed / 6
       let group = p.thrusts.find(g => g.push === push)

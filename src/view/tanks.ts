@@ -5,7 +5,7 @@ import type { Tissue } from '../sim/tissue.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
 export const TISSUE_COLOUR: Record<Tissue, string> = {
-  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea',
+  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#4fa83d',
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
 const MOST_CELLS = 30000, GAP = 9

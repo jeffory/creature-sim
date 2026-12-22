@@ -96,6 +96,9 @@ export class FastForward {
   step(): void {
     const h = this.habitat, { rng, params } = h, { weed } = params
     h.addFood(1)
+    const struck = h.storm(1)
+    if (struck.size) h.creatures = h.creatures.filter(c => !struck.has(c.id))
+    const sun = new Map(h.sunlight(h.creatures).map((e, i) => [h.creatures[i], e]))
     const { open, sheltered } = this.zones(), plans = this.plan(open, sheltered)
     const eaten = new Set<Creature>(), meals = new Map<Creature, number>()
     for (const p of plans.values()) {
@@ -114,7 +117,7 @@ export class FastForward {
       if (eaten.has(c)) continue
       if (!p.can.sound) { h.apply(c, { death: 'unsound' }); continue }
       const effort = { thrust: p.can.thrustPower * p.drive, muscle: p.can.musclePower * p.drive }
-      let gained = meals.get(c) ?? 0
+      let gained = (meals.get(c) ?? 0) + sun.get(c)!
       if (p.food > 0) {
         const { food, plants, volume } = p.zone, strength = pull(c)
         let edible = plants.length ? count(plants, x => x.tough <= strength) : 0
@@ -193,10 +196,11 @@ export class FastForward {
         }
       }
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
-      const total = food + hunt + flee + comfort + 1e-6
-      p.food = food / total; p.hunt = hunt / total; p.flee = flee / total; p.climb = Math.sign(unease) * comfort / total
-      // A hungry creature is always on the move; a sated one stirs only to escape.
-      p.drive = hungry ? 1 : Math.min(1, flee)
+      const light = hungry ? instincts.light : 0, total = food + hunt + flee + comfort + light + 1e-6
+      p.food = food / total; p.hunt = hunt / total; p.flee = flee / total; p.climb = (Math.sign(unease) * comfort + light) / total
+      // A hungry creature is on the move, unless its instincts are weak; a sated one stirs only to escape.
+      p.drive = hungry ? Math.min(1, total) : Math.min(1, flee)
+      if (total < 1) { p.food *= p.drive; p.hunt *= p.drive; p.flee *= p.drive; p.climb *= p.drive }
       if (!hungry) p.flee = p.drive
     }
     return plans

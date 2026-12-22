@@ -103,39 +103,50 @@ export class Live {
         a.target = null
       }
     }
-    const { food, comfort } = c.genome.instincts
-    const x = food * to[0], y = food * to[1] + 3 * comfort * c.unease(), z = food * to[2], size = Math.hypot(x, y, z)
+    const { food, comfort, light } = c.genome.instincts
+    const x = food * to[0], y = food * to[1] + 3 * comfort * c.unease() + light, z = food * to[2], size = Math.hypot(x, y, z)
+    // Chewing creatures still swim for the next piece, but those with weak instincts hardly stir.
+    a.drive = Math.min(1, food + 3 * comfort * Math.abs(c.unease()) + light)
     if (size > 1e-6) a.want = [x / size, y / size, z / size]
   }
 
   private liveAll(): void {
     const h = this.habitat, dt = LIFE_STEPS * DT, survivors: Actor[] = [], newborn: Creature[] = []
     h.addFood(dt)
-    for (const a of this.actors) {
-      const c = a.creature, s = a.swimmer, at = s.position(), from: Vec3 = [...at]
-      if (!s.audit()) { h.apply(c, { death: 'unsound' }); s.remove(); continue }
-      h.keepInside(at)
-      if (at.some((v, k) => v !== from[k])) s.shift([at[0] - from[0], at[1] - from[1], at[2] - from[2]])
-      c.pos = at
-      c.chewing -= dt * c.vigour
-      const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
-      a.work = s.work; a.muscle = s.muscleWork
-      const outcome = live(c, dt, h.waterAt(at[1]), { thrust, muscle }, a.eaten, h.rng, h.rules)
-      a.eaten = 0
-      const child = h.apply(c, outcome)
-      if (child) newborn.push(child)
-      if (outcome.death) { s.remove(); continue }
-      if (outcome.grew) {
-        const pose = s.poses()[0]
-        s.remove()
-        a.swimmer = new Swimmer(this.world, c.form, pose.pos, pose.rot)
-        a.work = a.muscle = 0
-      }
-      survivors.push(a)
+    const struck = h.storm(dt), sun = h.sunlight(h.creatures)
+    for (const [i, a] of this.actors.entries()) {
+      if (struck.has(a.creature.id)) { a.swimmer.remove(); continue }
+      a.eaten += sun[i] * dt
+      this.outlive(a, dt, survivors, newborn)
     }
     this.actors = survivors
     for (const c of newborn) this.enter(c)
     h.creatures = this.actors.map(a => a.creature)
+  }
+
+  /** Applies the rules of life to one creature. */
+  private outlive(a: Actor, dt: number, survivors: Actor[], newborn: Creature[]): void {
+    const h = this.habitat
+    const c = a.creature, s = a.swimmer, at = s.position(), from: Vec3 = [...at]
+    if (!s.audit()) { h.apply(c, { death: 'unsound' }); s.remove(); return }
+    h.keepInside(at)
+    if (at.some((v, k) => v !== from[k])) s.shift([at[0] - from[0], at[1] - from[1], at[2] - from[2]])
+    c.pos = at
+    c.chewing -= dt * c.vigour
+    const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
+    a.work = s.work; a.muscle = s.muscleWork
+    const outcome = live(c, dt, h.waterAt(at[1]), { thrust, muscle }, a.eaten, h.rng, h.rules)
+    a.eaten = 0
+    const child = h.apply(c, outcome)
+    if (child) newborn.push(child)
+    if (outcome.death) { s.remove(); return }
+    if (outcome.grew) {
+      const pose = s.poses()[0]
+      s.remove()
+      a.swimmer = new Swimmer(this.world, c.form, pose.pos, pose.rot)
+      a.work = a.muscle = 0
+    }
+    survivors.push(a)
   }
 
   /** Where every part of every creature is, for drawing. */

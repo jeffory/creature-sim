@@ -9,7 +9,7 @@ import type { Tissue } from '../sim/tissue.ts'
 import { AbilityCache } from '../sim/trial.ts'
 
 export type Mode = 'paused' | 'live' | 'fast'
-export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flagellum', 'mouth', 'insulation']
+export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flagellum', 'mouth', 'insulation', 'leaf']
 /** Numbers per cell in a frame: position, rotation quaternion, tissue index. */
 export const CELL_STRIDE = 8
 /** Simulated seconds per tick in fast-forward, unless the time budget runs out first. */

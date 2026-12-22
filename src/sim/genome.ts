@@ -41,6 +41,8 @@ export interface Genome {
     flee: number
     /** From 0 to 1, how much it spares creatures that smell like relatives. */
     restraint: number
+    /** How strongly it is drawn up towards light. */
+    light: number
   }
   /** A neutral mark that drifts at every birth, by which relatives recognise each other. */
   scent: [number, number, number]
@@ -59,7 +61,7 @@ const MAX_SIDE = 4
 const SCENT_DRIFT = 0.05
 
 export function ancestor(): Genome {
-  return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0.3, flee: 0.3, restraint: 0.5 }, scent: [0, 0, 0], gape: 0, warmth: 30, hatch: 1, invest: 12 }
+  return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0.3, flee: 0.3, restraint: 0.5, light: 0 }, scent: [0, 0, 0], gape: 0, warmth: 30, hatch: 1, invest: 12 }
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -129,7 +131,7 @@ export function mutate(parent: Genome, rng: Rng, rate: number): Genome {
   for (let n = rng.poisson(rate); n > 0; n--) {
     const roll = rng.next()
     if (roll < 0.2) {
-      const k = rng.pick(['food', 'comfort', 'hunt', 'flee', 'restraint', 'gape', 'warmth'] as const)
+      const k = rng.pick(['food', 'comfort', 'hunt', 'flee', 'restraint', 'light', 'gape', 'warmth'] as const)
       if (k === 'gape') g.gape = clamp(g.gape + 0.2 * rng.gauss(), 0, 1)
       else if (k === 'warmth') g.warmth = clamp(g.warmth + 4 * rng.gauss(), 10, 40)
       else g.instincts[k] = clamp(g.instincts[k] + 0.2 * rng.gauss(), 0, k === 'restraint' ? 1 : 3)
