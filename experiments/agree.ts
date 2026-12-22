@@ -6,7 +6,9 @@
 import { readFileSync } from 'node:fs'
 import { FastForward } from '../src/sim/fast.ts'
 import { ancestor, type Gene, mutate } from '../src/sim/genome.ts'
+import { grow } from '../src/sim/growth.ts'
 import { Habitat, TANK } from '../src/sim/habitat.ts'
+import type { Creature } from '../src/sim/life.ts'
 import { Live } from '../src/sim/live.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { rankCorrelation } from '../src/sim/stats.ts'
@@ -16,8 +18,11 @@ import { AbilityCache } from '../src/sim/trial.ts'
 if (process.argv[2] === 'report') {
   const rows = process.argv.slice(3).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)))
   for (const t of [18, 4]) {
-    const r = rows.filter(x => x.temp === t), c = rankCorrelation(r.map(x => x.live), r.map(x => x.fast))
-    console.log(`water ${t}: rank correlation ${c.toFixed(2)} over ${r.length} bodies  ${c >= 0.7 ? 'PASS' : 'FAIL'}`)
+    const r = rows.filter(x => x.temp === t)
+    const net = rankCorrelation(r.map(x => x.live.net), r.map(x => x.fast.net))
+    // Net energy shares its cost rules between modes; food eaten depends on movement alone.
+    const eaten = rankCorrelation(r.map(x => x.live.eaten), r.map(x => x.fast.eaten))
+    console.log(`water ${t}: rank correlation of net energy ${net.toFixed(2)} over ${r.length} bodies  ${net >= 0.7 ? 'PASS' : 'FAIL'}; of food eaten alone ${eaten.toFixed(2)}`)
   }
 } else {
   await initPhysics()
@@ -35,9 +40,10 @@ if (process.argv[2] === 'report') {
         const l = mode === 'live' ? new Live(h) : null, f = l ? null : new FastForward(h, new AbilityCache())
         for (let t = 0; t < 120; t++) { for (const c of h.creatures) c.energy = 0.4 * c.form.store; l ? l.run(1) : f!.step() }
         l?.dispose()
-        return h.creatures.length ? h.creatures.reduce((s, c) => s + c.eaten - c.spent, 0) / (8 * 120) : -9
+        const per = (f: (c: Creature) => number) => h.creatures.reduce((s, c) => s + f(c), 0) / (8 * 120)
+        return { net: h.creatures.length ? per(c => c.eaten - c.spent) : -9, eaten: per(c => c.eaten) }
       }
-      console.log(JSON.stringify({ i, temp, live: net('live'), fast: net('fast') }))
+      console.log(JSON.stringify({ i, temp, live: net('live'), fast: net('fast'), cells: grow(genome).cells.length }))
     }
   })
 }
