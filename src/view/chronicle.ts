@@ -36,8 +36,10 @@ export class Chronicle {
   private recent: { time: number; n: number }[] = []
   private trial: { kind: Upheaval; until: number; before: number; low: number; high: number } | null = null
   private slider = ''
+  /** Whether a line of newcomers lives here, and whether it has taken over. */
+  private newcomers: 'none' | 'here' | 'over' = 'none'
 
-  save(): object { return structuredClone({ entries: this.entries, common: [...this.common], milestone: this.milestone, living: this.living, alive: this.alive, recent: this.recent, trial: this.trial }) }
+  save(): object { return structuredClone({ entries: this.entries, common: [...this.common], milestone: this.milestone, living: this.living, alive: this.alive, recent: this.recent, trial: this.trial, newcomers: this.newcomers }) }
   static resume(saved: any): Chronicle {
     const { common, ...rest } = structuredClone(saved)
     return Object.assign(new Chronicle(), rest, { common: new Set(common) })
@@ -48,12 +50,14 @@ export class Chronicle {
     const n = h.creatures.length
     this.weather(h, n)
     if (!n) {
+      this.newcomers = 'none'
       if (this.alive) this.add(h, 'The population died out.')
       this.alive = false
       this.common.clear(); this.milestone = 0; this.living = 'food'; this.recent = []
       return
     }
     if (!this.alive) { this.alive = true; this.add(h, 'Life returned from a spore.') }
+    this.lineage(h, n)
     this.crash(h, n)
     this.features(h, n)
     if (n >= CROWD) { this.size(h, n); this.ways(h) }
@@ -64,6 +68,14 @@ export class Chronicle {
     if (this.slider === name) this.entries.pop()
     this.add(h, `${name} set to ${value}.`)
     this.slider = name
+  }
+
+  sent(h: Habitat, n: number): void { this.add(h, n === 1 ? 'One creature was sent to the other habitat.' : `${n} creatures were sent to the other habitat.`); this.recent = [] }
+  arrived(h: Habitat, n: number): void {
+    if (!n) return
+    this.add(h, n === 1 ? 'A newcomer arrived from the other habitat.' : `${n} newcomers arrived from the other habitat.`)
+    // Newcomers to an empty habitat bring it back to life; that needs no second telling.
+    this.newcomers = 'here'; this.alive = true
   }
 
   putBack(h: Habitat): void { this.add(h, 'Settings put back.') }
@@ -89,6 +101,13 @@ export class Chronicle {
     }
     const before = this.recent.at(-1)?.n ?? n
     this.trial = now ? { kind: now.kind, until: now.until, before, low: n, high: n } : null
+  }
+
+  private lineage(h: Habitat, n: number): void {
+    if (this.newcomers === 'none') return
+    const share = h.creatures.filter(c => c.line).length / n
+    if (!share) { this.newcomers = 'none'; this.add(h, 'The line of the newcomers died out.') }
+    else if (this.newcomers === 'here' && n >= CROWD && share > 0.6) { this.newcomers = 'over'; this.add(h, 'Descendants of the newcomers took over.') }
   }
 
   private crash(h: Habitat, n: number): void {

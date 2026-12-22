@@ -4,6 +4,7 @@ import type { Vec3 } from './growth.ts'
 import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Rules, born } from './life.ts'
 import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
+import { type SavedCreature, unpackCreature } from './save.ts'
 import { CALM, effect, type Effect, SPELL, UPHEAVALS, type Upheaval } from './upheaval.ts'
 import { inWeed, outOfWeed, type Weed } from './weed.ts'
 
@@ -101,6 +102,8 @@ export class Habitat {
   time = 0
   rules: Rules
   births = 0
+  /** Introductions so far. */
+  lines = 0
   /** Pieces of food eaten, and darters caught. */
   eaten = 0
   caught = 0
@@ -370,11 +373,23 @@ export class Habitat {
     child.energy = Math.min(child.form.store, paid - child.form.build)
     child.generation = c.generation + 1
     child.parent = c.id
+    child.line = c.line
     if (this.params.spores && this.births % 20 === 0) {
       if (this.past.length < MOST_PAST) this.past.push(o.offspring)
       else this.past[this.rng.int(MOST_PAST)] = o.offspring
     }
     return child
+  }
+
+  /** Takes in creatures from elsewhere, close together somewhere at random. They are numbered afresh and form a line of their own. */
+  welcome(newcomers: readonly SavedCreature[]): Creature[] {
+    const middle = this.anywhere(), right = this.rightOf(middle), line = ++this.lines
+    return newcomers.map(saved => {
+      const c = unpackCreature({ ...saved, id: this.nextId++ }), pos = middle.map(v => v + this.rng.range(-3, 3)) as Vec3
+      this.keepInside(pos)
+      this.keepToSide(pos, right)
+      return Object.assign(c, { parent: 0, line, pos })
+    })
   }
 
   /** Spores that hatch within some seconds. */

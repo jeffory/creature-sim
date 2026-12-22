@@ -32,6 +32,8 @@ export class Creature {
   generation = 0
   parent = 0
   children = 0
+  /** Which introduction its line came by, or 0 for a native. Only for telling the story: no rule may read it. */
+  line = 0
   /** Energy eaten, and spent on living, so far. */
   eaten = 0
   spent = 0

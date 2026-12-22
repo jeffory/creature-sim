@@ -176,6 +176,10 @@ _Avoid_: Offline progress, idle time
 The deliberate move of creatures from one habitat into another.
 _Avoid_: Migration, invasion, transfer
 
+**Newcomer**:
+A creature that came by an introduction. Its descendants are its **line**; everyone else is a native.
+_Avoid_: Invader, immigrant
+
 **Handling**:
 The player's direct contact with one creature, either petting or bullying. It is a pressure, never an edit to the creature's genome.
 _Avoid_: Training, taming

@@ -9,6 +9,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **The viewer has 15 scenarios, and settings you can change while it runs.** You can also strike with lightning.
 - **Creatures can evolve to swim.** The new Shoals scenario has darters, food that flees, and the fastest is the richest. Tails spread through most populations there. The test passed narrowly, 15 of the 15 pairs needed.
 - **Reef is the liveliest habitat so far.** It mixes light, plants, darters and hunting. About a fifth of its creatures live by hunting, against 4% in Chaos, and it holds nearly twice as many kinds of body.
+- **You can introduce creatures from one habitat to the other.** Click a creature, then send it across, alone or with up to nine of its nearest relatives. The story tells whether their line took over or died out.
 - **Habitats survive a reload.** The page keeps both in the browser every 10 seconds while time runs, and when you pause. Settings can also save one to a file, or open a file on either side. To begin again, use Restart or New seed.
 - **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.
 - **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, currents, a glass wall, warm and cold sides, and upheavals.
@@ -21,7 +22,8 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 3. Open a habitat's settings and unleash a cold snap. It usually kills about two thirds of a settled population.
 4. Pick Hot springs and watch creatures crowd round the vents. Then raise the heat of the vents until it kills them.
 5. Fast-forward Unsettled for an hour, then choose Story to see what you missed.
-6. In Chaos, turn spores off. Most populations die out without them.
+6. Click a creature in Reef and send it with its relatives to the other side. Fast-forward, then read the story to see how they fared.
+7. In Chaos, turn spores off. Most populations die out without them.
 
 ## Decisions to check
 

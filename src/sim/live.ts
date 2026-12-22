@@ -294,6 +294,12 @@ export class Live {
     survivors.push(a)
   }
 
+  /** Lets in newcomers. */
+  admit(newcomers: readonly Creature[]): void {
+    for (const c of newcomers) this.enter(c)
+    this.habitat.creatures = this.actors.map(a => a.creature)
+  }
+
   /** Notes where every creature has swum to since the rules of life were last applied, for saving. */
   settle(): void {
     for (const { creature: c, swimmer } of this.actors) {

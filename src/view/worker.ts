@@ -1,5 +1,6 @@
 import type { Upheaval } from '../sim/upheaval.ts'
 import type { Vec3 } from '../sim/growth.ts'
+import type { SavedCreature } from '../sim/save.ts'
 import type { HabitatParams } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
 import { type Frame, type Mode, type SavedSession, Session } from './session.ts'
@@ -11,6 +12,9 @@ export type ToWorker =
   | { type: 'resume'; saved: SavedSession; mode: Mode; run: number }
   /** Asks for the session as plain data. */
   | { type: 'save' }
+  /** Takes out a creature, perhaps with relatives, and hands them over; and lets them in at the other side. */
+  | { type: 'send'; id: number; relatives: boolean }
+  | { type: 'receive'; creatures: SavedCreature[] }
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
   | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
@@ -22,6 +26,8 @@ const FRAME_MS = 33
 export type FromWorker =
   | { type: 'frame'; run: number; frame: Frame }
   | { type: 'saved'; run: number; saved: SavedSession }
+  | { type: 'sent'; run: number; creatures: SavedCreature[] }
+  | { type: 'arrived'; run: number; id: number }
   | { type: 'resumed'; run: number; ok: boolean }
 let session: Session | null = null, run = 0
 const waiting: ToWorker[] = []
@@ -42,6 +48,8 @@ function handle(m: ToWorker): void {
       break
     }
     case 'save': if (session) postMessage({ type: 'saved', run, saved: session.save() } satisfies FromWorker); break
+    case 'send': if (session) postMessage({ type: 'sent', run, creatures: session.send(m.id, m.relatives) } satisfies FromWorker); break
+    case 'receive': if (session) postMessage({ type: 'arrived', run, id: session.receive(m.creatures) } satisfies FromWorker); break
     case 'mode': session?.setMode(m.mode); break
     case 'select': session?.select(m.id); break
     case 'change': session?.change(m.params, m.weed); break

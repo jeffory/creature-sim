@@ -4,7 +4,7 @@ import type { Genome } from '../sim/genome.ts'
 import type { Vec3 } from '../sim/growth.ts'
 import { Habitat, type HabitatParams } from '../sim/habitat.ts'
 import type { Creature, Death } from '../sim/life.ts'
-import { largestPrey } from '../sim/hunting.ts'
+import { largestPrey, relatedness } from '../sim/hunting.ts'
 import { Live } from '../sim/live.ts'
 import { pull } from '../sim/plants.ts'
 import { Rng } from '../sim/rng.ts'
@@ -13,7 +13,7 @@ import { DT, type Pose } from '../sim/swim.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import { AbilityCache } from '../sim/trial.ts'
 import { SPELL, type Upheaval } from '../sim/upheaval.ts'
-import { pack, type SavedHabitat, unpack } from '../sim/save.ts'
+import { pack, packCreature, type SavedCreature, type SavedHabitat, unpack } from '../sim/save.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
 import { Chronicle, type Entry, livings } from './chronicle.ts'
 import { CONTROLS, read } from './settings.ts'
@@ -25,6 +25,8 @@ export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flag
 export const CELL_STRIDE = 8
 /** Simulated seconds per tick in fast-forward, unless the time budget runs out first. */
 const FAST_STEPS = 5, BUDGET_MS = 28
+/** The most that are introduced at once, and how alike in scent they must be to go together. */
+const PARTY = 10, KIN = 0.5
 const SAMPLE_SECONDS = 25, WATCH_SECONDS = 5, RECENT_SECONDS = 300
 /** History is thinned to half beyond this, since every frame carries it to the page. */
 const MOST_HISTORY = 400
@@ -44,6 +46,8 @@ export interface Details {
 export interface Frame {
   /** How many creatures live mostly on light, on others, and on drifting food and plants. */
   livings: { light: number; prey: number; food: number }
+  /** Share of creatures descended from introductions. */
+  newcomers: number
   time: number; mode: Mode; population: number; generation: number
   cells: Float32Array; owners: Int32Array; food: Float32Array
   /** Position and toughness of each plant. */
@@ -131,6 +135,26 @@ export class Session {
     this.chronicle.struck(this.habitat, this.habitat.doomed.size - before)
   }
 
+  /** Takes a creature out to be introduced elsewhere, perhaps with its nearest relatives. */
+  send(id: number, relatives: boolean): SavedCreature[] {
+    this.live?.settle()
+    const here = this.habitat.creatures.filter(c => !this.habitat.doomed.has(c.id)), first = here.find(c => c.id === id)
+    if (!first) return []
+    const kin = here.filter(c => c !== first && relatives).map(c => ({ c, near: relatedness(first.genome, c.genome) })).filter(k => k.near > KIN).sort((a, b) => b.near - a.near)
+    const going = [first, ...kin.slice(0, PARTY - 1).map(k => k.c)]
+    for (const c of going) this.habitat.doomed.add(c.id)
+    this.chronicle.sent(this.habitat, going.length)
+    return going.map(packCreature)
+  }
+
+  /** Takes in creatures from elsewhere, and returns the number of the first. */
+  receive(creatures: readonly SavedCreature[]): number {
+    const came = this.habitat.welcome(creatures)
+    if (this.live) this.live.admit(came); else this.habitat.creatures = [...this.habitat.creatures, ...came]
+    this.chronicle.arrived(this.habitat, came.length)
+    return came[0]?.id ?? 0
+  }
+
   /** An upheaval at the player's bidding, in place of any under way. */
   upheave(kind: Upheaval): void { this.habitat.upheave(kind, (SPELL[0] + SPELL[1]) / 2) }
 
@@ -185,7 +209,7 @@ export class Session {
     const recentDeaths = Object.fromEntries(Object.entries(h.deaths)
       .map(([k, v]) => [k, v - (before?.[k as Death] ?? 0)])) as Record<Death, number>
     return {
-      livings: livings(h), time: h.time, mode: this.mode, population: views.length,
+      livings: livings(h), newcomers: views.filter(v => v.creature.line).length / Math.max(1, views.length), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       cells, owners, food: new Float32Array(h.food.flat()),
       plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,

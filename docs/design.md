@@ -275,3 +275,7 @@ Exploration, seeds 2521–2545: with half of all food darting and 9 pieces a sec
 ## Saving
 
 A save (`src/sim/save.ts`) is plain data: the settings, the food, every creature's genome and condition, and where the dice have got to. Bodies regrow from genomes. A habitat reopened in fast-forward lives exactly the future it would have had, which a test checks; the exceptions are a grip that one creature has on another, and strokes under way in live, which start afresh. Settings and instincts added later take their usual values when an older save is opened. A save of a full habitat is about 0.4 MB.
+
+## Introductions
+
+The player can send a creature to the other habitat, alone or with up to nine of its nearest relatives by scent. They keep their age, energy and wounds, and arrive close together at a random spot. Every creature carries a mark of the introduction its line came by, or none for natives, and passes it to its young. The mark only serves the story and the panel: no rule of life may read it. A spore of a newcomer's descendant hatches unmarked, so the share shown can be slightly low where spores are on.

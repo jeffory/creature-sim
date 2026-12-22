@@ -35,7 +35,10 @@ button, select, input { font: inherit; color: inherit; }
 #creature { position: absolute; right: 18px; top: 14px; width: 290px; max-height: calc(100% - 28px); overflow: auto; padding: 14px 16px; background: var(--surface); border-radius: 12px; font-size: 14px; }
 #creature.aside { right: auto; left: 18px; }
 #creature h2 { margin: 0 62px 6px 0; font-size: 17px; }
-#creature button { position: absolute; top: 8px; right: 8px; border: 0; background: none; padding: 4px 9px; cursor: pointer; color: var(--soft); }
+#creature .send { display: flex; gap: 6px; margin-top: 12px; }
+#creature .send button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
+#creature .send button:hover { background: var(--table); }
+#creature .close { position: absolute; top: 8px; right: 8px; border: 0; background: none; padding: 4px 9px; cursor: pointer; color: var(--soft); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; }
 dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 

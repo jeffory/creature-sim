@@ -63,6 +63,9 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
   worker.onmessage = ({ data: m }: MessageEvent<FromWorker>) => {
     if (m.run !== t.run) return
     if (m.type === 'frame') { t.frame = m.frame; t.fresh = true }
+    // The worker that let them go no longer has them, so they must not be lost on the way.
+    else if (m.type === 'sent') { if (m.creatures.length) tell(other(t), { type: 'receive', creatures: m.creatures }) }
+    else if (m.type === 'arrived') watch(tanks.indexOf(t), m.id)
     else if (m.type === 'saved') store(t, keep(t, m.saved))
     else resumed(t, m.ok)
   }
@@ -70,6 +73,7 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
   return t
 })
 
+const other = (t: TankState) => tanks[1 - tanks.indexOf(t)]
 function tell(t: TankState, m: ToWorker): void { t.worker.postMessage(m) }
 /** Takes on a scenario's settings. */
 function settle(t: TankState, s: Scenario): void {
@@ -218,7 +222,7 @@ function drawReport(t: TankState, f: Frame): void {
   }
   const scroll = t.report.querySelector('.causes')?.scrollTop ?? 0
   t.report.innerHTML = `${f.population
-    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}`
+    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}${f.newcomers ? `<p>Descended from newcomers ${Math.max(1, Math.round(100 * f.newcomers))}%</p>` : ''}`
     : '<p><strong>Extinct</strong><button>Start again</button></p>'}
     <h2>Causes of death, last 5 minutes</h2><div class="causes">${CAUSES.filter(([c], i) => i < 4 || f.recentDeaths[c]).map(row).join('')}</div>`
   t.report.querySelector('.causes')!.scrollTop = scroll
@@ -257,7 +261,11 @@ function drawCreature(d: Details | null, t?: TankState): void {
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
   box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
 }
-get('creature').querySelector('button')!.onclick = () => { watch(-1, 0); get('creature').hidden = true }
+for (const b of document.querySelectorAll<HTMLButtonElement>('#creature .send button')) b.onclick = () => {
+  const t = tanks[watching], id = t?.frame?.selected?.id
+  if (id) tell(t, { type: 'send', id, relatives: !!b.dataset.relatives })
+}
+get('creature').querySelector<HTMLButtonElement>('.close')!.onclick = () => { watch(-1, 0); get('creature').hidden = true }
 
 function drawDock(): void {
   for (const t of tanks) {
