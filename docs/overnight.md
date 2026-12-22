@@ -6,8 +6,8 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
-- **The viewer has 10 scenarios, and settings you can change while it runs.** You can also strike with lightning.
-- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, and hot vents.
+- **The viewer has 11 scenarios, and settings you can change while it runs.** You can also strike with lightning.
+- **New environment modifiers:** light, tough plants, seasons, blooms, radiation, acid, lightning storms, spores, weed, hot vents, and currents.
 - **New tissues:** leaf, armour and spike.
 
 ## Worth trying first
@@ -38,7 +38,7 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 
 ## Still weak
 
-- Muscle and flagella are rare in living water. Basking and drifting pay better than swimming.
+- Muscle and flagella are rare in living water. Basking and drifting pay better than swimming. I added currents to change that, and they did not clearly help.
 - Populations rarely split into separate species.
 - Fast-forward finds about a quarter less food than live, so it has fewer births.
 - Creatures still pass through each other.

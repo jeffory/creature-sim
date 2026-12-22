@@ -47,7 +47,7 @@ export class Scenery {
   private bolt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshBasicMaterial({ color: '#fffdf0', transparent: true }), BOLT)
   private rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#6b5a52' }), MOST_VENTS * ROCKS)
   private motes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#fff1d6', transparent: true, opacity: 0.8, depthWrite: false }), MOST_VENTS * MOTES)
-  private streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }), STREAKS)
+  private streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }), STREAKS)
   private current = 0
   private vents: readonly Vec3[] = []
   private size: Vec3

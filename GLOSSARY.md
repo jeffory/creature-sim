@@ -128,6 +128,10 @@ _Avoid_: Weed (which is shelter), tree
 A hot spring in the floor that warms the water near it and from which food rises.
 _Avoid_: Volcano, heater
 
+**Current**:
+A steady flow across a habitat that brings food in on one side and carries off whatever reaches the other.
+_Avoid_: River (the name of a scenario), wind
+
 **Bloom**:
 A spell of plentiful food, followed by a scarce one.
 _Avoid_: Season (which changes temperature), harvest

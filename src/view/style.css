@@ -60,7 +60,7 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
 .panel header { display: flex; gap: 8px; margin-bottom: 6px; }
 .panel select { flex: 1; min-width: 0; font-weight: 600; }
 .panel p button { margin-left: 8px; color: var(--ink); }
-.causes { height: 110px; overflow-y: auto; }
+.causes { height: 154px; overflow-y: auto; }
 .panel p { margin: 0 0 4px; color: var(--soft); }
 .panel strong { color: var(--ink); font-size: 24px; font-weight: 600; margin-right: 4px; }
 .panel h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }

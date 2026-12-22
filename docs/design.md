@@ -181,3 +181,11 @@ If the claim fails, evolution is fixed before any game is built around it.
 ## Hot vents
 
 Vents warm the water around them, and half of all food rises from them. At 25° or more above their surroundings they were traps that killed whole populations. At 10 to 18° none of 30 runs died out, and about half the creatures lived beside vents, which cover about a sixth of the water. Creatures beside vents and in the open stayed much alike, so vents gather a population but do not split it.
+
+## Current
+
+A current runs along the habitat, fastest at the surface and still at the floor, and weed slows it. Half of the loose food washes in from upstream, and whatever reaches the far side is carried away for good. Creatures can inherit an urge to swim against it.
+
+- **It was meant to make swimming pay, and it did not clearly do so.** In exploration on seeds 1671–1675, flagella made up 2 to 3% of bodies in a current of 0.3 to 0.45 against about 1% in still living water, too small a difference to trust from five runs. The urge to swim upstream stayed near zero.
+- At first the food drifted down to the brink and lured creatures over it. Every living-water population died out at a surface speed of 0.6 (seeds 1661–1665). Letting food wash in from upstream fixed that at gentler speeds.
+- Even at 0.3 to 0.45, about one population in five died out without spores.
