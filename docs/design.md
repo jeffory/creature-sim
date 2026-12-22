@@ -457,7 +457,14 @@ Fast-forward still had too few births in habitats with plants. Creatures there a
 
 **Darters** scored lower than in the earlier repeats (10, 7 and 8 of 20). They still raised flagella in 19 of 20 pairs, to a median of 48% against 40% without. Whether this correction weakened their effect or the drop is chance was not tested.
 
-None of the 18 scenarios died out in five runs each (seeds 6101-6105). River and Tough garden grew bigger bodies than in the survey before (8.6 and 5.8 cells against 2.4 in both), which five runs suggest but do not prove. The tides, vents, Seabed and transplant experiments above came before this correction, and their formal tests were not repeated.
+None of the 18 scenarios died out in five runs each (seeds 6101-6105). River and Tough garden seemed to grow bigger bodies than in the survey before, so both were tested.
+
+**Before and after, on the same fresh seeds** (6201-6210, an hour each). The bar, set beforehand for each habitat, was bodies at least 1.5 times as big under the corrected rule in 8 of 10 pairs.
+
+- **Tough garden passed**, 8 of 10: median 6.5 cells against 2.5, and 90 alive against 33. Mouths made up 31% of bodies against 4%, and flagella 4% against 39%.
+- **River failed**, 4 of 10. It ranged from 2 to 16 cells under either rule, so the survey had caught lucky runs.
+
+**Two earlier tests repeated** with their original bars, seeds 6301-6310. Both **passed**, 10 of 10. Tidal pools held 24% to 95% more creatures around low tide than around high. Seabed grew 14 to 27 points more muscle than Reef, and more kinds of body in 8 of 10. The vents and transplant experiments were not repeated.
 
 ## Solid bodies
 
