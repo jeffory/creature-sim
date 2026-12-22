@@ -1,4 +1,4 @@
-import type { HabitatParams } from '../sim/habitat.ts'
+import { type HabitatParams, MOST_VENTS } from '../sim/habitat.ts'
 
 type Numbers = { [K in keyof HabitatParams]: HabitatParams[K] extends number ? K : never }[keyof HabitatParams]
 type Switches = { [K in keyof HabitatParams]: HabitatParams[K] extends boolean ? K : never }[keyof HabitatParams]
@@ -30,6 +30,8 @@ export const CONTROLS: readonly Control[] = [
   { kind: 'range', key: 'temp', name: 'Water temperature', hint: 'Measured halfway down.', min: 0, max: 36, step: 1, show: v => `${v}°` },
   { kind: 'range', key: 'season', name: 'Seasons', hint: 'How far summer and winter swing.', min: 0, max: 15, step: 1, show: offOr(v => `${v}° either way`) },
   { kind: 'range', key: 'seasonLength', needs: 'season', name: 'Length of a year', hint: '', min: 4, max: 60, step: 2, scale: 1 / 60, show: minutes },
+  { kind: 'range', key: 'vents', name: 'Hot vents', hint: 'Warm spots where half the food rises.', min: 0, max: MOST_VENTS, step: 1, show: offOr(v => String(v)) },
+  { kind: 'range', key: 'ventHeat', needs: 'vents', name: 'Heat of vents', hint: 'Too hot, and they become traps.', min: 4, max: 40, step: 1, show: v => `${v}° warmer` },
   { kind: 'range', key: 'foodRate', name: 'Food supply', hint: 'Pieces of food a second.', min: 0, max: 15, step: 0.5, show: v => String(v) },
   { kind: 'range', key: 'bloom', name: 'Blooms', hint: 'How unevenly food arrives.', min: 0, max: 100, step: 5, scale: 100, show: offOr(percent) },
   { kind: 'range', key: 'bloomLength', needs: 'bloom', name: 'Time between blooms', hint: '', min: 1, max: 20, step: 1 / 3, scale: 1 / 60, show: v => minutes(+v.toFixed(1)) },

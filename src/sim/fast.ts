@@ -52,7 +52,8 @@ interface Plan {
   hunt: number
   flee: number
   /** Share spent on finding better water; positive is upwards. */
-  climb: number
+  /** Movement towards comfort and light, as a share of its speed each way. */
+  drift: Vec3
   drive: number
   prey: Creature | null
   threat: Creature | null
@@ -173,15 +174,13 @@ export class FastForward {
         if (p.prey) towards(c.pos, p.prey.pos, speed * p.hunt)
         if (hide) towardsWeed(c.pos, weed, speed * hide)
         else if (p.threat && p.flee) towards(c.pos, p.threat.pos, -speed * p.flee)
-        const roam = speed * (p.drive - Math.abs(p.climb) - hide - (goal ? p.food : 0) - (p.prey ? p.hunt : 0)) * 0.7
-        c.pos[0] += roam * rng.gauss()
-        c.pos[1] += speed * p.climb + roam * rng.gauss()
-        c.pos[2] += roam * rng.gauss()
+        const roam = speed * (p.drive - Math.hypot(...p.drift) - hide - (goal ? p.food : 0) - (p.prey ? p.hunt : 0)) * 0.7
+        for (let k = 0; k < 3; k++) c.pos[k] += speed * p.drift[k] + roam * rng.gauss()
         h.keepInside(c.pos)
       }
       if (weed.length && !fits(c)) outOfWeed(c.pos, weed)
       c.chewing = Math.max(0, c.chewing - c.vigour)
-      const outcome = live(c, 1, h.waterAt(c.pos[1]), effort, gained, rng, h.rules), child = h.apply(c, outcome)
+      const outcome = live(c, 1, h.heatAt(c.pos), effort, gained, rng, h.rules), child = h.apply(c, outcome)
       if (!outcome.death) survivors.push(c)
       if (child) survivors.push(child)
     }
@@ -237,7 +236,7 @@ export class FastForward {
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
       const zone = sheltered && this.hidden(c) ? sheltered : open
-      const p: Plan = { creature: c, zone, can: this.ability(c), food: 0, hunt: 0, flee: 0, climb: 0, drive: 0, prey: null, threat: null, distance: 1 }
+      const p: Plan = { creature: c, zone, can: this.ability(c), food: 0, hunt: 0, flee: 0, drift: [0, 0, 0], drive: 0, prey: null, threat: null, distance: 1 }
       plans.set(c, p)
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
@@ -256,10 +255,12 @@ export class FastForward {
       }
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
       const light = hungry ? instincts.light : 0, total = food + hunt + flee + comfort + light + 1e-6
-      p.food = food / total; p.hunt = hunt / total; p.flee = flee / total; p.climb = (Math.sign(unease) * comfort + light) / total
+      p.food = food / total; p.hunt = hunt / total; p.flee = flee / total
+      const ease = Math.sign(unease) * comfort, warm = ease ? this.habitat.warmer(c.pos) : p.drift
+      p.drift = [ease * warm[0] / total, (ease * warm[1] + light) / total, ease * warm[2] / total]
       // A hungry creature is on the move, unless its instincts are weak; a sated one stirs only to escape.
       p.drive = hungry ? Math.min(1, total) : Math.min(1, flee)
-      if (total < 1) { p.food *= p.drive; p.hunt *= p.drive; p.flee *= p.drive; p.climb *= p.drive }
+      if (total < 1) { p.food *= p.drive; p.hunt *= p.drive; p.flee *= p.drive; p.drift = p.drift.map(v => v * p.drive) as Vec3 }
       if (!hungry) p.flee = p.drive
     }
     return plans

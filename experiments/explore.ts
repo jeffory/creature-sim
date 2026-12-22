@@ -42,12 +42,23 @@ function trades(cs: Creature[]): Record<string, number> {
   return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v / total]))
 }
 
+/** Those that live beside a vent, and all others: how many, how big, how warm they keep and how well wrapped they are. */
+const places = { vent: [0, 0, 0, 0], open: [0, 0, 0, 0] }
+function census(): void {
+  const vents = h.vents()
+  for (const c of h.creatures) {
+    const p = places[vents.some(v => Math.hypot(c.pos[0] - v[0], c.pos[2] - v[2]) < 8 && c.pos[1] < 13) ? 'vent' : 'open']
+    p[0]++; p[1] += Math.log2(c.body.cells.length); p[2] += c.genome.warmth; p[3] += bodyTraits(c.body).coat
+  }
+}
+
 const history: (Traits & { time: number; population: number; variety: number; largest: number; trades: Record<string, number> })[] = []
 let late = { ...h.deaths }, lowest = Infinity
 for (let t = 1; t <= seconds && (h.creatures.length || h.params.spores); t++) {
   f.step()
   if (t > 500) lowest = Math.min(lowest, h.creatures.length)
   if (t === Math.floor(seconds * 0.75)) late = { ...h.deaths }
+  if (t % 100 === 0 && t > seconds * 0.75) census()
   if (t % 100 === 0 && h.creatures.length) {
     const bodies = h.creatures.map(c => c.body)
     history.push({ time: t, population: bodies.length, variety: variety(bodies), trades: trades(h.creatures), largest: Math.max(...bodies.map(b => b.cells.length)), ...mean(bodies.map(bodyTraits)) })
@@ -66,6 +77,7 @@ const brief = {
   cells: +(2 ** avg(x => x.size)).toFixed(2), largest: Math.round(avg(x => x.largest)), variety: +avg(x => x.variety).toFixed(1),
   muscle: +avg(x => x.muscle).toFixed(3), mouths: +avg(x => x.mouths).toFixed(3), flagella: +avg(x => x.flagella).toFixed(3), flesh: +avg(x => x.flesh).toFixed(3), coat: +avg(x => x.coat).toFixed(2),
   living: Object.fromEntries(['leaf', 'prey', 'drift'].map(k => [k, `${Math.round(100 * avg(x => x.trades[k]))}%`])),
+  ...(h.params.vents ? { places: Object.fromEntries(Object.entries(places).map(([k, [n, size, warmth, coat]]) => [k, { n: Math.round(n / (seconds / 400)), cells: +(2 ** (size / n)).toFixed(1), warmth: +(warmth / n).toFixed(1), coat: +(coat / n).toFixed(2) }])) } : {}),
   deaths: Object.fromEntries(Object.entries(deaths).filter(([, v]) => v).map(([k, v]) => [k, `${Math.round(100 * v / total)}%`])),
 }
 if (out) writeFileSync(out, JSON.stringify({ ...brief, settings: process.argv[5], history, bodies: [...common.values()].sort((a, b) => b.n - a.n).slice(0, 6) }))

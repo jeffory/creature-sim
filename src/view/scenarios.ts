@@ -15,12 +15,13 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'web', name: 'Food web', about: 'Light feeds leaves, and creatures may hunt each other. Grazers and hunters have to evolve.', params: { ...LIVING, spores: 5 } },
   { id: 'chaos', name: 'Chaos', about: 'A food web with seasons, blooms, lightning and extra mutations.', params: { ...LIVING, spores: 10, swallowing: true, season: 6, bloom: 0.7, strikes: 10, mutation: 1.2 } },
   { id: 'dusk', name: 'Dusk', about: 'A food web in dim, hungry water, where moving pays more than basking.', params: { ...LIVING, spores: 5, light: 0.15, foodRate: 4 } },
+  { id: 'vents', name: 'Hot springs', about: 'Near-freezing water with three warm vents, where half the food rises. Life crowds around them.', params: { coldBlood: true, plants: 0.4, biting: true, temp: 3, vents: 3, foodRate: 8, spores: 5 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
   { id: 'sunlit', name: 'Sunlit shallows', about: 'Strong light feeds leaves, and half the food is tough plants.', params: { coldBlood: true, plants: 0.5, light: 0.2 } },
   { id: 'garden', name: 'Tough garden', about: 'Half the food is plants that only stronger bodies can tear.', params: { coldBlood: true, plants: 0.5 } },
   { id: 'radioactive', name: 'Radioactive', about: 'Twice the usual mutations, with some light and plants.', params: { coldBlood: true, plants: 0.5, light: 0.1, mutation: 1.5 } },
-  { id: 'boom', name: 'Boom and bust', about: 'Food floods in, then almost stops, over and over.', params: { coldBlood: true, plants: 0.5, light: 0.1, bloom: 0.9 } },
+  { id: 'boom', name: 'Boom and bust', about: 'Food floods in, then almost stops, over and over.', params: { coldBlood: true, plants: 0.5, light: 0.15, bloom: 0.75, spores: 5 } },
 ]
 
 /** Which scenarios the two tanks start with. */

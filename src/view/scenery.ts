@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec3 } from '../sim/growth.ts'
-import { BLAST } from '../sim/habitat.ts'
+import { BLAST, MOST_VENTS } from '../sim/habitat.ts'
 import { type Weed } from '../sim/weed.ts'
 import type { Frame } from './session.ts'
 
@@ -11,6 +11,8 @@ const MOST_PLANTS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
 /** Milliseconds a flash lasts, and the least time between two, so that storms in fast-forward do not flicker. */
 const FLASH = 700, FLASH_GAP = 450
 const BOLT = 7
+/** Rocks round a vent, and motes rising from it. */
+const ROCKS = 7, MOTES = 14, PLUME_HEIGHT = 13
 
 const mix = (stops: [number, string][]) => {
   const at = stops.map(([t, c]) => [t, new THREE.Color(c)] as const)
@@ -41,6 +43,9 @@ export class Scenery {
   private weed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1, 0.34).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#93b04a', transparent: true, opacity: 0.38, depthWrite: false }), MOST_STEMS)
   private blast = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, depthWrite: false }))
   private bolt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshBasicMaterial({ color: '#fffdf0', transparent: true }), BOLT)
+  private rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#6b5a52' }), MOST_VENTS * ROCKS)
+  private motes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ff9a4d', transparent: true, opacity: 0.55, depthWrite: false }), MOST_VENTS * MOTES)
+  private vents: readonly Vec3[] = []
   private size: Vec3
   private planted = ''
   private seen: Set<string> | null = null
@@ -61,10 +66,10 @@ export class Scenery {
     for (const m of [water, edges, this.glow]) m.position.set(w / 2, h / 2, d / 2)
     const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
     base.position.set(w / 2, FLOOR - 0.9, d / 2)
-    for (const m of [this.tufts, this.stalks, this.weed, this.bolt]) { m.count = 0; m.frustumCulled = false }
+    for (const m of [this.tufts, this.stalks, this.weed, this.bolt, this.rocks, this.motes]) { m.count = 0; m.frustumCulled = false }
     this.tufts.setColorAt(0, SOFT)
     this.blast.visible = false
-    this.group.add(water, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt)
+    this.group.add(water, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
@@ -76,6 +81,7 @@ export class Scenery {
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
     this.plant(f.plants)
     const planted = JSON.stringify(f.weed)
+    if (f.vents.length !== this.vents.length || f.vents.some((v, i) => v[0] !== this.vents[i][0])) this.open(f.vents)
     if (planted !== this.planted) { this.planted = planted; this.sow(f.weed) }
     const keys = f.scars.map(s => `${s.time} ${s.pos}`), fresh = this.seen ? keys.findLastIndex(k => !this.seen!.has(k)) : -1
     this.seen = new Set(keys)
@@ -93,6 +99,34 @@ export class Scenery {
       this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(1, y - FLOOR, 1)))
     }
     this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
+  }
+
+  private open(vents: readonly Vec3[]): void {
+    this.vents = vents
+    this.rocks.count = vents.length * ROCKS
+    this.motes.count = vents.length * MOTES
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+    vents.forEach(([x, , z], v) => {
+      for (let i = 0; i < ROCKS; i++) {
+        const a = i / ROCKS * 2 * Math.PI, k = quirk(x + i, z), tall = 1.2 + 1.8 * k
+        q.setFromAxisAngle(up, a + k)
+        this.rocks.setMatrixAt(v * ROCKS + i, m.compose(new THREE.Vector3(x + 1.5 * Math.cos(a), FLOOR + tall / 2, z + 1.5 * Math.sin(a)), q, new THREE.Vector3(1.1, tall, 1.1)))
+      }
+    })
+    this.rocks.instanceMatrix.needsUpdate = true
+    this.rise(0)
+  }
+
+  /** Motes drift up each vent, spreading and shrinking as they go. */
+  private rise(now: number): void {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion()
+    this.vents.forEach(([x, , z], v) => {
+      for (let i = 0; i < MOTES; i++) {
+        const k = quirk(x + i, z), t = (i / MOTES + now / 9000) % 1, a = k * 2 * Math.PI + 2 * t, r = 0.5 + 2.6 * t * k
+        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), PLUME_HEIGHT * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.5 * (1 - t) + 0.08)))
+      }
+    })
+    this.motes.instanceMatrix.needsUpdate = true
   }
 
   private sow(weed: Weed[]): void {
@@ -126,8 +160,9 @@ export class Scenery {
     this.bolt.instanceMatrix.needsUpdate = true
   }
 
-  /** Fades the last flash. */
+  /** Moves what rises from vents, and fades the last flash. */
   animate(now: number): void {
+    if (this.vents.length && !this.calm.matches) this.rise(now)
     const t = (now - this.flashAt) / FLASH, on = t < 1
     this.blast.visible = this.bolt.visible = on
     if (!on) return

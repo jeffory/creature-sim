@@ -189,9 +189,10 @@ export class Live {
     const hunt = chase ? this.heading(p, a.prey!.swimmer.position()) : NOWHERE, away = fear > 1e-3 ? this.escape(a, p) : NOWHERE
     // While it hunts, food can wait.
     const forage = chase ? 0 : pull * food
-    const x = forage * to[0] + chase * hunt[0] + fear * away[0]
-    const y = forage * to[1] + pull * (3 * comfort * c.unease() + light) + chase * hunt[1] + fear * away[1]
-    const z = forage * to[2] + chase * hunt[2] + fear * away[2], size = Math.hypot(x, y, z)
+    const ease = pull * 3 * comfort * c.unease(), warm = ease ? h.warmer(p) : NOWHERE
+    const x = forage * to[0] + ease * warm[0] + chase * hunt[0] + fear * away[0]
+    const y = forage * to[1] + ease * warm[1] + pull * light + chase * hunt[1] + fear * away[1]
+    const z = forage * to[2] + ease * warm[2] + chase * hunt[2] + fear * away[2], size = Math.hypot(x, y, z)
     // Chewing creatures still swim for the next piece, but those with weak instincts hardly stir.
     a.drive = Math.min(1, pull * (food + 3 * comfort * Math.abs(c.unease()) + light) + chase + fear)
     if (size > 1e-6) a.want = [x / size, y / size, z / size]
@@ -242,7 +243,7 @@ export class Live {
     c.chewing -= dt * c.vigour
     const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
     a.work = s.work; a.muscle = s.muscleWork
-    const outcome = live(c, dt, h.waterAt(at[1]), { thrust, muscle }, a.eaten, h.rng, h.rules)
+    const outcome = live(c, dt, h.heatAt(at), { thrust, muscle }, a.eaten, h.rng, h.rules)
     a.eaten = 0
     const child = h.apply(c, outcome)
     if (child) newborn.push(child)

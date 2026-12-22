@@ -43,13 +43,16 @@ export interface HabitatParams {
   strikes: number
   /** Dormant spores of past creatures that hatch per 1,000 seconds. */
   spores: number
+  /** Hot springs in the floor, at most `MOST_VENTS`, and how many degrees they add at their mouths. */
+  vents: number
+  ventHeat: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120,
   mutation: MUTATION_RATE, coldBlood: false,
-  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0,
+  season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14,
 }
 
 /** How far a creature can sense food. */
@@ -60,6 +63,9 @@ export const BLAST = 10
 const MURK = 7, SHADE = 0.2
 /** Width of the squares of surface within which leaves shade each other. */
 const PLOT = 8
+/** How far a vent's heat reaches, how widely its food scatters, and the share of all food that rises from vents. */
+export const MOST_VENTS = 4
+const PLUME = 5, SCATTER = 3.5, VENTED = 0.5
 /** Past genomes kept as spores. */
 const MOST_PAST = 200
 
@@ -82,10 +88,15 @@ export class Habitat {
   /** Struck by the player but still listed, until whoever moves time removes them. */
   readonly doomed = new Set<number>()
   private nextId = 1
+  /** Where vents can open, spread over the quarters of the floor. */
+  private readonly spots: readonly Vec3[]
 
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {
     this.params = { ...params }
     this.rng = new Rng(seed)
+    // Vents have their own dice, so that having them changes nothing else.
+    const dice = new Rng(seed + 77777), [w, , d] = params.size, first = dice.int(MOST_VENTS)
+    this.spots = [0, 3, 1, 2].map(i => (i + first) % MOST_VENTS).map(q => [w * (0.5 * (q % 2) + dice.range(0.15, 0.35)), 0, d * (0.5 * (q >> 1) + dice.range(0.15, 0.35))])
     this.rules = NATURE
     this.change({})
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
@@ -101,9 +112,43 @@ export class Habitat {
 
   anywhere(): Vec3 { return this.params.size.map(s => this.rng.range(0, s)) as Vec3 }
 
+  /** Temperature of open water at a height, away from any vent. */
   waterAt(y: number): number {
     const { temp, gradient, size, season, seasonLength } = this.params
     return temp + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
+  }
+
+  vents(): readonly Vec3[] { return this.spots.slice(0, this.params.vents) }
+
+  /** Temperature at a point, vents included. */
+  heatAt(p: Vec3): number {
+    return this.vents().reduce((sum, v) => sum + this.plume(p, v), this.waterAt(p[1]))
+  }
+
+  private plume(p: Vec3, v: Vec3): number {
+    // Hot water rises, so a plume is taller than it is wide.
+    return this.params.ventHeat * Math.exp(-((p[0] - v[0]) ** 2 + ((p[1] - v[1]) / 1.6) ** 2 + (p[2] - v[2]) ** 2) / (2 * PLUME ** 2))
+  }
+
+  /** The direction in which the water warms fastest. */
+  warmer(p: Vec3): Vec3 {
+    if (!this.params.vents) return [0, 1, 0]
+    const way: Vec3 = [0, this.params.gradient / this.params.size[1], 0]
+    for (const v of this.vents()) {
+      const pull = this.plume(p, v) / PLUME ** 2
+      way[0] += pull * (v[0] - p[0]); way[1] += pull * (v[1] - p[1]) / 1.6 ** 2; way[2] += pull * (v[2] - p[2])
+    }
+    const n = Math.hypot(...way)
+    return n > 1e-6 ? [way[0] / n, way[1] / n, way[2] / n] : [0, 1, 0]
+  }
+
+  /** Where the next piece of food appears. */
+  private source(): Vec3 {
+    const vents = this.vents()
+    if (!vents.length || !this.rng.chance(VENTED)) return this.anywhere()
+    const [x, y, z] = this.rng.pick(vents), p: Vec3 = [x + SCATTER * this.rng.gauss(), y + Math.abs(1.6 * SCATTER * this.rng.gauss()), z + SCATTER * this.rng.gauss()]
+    this.keepInside(p)
+    return p
   }
 
   /** Energy per second that leaves make for each creature, in the same order. Leaves shade their neighbours. */
@@ -148,7 +193,7 @@ export class Habitat {
         this.plants.push({ pos: this.anywhere(), tough: toughness(toughest, this.rng) })
       }
     }
-    for (let n = this.rng.poisson(foodRate * (1 - plants) * seconds); n > 0 && this.food.length < maxFood; n--) this.food.push(this.anywhere())
+    for (let n = this.rng.poisson(foodRate * (1 - plants) * seconds); n > 0 && this.food.length < maxFood; n--) this.food.push(this.source())
   }
 
   keepInside(p: Vec3): void { this.params.size.forEach((s, k) => { p[k] = Math.min(s, Math.max(0, p[k])) }) }
