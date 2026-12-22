@@ -2,6 +2,7 @@ import { ancestor, type Genome } from './genome.ts'
 import type { Vec3 } from './growth.ts'
 import { type Creature, type Death, NATURE, type Outcome, type Rules, born } from './life.ts'
 import { Rng } from './rng.ts'
+import type { Weed } from './weed.ts'
 
 export interface HabitatParams {
   size: Vec3
@@ -15,10 +16,12 @@ export interface HabitatParams {
   founders: number
   /** Whether creatures can swallow smaller ones. Only fast-forward supports this so far. */
   swallowing: boolean
+  /** Clumps that only small creatures can enter. Only fast-forward supports this so far. */
+  weed: Weed[]
 }
 
 export const TANK: HabitatParams = {
-  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false,
+  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, weed: [],
 }
 
 /** How far a creature can sense food. */

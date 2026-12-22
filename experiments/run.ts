@@ -1,5 +1,5 @@
-/** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json] [swallow|peace].
- * The last argument selects the hunting experiment's water: twice the food, so that populations are large enough
+/** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json] [swallow|peace] [weed].
+ * The sixth argument, if given, is the share of the floor planted with weed. The fifth selects the hunting experiment's water: twice the food, so that populations are large enough
  * to survive hunting, with or without swallowing. Prints one JSON line. */
 import { writeFileSync } from 'node:fs'
 import { FastForward } from '../src/sim/fast.ts'
@@ -8,11 +8,13 @@ import type { Creature } from '../src/sim/life.ts'
 import { bodyTraits, mean, type Traits } from '../src/sim/stats.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
+import { plantWeed } from '../src/sim/weed.ts'
+import { Rng } from '../src/sim/rng.ts'
 
 await initPhysics()
 const [temp, seed, seconds] = process.argv.slice(2, 5).map(Number)
-const hunting = process.argv[6]
-const h = new Habitat({ ...TANK, temp, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
+const hunting = process.argv[6], weed = plantWeed(TANK.size, Number(process.argv[7] ?? 0), new Rng(seed))
+const h = new Habitat({ ...TANK, temp, weed, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
 const samples: Traits[] = [], history: (Traits & { time: number; population: number })[] = [], started = performance.now()
 /** Deaths while the ancestor's body is still common, before adaptation. */
 let early = { ...h.deaths }
