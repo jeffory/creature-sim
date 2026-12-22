@@ -269,3 +269,5 @@ Exploration, seeds 2521–2545: with half of all food darting and 9 pieces a sec
 2. **It is survivable.** At most 2 of 20 populations with darters die out.
 
 **Result, seeds 2601–2620: passed, narrowly.** 15 of 20 pairs gained 10 points or more, exactly the number needed, and no population died out. The medians were 38% flagella with darters and 14% without. One pair went the other way by 31 points, because tails also spread now and then in plain water.
+
+**Mixing darters with everything else** (exploration, seeds 2631–2660). Light, plants, darters and biting together, at 12 pieces a second, gave the most varied populations yet. Over ten seeds, a median of 21% of creatures lived mainly on others, against 4% in Chaos. There were 9.3 equally common kinds of body against 5.2, and no population fell below 38. That mix is the Reef scenario. Tails stay rare in it, at about 4% of the body, because bodies there are large and slow. Adding a current to darters without light killed 2 of 5 populations.

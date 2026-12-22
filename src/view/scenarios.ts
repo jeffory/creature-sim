@@ -20,6 +20,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'river', name: 'River', about: 'A food web in moving water. Food washes in on one side, and whatever reaches the other is carried off.', params: { ...LIVING, mutation: MUTATION_RATE, current: 0.4, spores: 5 } },
   { id: 'divided', name: 'Divided', about: 'A glass wall between warm and cold water. Let each side go its own way, then remove the wall in the settings.', params: { ...LIVING, mutation: MUTATION_RATE, temp: 11, contrast: 14, wall: true, foodRate: 12, spores: 3 } },
   { id: 'unsettled', name: 'Unsettled', about: 'A food web struck by one upheaval after another: cold snaps, famines, feasts, storms and worse.', params: { ...LIVING, upheavals: 4, spores: 5 } },
+  { id: 'reef', name: 'Reef', about: 'Plenty of everything: light, plants, darters and each other. Many ways to live, side by side.', params: { ...LIVING, light: 0.2, plants: 0.3, darters: 0.3, foodRate: 12, spores: 3 } },
   { id: 'shoals', name: 'Shoals', about: 'Half the food flees, and the fastest of it is the richest. Whatever can swim eats best.', params: { darters: 0.5, foodRate: 9 } },
   { id: 'warm', name: 'Warm', about: 'Plain warm water with drifting food.', params: { temp: 18 } },
   { id: 'cold', name: 'Cold', about: 'The same water, near freezing. Keeping warm costs energy.', params: { temp: 4 } },
@@ -30,7 +31,7 @@ export const SCENARIOS: readonly Scenario[] = [
 ]
 
 /** Which scenarios the two tanks start with. */
-export const DEFAULT_PAIR = ['divided', 'chaos']
+export const DEFAULT_PAIR = ['divided', 'reef']
 
 export const scenario = (id: string | null, or: string): Scenario =>
   SCENARIOS.find(s => s.id === id) ?? SCENARIOS.find(s => s.id === or)!

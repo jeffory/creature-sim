@@ -6,6 +6,7 @@ import type { Vec3 } from '../src/sim/growth.ts'
 import { Habitat, type HabitatParams, TANK } from '../src/sim/habitat.ts'
 import { born, type Creature } from '../src/sim/life.ts'
 import { Live } from '../src/sim/live.ts'
+import { plantEnergy } from '../src/sim/plants.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
@@ -89,4 +90,12 @@ test('darters that nobody can catch die off, so they never keep new ones from ar
   expect(h.darters.filter(d => d.speed === 9).length).toBeLessThan(0.1 * h.params.maxDarters)
   expect(h.darters.length).toBeGreaterThan(50)
   expect(h.darters.length).toBeLessThan(h.params.maxDarters)
+})
+
+test('plants and darters together never bring more food than the habitat is due', () => {
+  const h = water({ foodRate: 6, plants: 0.8, darters: 0.8, maxDarters: 1e9, maxPlants: 1e9, maxFood: 1e9 })
+  for (let t = 0; t < 1000; t++) h.addFood(1)
+  const energy = h.food.length * 5 + h.darters.reduce((s, d) => s + darterEnergy(d.speed), 0) + h.plants.reduce((s, p) => s + plantEnergy(p.tough), 0)
+  expect(energy / 30000).toBeGreaterThan(0.93)
+  expect(energy / 30000).toBeLessThan(1.07)
 })

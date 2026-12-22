@@ -304,8 +304,10 @@ export class Habitat {
   addFood(seconds: number): void {
     const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants, darters, swiftest, maxDarters } = this.params
     seconds *= this.plenty()
+    // Shares that add up to more than everything are scaled down to fit.
+    const fit = 1 / Math.max(1, plants + darters)
     if (plants > 0) {
-      const rate = plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.map(p => p.pos), maxPlants)
+      const rate = fit * plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.map(p => p.pos), maxPlants)
       for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
         if (full.everywhere()) break
         const pos = this.anywhere(), tough = toughness(toughest, this.rng)
@@ -313,7 +315,7 @@ export class Habitat {
       }
     }
     if (darters > 0) {
-      const rate = darters * foodRate * foodEnergy / averageDarter(swiftest), full = this.fullness(this.darters.map(d => d.pos), maxDarters)
+      const rate = fit * darters * foodRate * foodEnergy / averageDarter(swiftest), full = this.fullness(this.darters.map(d => d.pos), maxDarters)
       for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
         if (full.everywhere()) break
         const pos = this.anywhere(), speed = swiftness(swiftest, this.rng)
