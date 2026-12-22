@@ -76,3 +76,27 @@ test('strikes happen at the asked-for rate in both speeds', () => {
   expect(g.deaths.struck).toBeGreaterThan(0)
   expect(g.creatures.length).toBe(60 + g.births - Object.values(g.deaths).reduce((a, b) => a + b, 0))
 })
+
+test('settings can change while time runs, without touching what they were made from', () => {
+  const made = { ...TANK }, h = new Habitat(made, 1), kept = h.params
+  h.rules = { ...h.rules, fertile: false }
+  h.change({ temp: 7, mutation: 2, coldBlood: true, acid: 0.03 })
+  expect(h.params).toBe(kept)
+  expect(h.waterAt(10)).toBeCloseTo(7)
+  expect(h.rules).toMatchObject({ mutation: 2, coldBlood: true, acid: 0.03, fertile: false })
+  expect(made).toEqual(TANK)
+  h.change({ temp: 9 })
+  expect(h.rules).toMatchObject({ mutation: 2, coldBlood: true, acid: 0.03 })
+})
+
+test('creatures struck by hand are counted once and go at the next storm, even when there are no others', () => {
+  const h = empty({})
+  h.creatures = [grown({}, 1), grown({}, 2)]
+  h.creatures[1].pos = [38, 10, 38]
+  h.smite([10, 10, 10]); h.smite([10, 10, 10])
+  expect(h.deaths.struck).toBe(1)
+  expect([...h.doomed]).toEqual([1])
+  expect([...h.storm(1)]).toEqual([1])
+  expect(h.doomed.size).toBe(0)
+  expect(h.storm(1).size).toBe(0)
+})

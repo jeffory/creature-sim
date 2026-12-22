@@ -19,7 +19,9 @@ export const weedVolume = (size: Vec3, weed: Weed[]): number => area(weed) * siz
 export function plantWeed(size: Vec3, share: number, rng: Rng): Weed[] {
   const r = Math.sqrt(share * size[0] * size[2] / (CLUMPS * Math.PI)), weed: Weed[] = []
   for (let tries = 0; share > 0 && weed.length < CLUMPS; tries++) {
-    if (tries > 10_000) throw new Error(`No room for weed over ${share} of the floor`)
+    if (tries > 1_000_000) throw new Error(`No room for weed over ${share} of the floor`)
+    // Early clumps can leave no gap wide enough for the last ones, so start over.
+    if (tries % 10_000 === 10_000 - 1) weed.length = 0
     const w = { x: rng.range(r, size[0] - r), z: rng.range(r, size[2] - r), r }
     if (weed.every(o => Math.hypot(o.x - w.x, o.z - w.z) >= 2 * r)) weed.push(w)
   }
