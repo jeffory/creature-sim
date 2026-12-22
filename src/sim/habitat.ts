@@ -58,6 +58,8 @@ export const SENSE = 12
 export const BLAST = 10
 /** Depth over which light fades to about a third, and leaf cells per square of surface that halve each other's light. */
 const MURK = 7, SHADE = 0.2
+/** Width of the squares of surface within which leaves shade each other. */
+const PLOT = 8
 /** Past genomes kept as spores. */
 const MOST_PAST = 200
 
@@ -104,12 +106,14 @@ export class Habitat {
     return temp + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
   }
 
-  /** Energy per second that leaves make for each creature, in the same order. Leaves shade one another. */
+  /** Energy per second that leaves make for each creature, in the same order. Leaves shade their neighbours. */
   sunlight(creatures: Creature[]): number[] {
     const { light, size } = this.params
     if (!light) return creatures.map(() => 0)
-    const shade = 1 + creatures.reduce((s, c) => s + c.form.leaves, 0) / (SHADE * size[0] * size[2])
-    return creatures.map(c => light * c.form.leaves * Math.exp((c.pos[1] - size[1]) / MURK) / shade)
+    const wide = Math.ceil(size[0] / PLOT), deep = Math.ceil(size[2] / PLOT), leaves = new Float64Array(wide * deep)
+    const plot = (c: Creature) => Math.min(wide - 1, Math.floor(c.pos[0] / PLOT)) + wide * Math.min(deep - 1, Math.floor(c.pos[2] / PLOT))
+    for (const c of creatures) leaves[plot(c)] += c.form.leaves
+    return creatures.map(c => light * c.form.leaves * Math.exp((c.pos[1] - size[1]) / MURK) / (1 + leaves[plot(c)] / (SHADE * PLOT * PLOT)))
   }
 
   /** Kills everything near a point except those already gone, and returns who died. Removing them is up to the caller. */

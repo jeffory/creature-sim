@@ -16,14 +16,14 @@ const grown = (g: Genome, id: number, x: number) => { const c = born(id, g, 15, 
 const HUNTER = [gene({ tissue: 'mouth', size: [2, 1, 1] }), gene({ dir: 0, tissue: 'flesh', size: [2, 1, 1] })]
 const PATCH: Weed[] = [{ x: 10, z: 20, r: 8 }]
 
-/** Five five-celled hunters in open water, and forty prey that keep still at `x`. Returns how many were eaten. */
+/** Five five-celled hunters in open water just within sight, and forty prey that keep still at `x`. Returns how many were eaten. */
 function hunted(prey: Gene[], x: number, weed: Weed[]) {
   const h = new Habitat({ ...TANK, swallowing: true, founders: 0, foodRate: 0, weed }, 1)
   h.rules = { mortal: false, fertile: false }
-  for (let i = 0; i < 45; i++) h.creatures.push(i < 5 ? grown(make(HUNTER, { hunt: 2 }), i + 1, 35) : grown(make(prey, { food: 0 }), i + 1, x))
+  for (let i = 0; i < 45; i++) h.creatures.push(i < 5 ? grown(make(HUNTER, { hunt: 2 }), i + 1, x + 9) : grown(make(prey, { food: 0 }), i + 1, x))
   const f = new FastForward(h, new AbilityCache())
   for (let t = 0; t < 30; t++) {
-    for (const c of h.creatures) if (c.genome.instincts.food) c.energy = 15; else c.pos = [x, 10, 20]
+    for (const c of h.creatures) if (c.genome.instincts.food) { c.energy = 15; c.pos = [x + 9, 10, 20] } else c.pos = [x, 10, 20]
     f.step()
   }
   return h.deaths.eaten
@@ -43,7 +43,7 @@ test('small creatures alarmed by bigger ones make for the weed', () => {
   const hiding = (flee: number) => {
     const h = new Habitat({ ...TANK, swallowing: true, founders: 0, weed: PATCH }, 3)
     h.rules = { mortal: false, fertile: false }
-    for (let i = 0; i < 60; i++) h.creatures.push(i < 30 ? grown(make(HUNTER, {}), i + 1, 35) : grown(make([], { flee }), i + 1, 24))
+    for (let i = 0; i < 60; i++) h.creatures.push(i < 30 ? grown(make(HUNTER, {}), i + 1, 24) : grown(make([], { flee }), i + 1, 20))
     const f = new FastForward(h, new AbilityCache())
     for (let t = 0; t < 30; t++) f.step()
     return h.creatures.filter(c => c.form.cells === 1 && inWeed(c.pos, PATCH)).length

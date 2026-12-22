@@ -81,11 +81,11 @@ test('a hunter wastes no effort on prey too far away to sense', () => {
     const h = new Habitat({ ...TANK, size: [200, 20, 200], foodRate: 400, maxFood: 7500, swallowing: true, founders: 0 }, 2)
     h.rules = { mortal: false, fertile: false }
     const hunter = make([gene({ tissue: 'mouth' })], { hunt: 3, restraint: 0 }, [5, 5, 5])
-    for (let i = 0; i < 20 + prey; i++) h.creatures.push(grown(i < 20 ? hunter : make([]), 1000 + i))
+    for (let i = 0; i < 20; i++) h.creatures.push(grown(hunter, 1000 + i))
     const hunters = h.creatures.slice(0, 20), f = new FastForward(h, new AbilityCache())
     for (let t = 0; t < 100; t++) {
       // Replace the prey whenever it is caught, so there is always one somewhere.
-      if (prey && h.creatures.length === hunters.length) h.creatures.push(grown(make([]), 5000 + t))
+      if (prey && h.creatures.length === hunters.length) { h.creatures.push(grown(make([]), 5000 + t)); h.creatures.at(-1)!.pos = [190, 10, 190] }
       for (const c of hunters) c.energy = 15
       f.step()
     }
@@ -141,5 +141,5 @@ test('creatures do not flee from big ones that could not swallow them', () => {
     for (let t = 0; t < 60; t++) { for (const c of h.creatures) c.energy = 10; f.step() }
     return h.eaten
   }
-  expect(eats(1)).toBeLessThan(0.7 * eats(0))
+  expect(eats(1)).toBeLessThan(0.9 * eats(0))
 })

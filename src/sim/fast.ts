@@ -16,16 +16,30 @@ const RIVALRY = 1.8
 interface Zone {
   volume: number
   food: Vec3[]
-  /** From softest to toughest. */
   plants: Plant[]
-  /** From smallest to largest. */
-  bySize: Creature[]
-  /** The largest prey each creature could swallow, in ascending order. */
-  reaches: number[]
+  creatures: Creature[]
 }
 
-/** Prey is this much nearer than if creatures were scattered evenly, since families stay close; matched to live runs. */
-const KIN = 0.65
+/** Half the width of the patch of water a creature forages in, and how far it moves to seize a piece of food. */
+const PATCH = 10, LUNGE = 4
+
+interface Forage { crumbs: Vec3[]; plants: Plant[]; density: number }
+
+const squared = (a: Vec3, b: Vec3) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+
+/** Moves a point towards another by up to a distance, or away from it by a negative one. */
+function towards(p: Vec3, goal: Vec3, distance: number): void {
+  const d = Math.sqrt(squared(p, goal)), t = Math.min(1, distance / Math.max(d, 1e-6))
+  for (let k = 0; k < 3; k++) p[k] += (goal[k] - p[k]) * (d > 1e-6 ? t : 0)
+}
+
+function nearestOf(at: Vec3, { crumbs, plants }: Forage): { crumb: Vec3 | null; plant: Plant | null } {
+  let best = Infinity, crumb: Vec3 | null = null, plant: Plant | null = null
+  for (const p of crumbs) { const d = squared(at, p); if (d < best) { best = d; crumb = p } }
+  for (const p of plants) { const d = squared(at, p.pos); if (d < best) { best = d; plant = p; crumb = null } }
+  return { crumb, plant }
+}
+
 /** Bites a creature can take in one second. */
 const MOST_BITES = 8
 
@@ -41,14 +55,8 @@ interface Plan {
   climb: number
   drive: number
   prey: Creature | null
+  threat: Creature | null
   distance: number
-}
-
-/** How many entries of an ascending list satisfy a limit. */
-function count<T>(list: T[], within: (x: T) => boolean): number {
-  let lo = 0, hi = list.length
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (within(list[mid])) lo = mid + 1; else hi = mid }
-  return lo
 }
 
 /** Pieces of food reached per second at a given speed and food density, when each takes `chew` seconds to swallow. */
@@ -139,26 +147,36 @@ export class FastForward {
       const effort = { thrust: p.can.thrustPower * p.drive, muscle: p.can.musclePower * p.drive }
       let gained = (meals.get(c) ?? 0) + sun.get(c)!
       c.sunned += sun.get(c)!; c.hunted += meals.get(c) ?? 0
+      let goal: Vec3 | null = null
       if (p.food > 0) {
-        const { food, plants, volume } = p.zone, strength = pull(c)
-        let edible = plants.length ? count(plants, x => x.tough <= strength) : 0
-        const richness = edible ? plants.slice(0, edible).reduce((s, x) => s + plantEnergy(x.tough), 0) : 0
-        const chew = c.chewTime() / c.vigour * (food.length + richness / params.foodEnergy) / Math.max(1, food.length + edible)
-        const bites = Math.min(food.length + edible, rng.poisson(feedingRate(p.can.speed * p.food, (food.length + edible) / volume, chew)))
-        for (let i = 0; i < bites; i++) {
-          const at = rng.int(food.length + edible)
-          if (at < food.length) { food.splice(at, 1); gained += params.foodEnergy * foodShare(c.genome); h.eaten++ }
-          else { gained += plantEnergy(plants.splice(at - food.length, 1)[0].tough); edible-- }
+        const { food, plants } = p.zone, near = this.around(c, p.zone), n = near.crumbs.length + near.plants.length
+        const richness = near.plants.reduce((sum, x) => sum + plantEnergy(x.tough), 0)
+        const chew = c.chewTime() / c.vigour * (near.crumbs.length + richness / params.foodEnergy) / Math.max(1, n)
+        for (let bites = Math.min(n, rng.poisson(feedingRate(p.can.speed * p.food, near.density, chew))); bites > 0; bites--) {
+          const { crumb, plant } = nearestOf(c.pos, near)
+          if (plant) {
+            plants.splice(plants.indexOf(plant), 1); near.plants.splice(near.plants.indexOf(plant), 1)
+            gained += plantEnergy(plant.tough)
+          } else if (crumb) {
+            food.splice(food.indexOf(crumb), 1); near.crumbs.splice(near.crumbs.indexOf(crumb), 1)
+            gained += params.foodEnergy * foodShare(c.genome); h.eaten++
+          }
+          towards(c.pos, plant?.pos ?? crumb!, LUNGE)
         }
+        const next = nearestOf(c.pos, near)
+        goal = next.plant?.pos ?? next.crumb
       }
       if (p.drive > 0) {
-        // Small creatures flee into weed if there is any; others just flee.
-        const hide = weed.length && fits(c) && p.zone === open ? p.flee : 0
-        const roam = p.can.speed * (p.drive - Math.abs(p.climb) - hide) * 0.7
-        c.pos[1] += p.can.speed * p.climb + roam * rng.gauss()
+        // Small creatures flee into weed if there is any; others away from what they fear.
+        const { speed } = p.can, hide = weed.length && fits(c) && p.zone === open ? p.flee : 0
+        if (goal) towards(c.pos, goal, speed * p.food)
+        if (p.prey) towards(c.pos, p.prey.pos, speed * p.hunt)
+        if (hide) towardsWeed(c.pos, weed, speed * hide)
+        else if (p.threat && p.flee) towards(c.pos, p.threat.pos, -speed * p.flee)
+        const roam = speed * (p.drive - Math.abs(p.climb) - hide - (goal ? p.food : 0) - (p.prey ? p.hunt : 0)) * 0.7
         c.pos[0] += roam * rng.gauss()
+        c.pos[1] += speed * p.climb + roam * rng.gauss()
         c.pos[2] += roam * rng.gauss()
-        if (hide) towardsWeed(c.pos, weed, p.can.speed * hide)
         h.keepInside(c.pos)
       }
       if (weed.length && !fits(c)) outOfWeed(c.pos, weed)
@@ -177,48 +195,63 @@ export class FastForward {
 
   /** Sorts food and creatures into those in open water and those among the weed, if there is any. */
   private zones(): { open: Zone; sheltered: Zone | null } {
-    const { creatures, food, plants, params: { size, weed, swallowing, biting } } = this.habitat, volume = size[0] * size[1] * size[2]
-    const tough = [...plants].sort((a, b) => a.tough - b.tough)
-    const zone = (volume: number, food: Vec3[], plants: Plant[], bySize: Creature[]): Zone => ({ volume, food, plants, bySize, reaches: bySize.map(largestPrey).sort((a, b) => a - b) })
-    const bySize = swallowing || biting ? [...creatures].sort((a, b) => a.form.cells - b.form.cells) : []
-    if (!weed.length) return { open: zone(volume, food, tough, bySize), sheltered: null }
-    const inside = weedVolume(size, weed)
+    const { creatures, food, plants, params: { size, weed } } = this.habitat, volume = size[0] * size[1] * size[2]
+    if (!weed.length) return { open: { volume, food, plants, creatures }, sheltered: null }
+    const inside = weedVolume(size, weed), out = <T>(list: T[], at: (x: T) => boolean) => list.filter(x => !at(x))
     return {
-      open: zone(volume - inside, food.filter(p => !inWeed(p, weed)), tough.filter(p => !inWeed(p.pos, weed)), bySize.filter(c => !this.hidden(c))),
-      sheltered: zone(inside, food.filter(p => inWeed(p, weed)), tough.filter(p => inWeed(p.pos, weed)), bySize.filter(c => this.hidden(c))),
+      open: { volume: volume - inside, food: out(food, p => inWeed(p, weed)), plants: out(plants, p => inWeed(p.pos, weed)), creatures: out(creatures, c => this.hidden(c)) },
+      sheltered: { volume: inside, food: food.filter(p => inWeed(p, weed)), plants: plants.filter(p => inWeed(p.pos, weed)), creatures: creatures.filter(c => this.hidden(c)) },
     }
+  }
+
+  /** The nearest creature worth hunting and the nearest one to fear. */
+  private sizeUp(c: Creature, zone: Zone, hunts: boolean): { prey: Creature | null; threat: Creature | null; away: number } {
+    const { params: { swallowing, biting }, rng } = this.habitat, reach = largestPrey(c), mood = hunts ? rng.next() : 0
+    let prey: Creature | null = null, threat: Creature | null = null, nearest = SENSE ** 2, feared = ALARM ** 2
+    for (const o of zone.creatures) {
+      if (o === c) continue
+      const d = squared(c.pos, o.pos)
+      if (swallowing && d < feared && largestPrey(o) >= c.form.cells) { feared = d; threat = o }
+      if (hunts && d < nearest && (biting || o.form.cells <= reach) && mood < willingness(c.genome, o.genome)) { nearest = d; prey = o }
+    }
+    return { prey, threat, away: Math.sqrt(nearest) }
+  }
+
+  /** Food and tearable plants within about a sense's reach, and how densely they lie there. */
+  private around(c: Creature, zone: Zone): Forage {
+    const { size } = this.habitat.params, strength = pull(c), at = c.pos
+    const near = (p: Vec3) => Math.abs(p[0] - at[0]) < PATCH && Math.abs(p[2] - at[2]) < PATCH
+    const span = (k: 0 | 2) => Math.min(size[k], at[k] + PATCH) - Math.max(0, at[k] - PATCH)
+    const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => p.tough <= strength && near(p.pos))
+    const share = zone.volume / (size[0] * size[1] * size[2])
+    return { crumbs, plants, density: (crumbs.length + plants.length) / (span(0) * span(2) * size[1] * share) }
   }
 
   /** Decides how every creature splits its effort this second. */
   private plan(open: Zone, sheltered: Zone | null): Map<Creature, Plan> {
-    const { creatures, params, rng } = this.habitat
-    /** Chance that at least one of `count` scattered creatures is within a distance. */
-    const near = (count: number, within: number, volume: number) => 1 - Math.exp(-count / volume * (4 / 3) * Math.PI * within ** 3)
+    const { creatures, params } = this.habitat
     if (this.held.size) {
       const here = new Set(creatures)
       for (const [hunter, prey] of this.held) if (!here.has(hunter) || !here.has(prey)) this.held.delete(hunter)
     }
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
-      const zone = sheltered && this.hidden(c) ? sheltered : open, { bySize, reaches, volume } = zone
-      const p: Plan = { creature: c, zone, can: this.ability(c), food: 0, hunt: 0, flee: 0, climb: 0, drive: 0, prey: null, distance: 1 }
+      const zone = sheltered && this.hidden(c) ? sheltered : open
+      const p: Plan = { creature: c, zone, can: this.ability(c), food: 0, hunt: 0, flee: 0, climb: 0, drive: 0, prey: null, threat: null, distance: 1 }
       plans.set(c, p)
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
       let hunt = 0, flee = 0
       if (params.swallowing || params.biting) {
-        const reach = largestPrey(c)
-        const threats = !params.swallowing ? 0 : reaches.length - count(reaches, r => r < c.form.cells)
-        flee = 3 * instincts.flee * Math.max(c.hurt, near(threats, ALARM, volume))
-        // Where biting is possible, anything is fair game, though bare bodies without a mouth can do nothing.
-        const choice = params.biting ? (c.form.mouths.length ? bySize.length : 0) : count(bySize, o => o.form.cells <= reach)
-        if (hungry && c.chewing <= 0 && choice && instincts.hunt > 0 && rng.chance(near(choice, SENSE, volume))) {
-          const held = this.held.get(c), prey = held && !(sheltered && this.hidden(held)) ? held : bySize[rng.int(choice)]
-          if (prey !== c) {
-            p.prey = prey
-            hunt = instincts.hunt * willingness(c.genome, prey.genome)
-            p.distance = Math.max(0.5, Math.min(SENSE, prey === held ? 0 : KIN * NEAREST * (choice / volume) ** (-1 / 3)) - REACH)
-          }
+        // Where biting is possible, anything is fair game, though a body without an open mouth can do nothing.
+        const hunts = hungry && c.chewing <= 0 && instincts.hunt > 0 && c.form.mouths.length > 0
+        const seen = this.sizeUp(c, zone, hunts), held = hunts && this.held.get(c)
+        p.threat = seen.threat
+        flee = 3 * instincts.flee * Math.max(c.hurt, seen.threat ? 1 : 0)
+        p.prey = held && !(sheltered && this.hidden(held)) ? held : seen.prey
+        if (p.prey) {
+          hunt = instincts.hunt
+          p.distance = Math.max(0.5, Math.sqrt(squared(c.pos, p.prey.pos)) - REACH)
         }
       }
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
