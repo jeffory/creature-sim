@@ -11,9 +11,10 @@ import { fits, inWeed, towardsWeed, weedVolume } from './weed.ts'
 const NEAREST = 0.554
 /**
  * How much further creatures travel per meal because others chase the same food: nothing extra when alone, and more
- * the more rivals there are for each piece. Matched to live runs with `agree-crowd.ts`.
+ * the more rivals there are for each piece. Matched to live runs with `agree-evolved.ts`, by the food left lying as well as
+ * the food eaten: in a crowd everything gets eaten sooner or later, so what is eaten says little.
  */
-const RIVALRY = 2.5, CROWDING = 0.75
+const RIVALRY = 0.8, CROWDING = 0.75
 /** However slow a creature is, no rival counts for more than this many of its like. */
 const KEENEST = 2
 /** Creatures swim for the next piece while they chew, so the two overlap: 1 would be one after the other, and more is more overlap. */

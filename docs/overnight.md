@@ -7,7 +7,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **Bodies grow now.** In the new Food web scenario they reach about 12 cells instead of 2. In the final test all 20 populations grew at least about three times bigger than in plain water, and none died out.
 - **There are several ways to live.** Some creatures grow leaves and bask, some bite others, and some graze. Each habitat's panel shows the split.
 - **The viewer has 18 scenarios, and settings you can change while it runs.** You can also strike with lightning.
-- **Creatures evolve to swim, even in plain warm water.** That appeared once I corrected fast-forward, which had undervalued swimming. Darters, food that flees, add only a little: in the latest repeat they raised the share of tails in 18 of 20 pairs, but in only 8 by the 10 points my test required, so that test **failed**. *Shoals* has them.
+- **Creatures evolve to swim, even in plain warm water.** That appeared once I corrected fast-forward, which had undervalued swimming. Darters, food that flees, add only a little: in the latest repeat they raised the share of tails in 19 of 20 pairs, but in only 4 by the 10 points my test required (15 were needed), so that test **failed**. It has failed in every repeat since that correction, and this was its lowest score. *Shoals* has them.
 - **Reef and Seabed are the liveliest habitats.** They mix light, plants, darters and hunting, and Seabed adds deep sand. In a survey of the 17 scenarios there were then, only Radioactive held as many kinds of body: about 12 each, against 9 in Chaos.
 - **You can introduce creatures from one habitat to the other.** Click a creature, then send it across, alone or with up to nine of its nearest relatives. The story tells whether their line took over or died out.
 - **Creatures adapt to their own water, though not overwhelmingly.** I moved ten creatures at a time between Warm, Cold, Shoals and Reef. Those from the same kind of water beat outsiders in 50 of 96 match-ups, lost 13 and drew 33.
@@ -53,6 +53,7 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 - A later run failed, with 4 of 20 populations extinct. The cause was a flaw in my cold-blood rule that overheated most of the founders.
 - Fast-forward gave creatures too little food when they were few, and fed ones that would have starved in live. I corrected both and repeated every main test. All passed except darters.
 - That correction broke something else: creatures drawn strongly to light stopped hunting in fast-forward. A review caught it, and I fixed it and repeated the main tests again, with the same outcome.
+- Fast-forward creatures were still too clumsy at finding food in a crowd, which cost Food web and Reef a fifth to a third of their births. I corrected that last, and repeated the main tests once more. All passed except darters.
 - Three reviews by fresh eyes found 30 faults in the night's code. All are fixed and tested.
 - Details of every run, including the failures, are in [design.md](design.md#living-water-passed).
 
@@ -60,5 +61,5 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 
 - Muscle is rare without sand, and tails are rare in River, where I had hoped currents would favour them.
 - Without a wall, populations rarely split into separate species.
-- In settled populations, fast-forward finds about as much food as live in plain and dim water, and 9% less in living water. In Food web it finds about 15% less, and has about a quarter fewer births. Tidal pools is about the same. With very few creatures and little food, it finds up to 44% too much.
+- In settled populations, fast-forward now finds 0.95 to 1.04 times as much food as live. Artificial crowds of identical creatures find up to 43% too much, and grazers drawn fairly strongly to light 69% too much.
 - Creatures still pass through plants and weed, though no longer through each other.

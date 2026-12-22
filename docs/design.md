@@ -429,6 +429,36 @@ The rule was fitted on seeds 41–46 and 4771–4776. On fresh seeds, 4781–478
 
 No run died out in any of the 17 scenarios (seeds 5301–5305). Transplants and handling were not repeated.
 
+## Rivalry, corrected again
+
+Fast-forward still had too few births in habitats with plants. Creatures there ate only about half as many plants as in live, and more than twice as much drifting food had to lie about before they found as much. The rivalry factor had been fitted to the food *eaten* by crowds. In a crowd nearly everything is eaten sooner or later, so that says little; the food left *lying* shows how well creatures find it. Refitted on both, in evolved populations (seeds 61-70), the factor fell from 2.5 to 0.8.
+
+**Confirmed on fresh seeds**, 4821-4828 (Tidal pools 4831-4840), `experiments/agree-evolved.ts`, fast-forward as a share of live. The bar, set beforehand for the first four rows: food eaten and numbers 0.85 to 1.18, births at least 0.85, food lying 0.6 to 1.6. **Passed.**
+
+| Habitat | Drifting food | Plants | Food lying | Creatures | Births |
+|---|---|---|---|---|---|
+| Warm | 1.01 | none | 0.74 | 1.08 | 0.99 |
+| Reef | 0.99 | 0.92 | 1.23 | 0.94 | 0.98 |
+| Food web without plants | 0.96 | none | 1.07 | 1.05 | 0.91 |
+| Food web | 0.99 | 0.90 | 1.03 | 1.00 | 0.97 |
+| Tidal pools | 0.95 | 0.91 | 1.01 | 0.97 | 0.85 |
+
+**What got worse.** Crowds of identical creatures (seeds 71-72) now find 0.90 to 1.43 of live. Of the cases with two urges (seeds 4831-4836), grazing at light 0.8 rose to 1.69, over its bar of 1.5; the other seventeen stayed between 0.79 and 1.29. Evolved populations were judged to matter more.
+
+**Everything repeated**, with the same criteria as before:
+
+| Experiment | Seeds | Result |
+|---|---|---|
+| Living water makes bodies grow | 5601-5620 | **Passed**, 20 of 20, none died out |
+| Warm and cold water shape bodies differently | 5701-5740 | **Passed**, 20 of 20 and 20 of 20 |
+| Darters make swimming evolve | 5801-5820 | **Failed**, 4 of 20 (15 needed), none died out |
+| Sand makes muscle evolve | 5901-5920 | **Passed**, 20 of 20, none died out |
+| Food in settled populations, as a share of live | 6001-6012 | plain 0.95, living 1.04, dim 1.04 |
+
+**Darters** scored lower than in the earlier repeats (10, 7 and 8 of 20). They still raised flagella in 19 of 20 pairs, to a median of 48% against 40% without. Whether this correction weakened their effect or the drop is chance was not tested.
+
+None of the 18 scenarios died out in five runs each (seeds 6101-6105). River and Tough garden grew bigger bodies than in the survey before (8.6 and 5.8 cells against 2.4 in both), which five runs suggest but do not prove. The tides, vents, Seabed and transplant experiments above came before this correction, and their formal tests were not repeated.
+
 ## Solid bodies
 
 In live time, bodies that overlap ease apart, the heavier one less. They are moved without being given speed, because a shove would be motion that nobody worked for, which the check on unsound bodies punishes. The setting is on in every scenario. Fast-forward has no shapes to collide, so it ignores the setting.
