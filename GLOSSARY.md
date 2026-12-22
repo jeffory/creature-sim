@@ -184,6 +184,10 @@ _Avoid_: Invader, immigrant
 The player's direct contact with one creature, either petting or bullying. It is a pressure, never an edit to the creature's genome.
 _Avoid_: Training, taming
 
+**Mood**:
+How calm or stressed a creature is after being handled. It soon fades and is never inherited.
+_Avoid_: Temperament, which is inherited
+
 ### Progress
 
 **Discovery**:

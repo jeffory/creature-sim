@@ -2,6 +2,7 @@ import { MARGIN } from '../sim/darters.ts'
 import { FastForward } from '../sim/fast.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { Vec3 } from '../sim/growth.ts'
+import { bully, pet, type Touch } from '../sim/handling.ts'
 import { Habitat, type HabitatParams } from '../sim/habitat.ts'
 import type { Creature, Death } from '../sim/life.ts'
 import { largestPrey, relatedness } from '../sim/hunting.ts'
@@ -37,7 +38,7 @@ export interface Details {
   age: number; energy: number; store: number; temp: number
   cells: number; adultCells: number; tissues: Partial<Record<Tissue, number>>
   instincts: Genome['instincts']; pos: [number, number, number]
-  warmth: number; hatch: number; invest: number; gape: number
+  mood: number; warmth: number; hatch: number; invest: number; gape: number
   /** The most cells it can swallow at once, and the toughest plant it can tear. */
   swallows: number; tears: number
   /** The fastest darter it can run down now, if the habitat has any. */
@@ -135,6 +136,13 @@ export class Session {
     this.chronicle.struck(this.habitat, this.habitat.doomed.size - before)
   }
 
+  /** The player's hand on one creature, which needs time to pass at watching speed. */
+  handle(id: number, touch: Touch): void {
+    const c = this.habitat.creatures.find(c => c.id === id && !this.habitat.doomed.has(id))
+    if (!c || this.mode !== 'live') return
+    if (touch === 'pet') pet(c); else bully(c, this.habitat.rng)
+  }
+
   /** Takes a creature out to be introduced elsewhere, perhaps with its nearest relatives. */
   send(id: number, relatives: boolean): SavedCreature[] {
     this.live?.settle()
@@ -227,7 +235,7 @@ export class Session {
       id: c.id, generation: c.generation, parent: c.parent, children: c.children, age: c.age,
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
-      warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
+      mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
       swallows: Math.floor(largestPrey(c)), tears: pull(c), outruns: this.habitat.params.darters ? MARGIN * this.abilities.now(c).speed : 0,
     }
   }

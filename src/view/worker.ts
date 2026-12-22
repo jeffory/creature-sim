@@ -1,5 +1,6 @@
 import type { Upheaval } from '../sim/upheaval.ts'
 import type { Vec3 } from '../sim/growth.ts'
+import type { Touch } from '../sim/handling.ts'
 import type { SavedCreature } from '../sim/save.ts'
 import type { HabitatParams } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
@@ -15,6 +16,7 @@ export type ToWorker =
   /** Takes out a creature, perhaps with relatives, and hands them over; and lets them in at the other side. */
   | { type: 'send'; id: number; relatives: boolean }
   | { type: 'receive'; creatures: SavedCreature[] }
+  | { type: 'handle'; id: number; touch: Touch }
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
   | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
@@ -50,6 +52,7 @@ function handle(m: ToWorker): void {
     case 'save': if (session) postMessage({ type: 'saved', run, saved: session.save() } satisfies FromWorker); break
     case 'send': if (session) postMessage({ type: 'sent', run, creatures: session.send(m.id, m.relatives) } satisfies FromWorker); break
     case 'receive': if (session) postMessage({ type: 'arrived', run, id: session.receive(m.creatures) } satisfies FromWorker); break
+    case 'handle': session?.handle(m.id, m.touch); break
     case 'mode': session?.setMode(m.mode); break
     case 'select': session?.select(m.id); break
     case 'change': session?.change(m.params, m.weed); break

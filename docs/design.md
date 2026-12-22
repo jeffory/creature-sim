@@ -306,3 +306,18 @@ A second reviewer found eleven faults in darters, saving, stories and introducti
 The transplant test was not repeated.
 
 Live now tries out new bodies one at a time, five a second at most, and a creature ignores darters until its own speed is known.
+
+## Handling
+
+Petting and bullying work on one selected creature, in live time only. A touch moves its **mood**, from calm to stressed, which fades over about a minute and is never passed on. The calm age more slowly and breed on a smaller reserve; the stressed do the opposite. Calm gives no energy.
+
+How a creature responds depends on its inherited instinct to flee. Petting calms the bold and frightens the timid. A poke costs 15% of a creature's energy, but the timid often dodge it. A poke alone never kills, though a starving creature may die sooner for it.
+
+An exploration in Warm with `experiments/handle.ts`, 1,500 seconds in fast-forward, 12 seeds for each strength. The figure is the median strength of the instinct to flee over the last quarter.
+
+| Touches a second, on anyone | Untouched | Petted | Bullied |
+|---|---|---|---|
+| 1 (seeds 2901–2912) | 0.34 | 0.35 | 0.34 |
+| 8 (seeds 2913–2924) | 0.42 | 0.27, lower than the untouched twin in 10 of 12 | died out before the last quarter in 12 of 12 |
+
+So handling can tame a population, but not at the pace of one player clicking on one creature at a time. Petting only the boldest of ten, once a second, gave 0.30 and was lower than the twin in 7 of 12, which is no clear effect. No timid or vicious population has been shown to follow from bullying.

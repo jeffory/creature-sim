@@ -1,3 +1,4 @@
+import type { Touch } from '../sim/handling.ts'
 import type { Death } from '../sim/life.ts'
 import { TANK } from '../sim/habitat.ts'
 import { keep, type Kept, matches, readKept } from './keeping.ts'
@@ -156,6 +157,7 @@ for (const b of buttons) b.onclick = () => {
   if (mode === 'paused') tanks.forEach(t => tell(t, { type: 'save' }))
   tanks.forEach(t => tell(t, { type: 'mode', mode }))
   buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
+  readyHands()
 }
 const lightning = get<HTMLButtonElement>('lightning')
 function aimLightning(on: boolean): void {
@@ -259,6 +261,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
     ['Offspring', String(d.children)], ['Parent', d.parent ? `No. ${d.parent}` : 'None'],
     ['Young are born with', cells(Math.min(d.hatch, d.adultCells))], ['Energy given to young', d.invest.toFixed(0)],
     ['Drawn to food', d.instincts.food.toFixed(1)], ['Seeks comfort', d.instincts.comfort.toFixed(1)],
+    ['Temperament', d.instincts.flee < 0.15 ? 'Bold' : d.instincts.flee < 0.5 ? 'Wary' : 'Timid, dislikes petting'], ['Mood', d.mood > 0.6 ? 'Very calm' : d.mood > 0.15 ? 'Calm' : d.mood < -0.6 ? 'Very stressed' : d.mood < -0.15 ? 'Stressed' : 'At ease'],
   ]
   if (params.light) rows.push(['Drawn to light', d.instincts.light.toFixed(1)])
   if (params.current) rows.push(['Swims upstream', d.instincts.upstream.toFixed(1)])
@@ -269,6 +272,14 @@ function drawCreature(d: Details | null, t?: TankState): void {
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
   box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
 }
+const hands = [...document.querySelectorAll<HTMLButtonElement>('#creature .hand button')]
+for (const b of hands) b.onclick = () => {
+  const t = tanks[watching], id = t?.frame?.selected?.id
+  if (id) tell(t, { type: 'handle', id, touch: b.dataset.touch as Touch })
+}
+/** Handling needs time to pass at watching speed. */
+function readyHands(): void { for (const b of hands) b.disabled = mode !== 'live'; get('hand-help').hidden = mode === 'live' }
+readyHands()
 for (const b of document.querySelectorAll<HTMLButtonElement>('#creature .send button')) b.onclick = () => {
   const t = tanks[watching], id = t?.frame?.selected?.id
   if (id) tell(t, { type: 'send', id, relatives: !!b.dataset.relatives })

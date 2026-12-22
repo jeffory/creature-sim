@@ -10,6 +10,8 @@ const THRUST_COST = 0.01, MUSCLE_COST = 0.0005
 const LEAK = 0.002, HEAT_CAPACITY = 0.03
 /** Creatures burn energy to keep to this temperature, and suffer above `HOT`. */
 export const BODY_TEMP = 35, UNEASY = 41
+/** How quickly handling is forgotten, in seconds; how much mood changes the pace of ageing; and the energy a creature keeps back when breeding, by mood. */
+const MEMORY = 60, EASE = 0.5, RESERVE = 5, CAUTION = 3
 const HOT = 44, NUMB = 15
 /** Average mutations per birth in ordinary water. */
 export const MUTATION_RATE = 0.7
@@ -46,6 +48,8 @@ export class Creature {
   chewing = 0
   /** How freshly wounded it is, from 1 to 0. */
   hurt = 0
+  /** From 1, calm, to -1, stressed, after being handled. Never passed on. */
+  mood = 0
   /** Pace of life: 1 at normal body heat, less when cold. Scales speed, upkeep and ageing. */
   vigour = 1
   pos: Vec3
@@ -117,7 +121,8 @@ export function live(
   c.spent += spending * dt
   c.age += dt
   c.hurt *= Math.exp(-dt / 8)
-  c.wear += c.vigour * dt
+  c.wear += c.vigour * (1 - EASE * c.mood) * dt
+  c.mood *= Math.exp(-dt / MEMORY)
 
   if (rules.mortal) {
     if (c.energy <= 0) { out.death = corroded > 0.35 * spending ? 'dissolved' : c.chill > 0.35 ? 'froze' : 'starved'; return out }
@@ -133,7 +138,7 @@ export function live(
     if (c.energy > cost + 8) { c.energy -= cost; c.growCell(); out.grew = true }
   } else if (rules.fertile) {
     const cost = c.genome.invest + c.birthCost()
-    if (c.energy > cost + 5) { c.energy -= cost; c.children++; out.offspring = mutate(c.genome, rng, rules.mutation ?? MUTATION_RATE) }
+    if (c.energy > cost + RESERVE - CAUTION * c.mood) { c.energy -= cost; c.children++; out.offspring = mutate(c.genome, rng, rules.mutation ?? MUTATION_RATE) }
   }
   return out
 }
