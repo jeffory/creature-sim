@@ -126,7 +126,7 @@ export class FastForward {
           if (canSwallow(c, prey)) {
             p.prey = prey
             hunt = instincts.hunt * willingness(c.genome, prey.genome)
-            p.distance = Math.max(0.5, RIVALRY * NEAREST * (choice / volume) ** (-1 / 3) - REACH)
+            p.distance = Math.max(0.5, NEAREST * (choice / volume) ** (-1 / 3) - REACH)
           }
         }
       }

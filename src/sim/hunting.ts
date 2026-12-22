@@ -4,7 +4,7 @@ import type { Creature } from './life.ts'
 /** How many times bigger a creature must be than what it swallows. */
 export const GULP = 1.5
 /** Share of the prey's energy and substance that the hunter gains. */
-const YIELD = 0.7
+const YIELD = 0.9
 /** How alike scents must be to pass for family. */
 const FAMILY = 0.15
 

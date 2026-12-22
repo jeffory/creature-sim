@@ -1,4 +1,6 @@
-/** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json] [swallow]. Prints one JSON line. */
+/** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json] [swallow|peace].
+ * The last argument selects the hunting experiment's water: twice the food, so that populations are large enough
+ * to survive hunting, with or without swallowing. Prints one JSON line. */
 import { writeFileSync } from 'node:fs'
 import { FastForward } from '../src/sim/fast.ts'
 import { Habitat, TANK } from '../src/sim/habitat.ts'
@@ -9,7 +11,8 @@ import { AbilityCache } from '../src/sim/trial.ts'
 
 await initPhysics()
 const [temp, seed, seconds] = process.argv.slice(2, 5).map(Number)
-const h = new Habitat({ ...TANK, temp, swallowing: process.argv[6] === 'swallow' }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
+const hunting = process.argv[6]
+const h = new Habitat({ ...TANK, temp, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
 const samples: Traits[] = [], history: (Traits & { time: number; population: number })[] = [], started = performance.now()
 /** Deaths while the ancestor's body is still common, before adaptation. */
 let early = { ...h.deaths }

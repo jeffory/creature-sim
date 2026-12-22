@@ -14,7 +14,7 @@ const off = load('peace'), on = load('swallow')
 let bigger = 0, extinct = 0
 for (const [seed, s] of on) {
   const p = off.get(seed)!
-  if (!s.traits) { extinct++; console.log(`seed ${seed}: swallowing run went extinct`); continue }
+  if (!s.traits || !s.population) { extinct++; console.log(`seed ${seed}: swallowing run went extinct`); continue }
   const a = 2 ** p.traits!.size, b = 2 ** s.traits.size, total = Object.values(s.deaths).reduce((x, y) => x + y, 0)
   if (b >= 2 * a) bigger++
   console.log(`seed ${seed}: ${a.toFixed(1)} -> ${b.toFixed(1)} cells, population ${p.population} -> ${s.population}, eaten ${(100 * s.deaths.eaten / total).toFixed(0)}% of deaths, ${JSON.stringify(s.instincts)} gift ${s.invest}`)
