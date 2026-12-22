@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warm and cold: one ancestor, two waters</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/view/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene" aria-label="Two water tanks holding evolving creatures"></canvas>
+  <div class="tag" id="tag-warm"></div>
+  <div class="tag" id="tag-cold"></div>
+  <div id="time" role="group" aria-label="Time">
+    <button data-mode="paused" aria-pressed="true">Pause</button>
+    <button data-mode="live" aria-pressed="false">Live</button>
+    <button data-mode="fast" aria-pressed="false">Fast-forward</button>
+    <output id="clock"></output>
+  </div>
+  <ul id="key" aria-label="Tissue colours"></ul>
+  <aside id="creature" hidden></aside>
+</div>
+<main id="dock">
+  <section id="panel-warm" class="panel"></section>
+  <section id="trend">
+    <header>
+      <label>How bodies changed <select id="trait"></select></label>
+      <button id="as-table" aria-pressed="false">Show as table</button>
+    </header>
+    <div id="plot"></div>
+  </section>
+  <section id="panel-cold" class="panel"></section>
+</main>
+<script type="module" src="/src/view/main.ts"></script>
+</body>
+</html>

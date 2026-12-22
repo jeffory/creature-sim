@@ -1,0 +1,120 @@
+import { FastForward } from '../sim/fast.ts'
+import type { Genome } from '../sim/genome.ts'
+import { Habitat, type HabitatParams } from '../sim/habitat.ts'
+import type { Creature, Death } from '../sim/life.ts'
+import { Live } from '../sim/live.ts'
+import { bodyTraits, mean, type Traits } from '../sim/stats.ts'
+import { DT, type Pose } from '../sim/swim.ts'
+import type { Tissue } from '../sim/tissue.ts'
+import { AbilityCache } from '../sim/trial.ts'
+
+export type Mode = 'paused' | 'live' | 'fast'
+export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flagellum', 'mouth', 'insulation']
+/** Numbers per cell in a frame: position, rotation quaternion, tissue index. */
+export const CELL_STRIDE = 8
+/** Simulated seconds per tick in fast-forward, unless the time budget runs out first. */
+const FAST_STEPS = 5, BUDGET_MS = 28
+const SAMPLE_SECONDS = 25, RECENT_SECONDS = 300
+
+export interface HistoryPoint extends Traits { time: number }
+export interface Details {
+  id: number; generation: number; parent: number; children: number
+  age: number; energy: number; store: number; temp: number
+  cells: number; adultCells: number; tissues: Partial<Record<Tissue, number>>
+  instincts: Genome['instincts']; pos: [number, number, number]
+}
+export interface Frame {
+  time: number; mode: Mode; population: number; generation: number
+  cells: Float32Array; owners: Int32Array; food: Float32Array
+  history: HistoryPoint[]; recentDeaths: Record<Death, number>; selected: Details | null
+}
+
+const STILL = { x: 0, y: 0, z: 0, w: 1 }
+
+/** One habitat being watched: moves its time on and describes it for drawing. */
+export class Session {
+  private habitat: Habitat
+  private live: Live | null = null
+  private fast: FastForward | null = null
+  private mode: Mode = 'paused'
+  private abilities = new AbilityCache()
+  private owed = 0
+  private watched = 0
+  private history: HistoryPoint[] = []
+  private tolls: { time: number; deaths: Record<Death, number> }[] = []
+
+  constructor(params: HabitatParams, seed: number) {
+    this.habitat = new Habitat(params, seed)
+    this.sample()
+  }
+
+  setMode(mode: Mode): void {
+    // Pausing keeps the live world, so creatures resume mid-stroke.
+    if (mode === 'fast') { this.live?.dispose(); this.live = null; this.fast ??= new FastForward(this.habitat, this.abilities) }
+    if (mode === 'live') this.live ??= new Live(this.habitat)
+    this.mode = mode
+    this.owed = 0
+  }
+
+  select(id: number): void { this.watched = id }
+
+  tick(elapsedMs: number): void {
+    const until = performance.now() + BUDGET_MS
+    if (this.mode === 'live') {
+      this.owed = Math.min(0.1, this.owed + elapsedMs / 1000)
+      for (; this.owed >= DT && performance.now() < until; this.owed -= DT) this.live!.step()
+    } else if (this.mode === 'fast') {
+      for (let i = 0; i < FAST_STEPS && performance.now() < until; i++) { this.fast!.step(); this.sample() }
+    }
+    this.sample()
+  }
+
+  private sample(): void {
+    const h = this.habitat, last = this.history.at(-1)
+    if (!h.creatures.length || (last && h.time - last.time < SAMPLE_SECONDS)) return
+    this.history.push({ time: h.time, ...mean(h.creatures.map(c => bodyTraits(c.body))) })
+    this.tolls.push({ time: h.time, deaths: { ...h.deaths } })
+    while (this.tolls.length > 1 && this.tolls[1].time < h.time - RECENT_SECONDS) this.tolls.shift()
+  }
+
+  frame(): Frame {
+    const h = this.habitat
+    const views: { creature: Creature; poses: Pose[] | null }[] = this.live?.view() ?? h.creatures.map(creature => ({ creature, poses: null }))
+    const total = views.reduce((n, v) => n + v.creature.form.cells, 0)
+    const cells = new Float32Array(total * CELL_STRIDE), owners = new Int32Array(total)
+    let n = 0
+    for (const { creature: c, poses } of views) {
+      for (let i = 0; i < c.form.cells; i++, n++) {
+        const cell = c.body.cells[i], pose = poses?.[cell.part], q = pose?.rot ?? STILL, p = pose?.pos ?? c.pos
+        const { x, y, z } = cell, o = n * CELL_STRIDE
+        const tx = 2 * (q.y * z - q.z * y), ty = 2 * (q.z * x - q.x * z), tz = 2 * (q.x * y - q.y * x)
+        cells[o] = p[0] + x + q.w * tx + q.y * tz - q.z * ty
+        cells[o + 1] = p[1] + y + q.w * ty + q.z * tx - q.x * tz
+        cells[o + 2] = p[2] + z + q.w * tz + q.x * ty - q.y * tx
+        cells[o + 3] = q.x; cells[o + 4] = q.y; cells[o + 5] = q.z; cells[o + 6] = q.w
+        cells[o + 7] = TISSUE_ORDER.indexOf(cell.tissue)
+        owners[n] = c.id
+      }
+    }
+    const before = this.tolls[0]?.deaths
+    const recentDeaths = Object.fromEntries(Object.entries(h.deaths)
+      .map(([k, v]) => [k, v - (before?.[k as Death] ?? 0)])) as Record<Death, number>
+    return {
+      time: h.time, mode: this.mode, population: h.creatures.length,
+      generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
+      cells, owners, food: new Float32Array(h.food.flat()), history: this.history, recentDeaths,
+      selected: this.details(views.find(v => v.creature.id === this.watched)),
+    }
+  }
+
+  private details(v?: { creature: Creature; poses: Pose[] | null }): Details | null {
+    if (!v) return null
+    const c = v.creature, tissues: Details['tissues'] = {}
+    for (const cell of c.body.cells) tissues[cell.tissue] = (tissues[cell.tissue] ?? 0) + 1
+    return {
+      id: c.id, generation: c.generation, parent: c.parent, children: c.children, age: c.age,
+      energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
+      tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
+    }
+  }
+}

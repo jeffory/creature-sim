@@ -1,0 +1,58 @@
+:root {
+  --table: #dfe9ea; --surface: #f7fafa; --ink: #17302f; --soft: #56706f; --line: #cddadb;
+  --warm: #d9631e; --cold: #2a78d6;
+  font: 15px/1.45 "Avenir Next", Avenir, "Segoe UI Variable Text", Cantarell, "Noto Sans", sans-serif;
+  color: var(--ink); background: var(--table); color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: grid; grid-template-rows: minmax(260px, 1fr) auto; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+#stage { position: relative; min-height: 0; overflow: hidden; }
+#scene { display: block; width: 100%; height: 100%; touch-action: none; }
+#time { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 4px;
+  padding: 5px; background: var(--surface); border-radius: 12px; white-space: nowrap; }
+#time button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+#time button:hover { background: var(--table); }
+#time button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#clock { padding: 0 12px; min-width: 9.5em; color: var(--soft); font-variant-numeric: tabular-nums; }
+.tag { position: absolute; translate: -50% -100%; font-weight: 600; font-size: 17px; pointer-events: none; white-space: nowrap; }
+#key { position: absolute; left: 18px; top: 14px; margin: 0; padding: 0; list-style: none; color: var(--soft); font-size: 14px; }
+#key i, .bar i { display: inline-block; }
+#key i { width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
+
+#creature { position: absolute; right: 18px; top: 14px; width: 250px; padding: 14px 16px; background: var(--surface); border-radius: 12px; font-size: 14px; }
+#creature h2 { margin: 0 62px 6px 0; font-size: 17px; }
+#creature button { position: absolute; top: 8px; right: 8px; border: 0; background: none; padding: 4px 9px; cursor: pointer; color: var(--soft); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; }
+dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+#dock { display: grid; grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 32px; padding: 16px 28px 20px; background: var(--surface); }
+.panel p { margin: 0 0 10px; color: var(--soft); }
+.panel strong { color: var(--ink); font-size: 24px; font-weight: 600; margin-right: 4px; }
+.panel h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.bar { display: grid; grid-template-columns: 78px 1fr 40px; align-items: center; gap: 8px; font-size: 14px; height: 22px; }
+.bar i { height: 10px; border-radius: 0 4px 4px 0; min-width: 1px; background: var(--hue); }
+.bar b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+#panel-warm { --hue: var(--warm); } #panel-cold { --hue: var(--cold); }
+
+#trend header { display: flex; justify-content: space-between; align-items: center; }
+#trend select, #as-table { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; margin-left: 6px; cursor: pointer; }
+#plot { position: relative; height: 150px; margin-top: 6px; overflow: auto; }
+#plot svg { display: block; width: 100%; height: 100%; }
+#plot text { fill: var(--soft); font-size: 12px; }
+#plot .end { fill: var(--ink); font-size: 13px; }
+#plot table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+#plot th, #plot td { text-align: right; padding: 2px 10px; border-bottom: 1px solid var(--line); font-weight: 400; }
+#plot th { color: var(--soft); position: sticky; top: 0; background: var(--surface); }
+#tip { position: absolute; top: 4px; padding: 5px 10px; background: var(--ink); color: var(--surface); border-radius: 8px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+#tip span { display: block; } #tip i { display: inline-block; width: 12px; height: 3px; margin-right: 7px; vertical-align: 3px; }
+
+@media (max-width: 860px) {
+  body { height: auto; grid-template-rows: 62dvh auto; }
+  #dock { grid-template-columns: 1fr 1fr; gap: 18px; padding: 14px 16px; }
+  #trend { grid-column: 1 / -1; order: -1; }
+  #key { display: none; } #creature { width: auto; left: 12px; right: 12px; }
+  #clock { min-width: 0; padding: 0 8px; } #time button { padding: 7px 10px; } .bar { grid-template-columns: 74px 1fr 34px; }
+}
