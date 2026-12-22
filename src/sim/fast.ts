@@ -3,7 +3,7 @@ import type { Vec3 } from './growth.ts'
 import { Habitat, SENSE } from './habitat.ts'
 import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
-import { type Plant, plantEnergy, pull } from './plants.ts'
+import { dig, type Plant, plantEnergy, pull } from './plants.ts'
 import { type Ability, type AbilityCache, REACH } from './trial.ts'
 import { fits, inWeed, towardsWeed, weedVolume } from './weed.ts'
 
@@ -209,13 +209,13 @@ export class FastForward {
 
   /** Food, tearable plants and darters slow enough to catch within about a sense's reach, and how densely they lie there. */
   private around(c: Creature, zone: Zone, speed: number): Forage {
-    const { size, wall } = this.habitat.params, strength = pull(c), at = c.pos, right = this.habitat.rightOf(at)
+    const { size, wall } = this.habitat.params, strength = pull(c), depth = zone.plants.length ? dig(c) : 0, at = c.pos, right = this.habitat.rightOf(at)
     const near = (p: Vec3) => !this.habitat.parted(at, p) && Math.abs(p[0] - at[0]) < PATCH && Math.abs(p[2] - at[2]) < PATCH
     const span = (k: 0 | 2) => {
       const split = wall && k === 0, from = split && right ? size[0] / 2 : 0, to = split && !right ? size[0] / 2 : size[k]
       return Math.max(1, Math.min(to, at[k] + PATCH) - Math.max(from, at[k] - PATCH))
     }
-    const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => p.tough <= strength && near(p.pos))
+    const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => near(p.pos) && (p.buried ? p.tough <= depth && at[1] < SENSE : p.tough <= strength))
     const darters = zone.darters.filter(d => d.speed < MARGIN * speed && near(d.pos))
     const share = zone.volume / (size[0] * size[1] * size[2])
     return { crumbs, plants, darters, density: (crumbs.length + plants.length + darters.length) / (span(0) * span(2) * size[1] * share) }

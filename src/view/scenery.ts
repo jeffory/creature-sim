@@ -7,7 +7,7 @@ import type { Frame } from './session.ts'
 
 /** How far the glass stands off from the water that creatures live in, below and to each side. */
 const FLOOR = -1
-const MOST_PLANTS = 400, MOST_DARTERS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
+const MOST_PLANTS = 400, MOST_BURIED = 400, MOST_DARTERS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
 /** Milliseconds a flash lasts, and the least time between two, so that storms in fast-forward do not flicker. */
 const FLASH = 700, FLASH_GAP = 450
 const BOLT = 7
@@ -27,7 +27,7 @@ const mix = (stops: [number, string][]) => {
 }
 /** Colour of water by its temperature. */
 const waterColour = mix([[-5, '#5468cf'], [4, '#3d86dc'], [11, '#58b0a4'], [18, '#e8933f'], [32, '#d8482c']])
-const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SOUR = new THREE.Color('#b9c22a'), SLOW = new THREE.Color('#ffd0b0'), SWIFT = new THREE.Color('#e2432a')
+const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SHALLOW = new THREE.Color('#e9cf94'), DEEP = new THREE.Color('#8d6236'), SOUR = new THREE.Color('#b9c22a'), SLOW = new THREE.Color('#ffd0b0'), SWIFT = new THREE.Color('#e2432a')
 /** A fixed pseudo-random number from 0 to 1 for a place, so that scenery holds still between frames. */
 const quirk = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
 
@@ -50,6 +50,8 @@ export class Scenery {
   private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
   private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
+  private bed: THREE.Mesh
+  private mounds = new THREE.InstancedMesh(mergeGeometries([new THREE.BoxGeometry(1.5, 0.4, 1.5).translate(0, 0.2, 0), new THREE.BoxGeometry(0.8, 0.4, 0.8).translate(0.1, 0.6, 0)]), new THREE.MeshLambertMaterial(), MOST_BURIED)
   private darters = new THREE.InstancedMesh(fish(), new THREE.MeshLambertMaterial(), MOST_DARTERS)
   private weed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1, 0.34).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#93b04a', transparent: true, opacity: 0.38, depthWrite: false }), MOST_STEMS)
   private blast = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, depthWrite: false }))
@@ -87,11 +89,14 @@ export class Scenery {
     for (const m of [this.water, edges, this.glow, this.wall]) m.position.set(w / 2, h / 2, d / 2)
     const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
     base.position.set(w / 2, FLOOR - 0.9, d / 2)
-    for (const m of [this.tufts, this.stalks, this.darters, this.weed, this.bolt, this.rocks, this.motes, this.streaks]) { m.count = 0; m.frustumCulled = false }
+    this.bed = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * FLOOR, 0.5, d - 2 * FLOOR), new THREE.MeshLambertMaterial({ color: '#dcc08a' }))
+    this.bed.position.set(w / 2, FLOOR + 0.2, d / 2)
+    for (const m of [this.mounds, this.tufts, this.stalks, this.darters, this.weed, this.bolt, this.rocks, this.motes, this.streaks]) { m.count = 0; m.frustumCulled = false }
     this.tufts.setColorAt(0, SOFT)
+    this.mounds.setColorAt(0, SHALLOW)
     this.darters.setColorAt(0, SLOW)
     this.blast.visible = false
-    this.group.add(this.water, this.wall, this.glow, edges, base, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
+    this.group.add(this.water, this.wall, this.glow, edges, base, this.bed, this.mounds, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
@@ -104,6 +109,8 @@ export class Scenery {
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
     this.plant(f.plants)
     this.shoal(f.darters)
+    this.bed.visible = f.sand
+    this.heap(f.buried)
     const planted = JSON.stringify(f.weed)
     if (f.current !== this.current) { this.current = f.current; this.streaks.count = f.current ? STREAKS : 0; this.flow(0) }
     if (f.vents.length !== this.vents.length || f.vents.some((v, i) => v[0] !== this.vents[i][0])) this.open(f.vents)
@@ -124,6 +131,17 @@ export class Scenery {
       this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(1, y - FLOOR, 1)))
     }
     this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
+  }
+
+  /** A mound marks each thing buried. The deeper it lies, the bigger and darker the mound. */
+  private heap(buried: Float32Array): void {
+    const n = this.mounds.count = Math.min(MOST_BURIED, buried.length / 3), m = new THREE.Matrix4(), c = new THREE.Color()
+    for (let i = 0; i < n; i++) {
+      const [x, z, depth] = buried.subarray(3 * i, 3 * i + 3), s = 0.5 + 0.18 * Math.sqrt(depth)
+      this.mounds.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, FLOOR + 0.45, z))
+      this.mounds.setColorAt(i, c.lerpColors(SHALLOW, DEEP, Math.min(1, Math.log(depth / 1.5) / Math.log(20))))
+    }
+    this.mounds.instanceMatrix.needsUpdate = this.mounds.instanceColor!.needsUpdate = true
   }
 
   /** Fast darters are longer and redder. */

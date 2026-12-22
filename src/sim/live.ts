@@ -3,7 +3,7 @@ import type { Vec3 } from './growth.ts'
 import { type Habitat, SENSE } from './habitat.ts'
 import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
-import { type Plant, plantEnergy, pull } from './plants.ts'
+import { type Plant, dig, plantEnergy, pull } from './plants.ts'
 import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
 import { AbilityCache, aim, REACH } from './trial.ts'
 import { fits, inWeed, towardsWeed } from './weed.ts'
@@ -101,9 +101,9 @@ export class Live {
       const d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f }
     }
-    const strength = pull(a.creature)
+    const strength = pull(a.creature), depth = h.plants.length ? dig(a.creature) : 0
     for (const plant of h.plants) {
-      if (plant.tough > strength || (out && inWeed(plant.pos, weed)) || h.parted(a.creature.pos, plant.pos)) continue
+      if (plant.tough > (plant.buried ? depth : strength) || (out && inWeed(plant.pos, weed)) || h.parted(a.creature.pos, plant.pos)) continue
       const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f; a.plant = plant }
     }

@@ -321,3 +321,20 @@ An exploration in Warm with `experiments/handle.ts`, 1,500 seconds in fast-forwa
 | 8 (seeds 2913–2924) | 0.42 | 0.27, lower than the untouched twin in 10 of 12 | died out before the last quarter in 12 of 12 |
 
 So handling can tame a population, but not at the pace of one player clicking on one creature at a time. Petting only the boldest of ten, once a second, gave 0.30 and was lower than the twin in 7 of 12, which is no clear effect. No timid or vicious population has been shown to follow from bullying.
+
+## Sand
+
+A share of the food lies buried in the floor, and only muscle can dig it out. Each muscle cell digs 10 deep, and deeper food is richer. Sand does not fall or pile up yet, as planned under "The world".
+
+At 3 deep per muscle cell, muscle did not evolve: one cell reached only the poorest food, so the first step gained nothing. The strength of 10 was chosen on used seeds (2961–2976), then fixed.
+
+**Formal test, seeds 3001–3020**, `experiments/sand.sh`, half the food in sand up to 20 deep, against the same water without sand. The bar was the one used for darters.
+
+| Criterion | Result |
+|---|---|
+| Muscle gains at least 10 points in 15 of 20 pairs | **Passed**, 20 of 20; median 38% of the body against 2% |
+| At most 2 of 20 die out | **Passed**, none |
+
+**Seabed against Reef**, exploration, seeds 3021–3030. Five earlier runs had suggested 18% muscle and more variety than Reef. Ten fresh ones did not bear that out: median muscle 5% against 3%, and 10.0 kinds of body against 10.6. Muscle passed 20% in 3 of 10 runs, and in none of Reef's.
+
+**Both speeds**, seeds 3031–3033, twelve creatures sharing the food. When all food was in sand, fast-forward found 0.39 to 0.54 of what live did, against 0.52 to 0.61 for drifting food in the same crowded setting. So fast-forward understates digging, most of all for bodies with a lot of muscle.

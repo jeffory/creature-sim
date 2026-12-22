@@ -28,6 +28,10 @@ export interface HabitatParams {
   plants: number
   toughest: number
   maxPlants: number
+  /** Share of the food energy that lies buried in sand, how deep it gets, and the most at once. */
+  sand: number
+  deepest: number
+  maxBuried: number
   /** Share of the food energy that swims away from whoever comes near, how fast it gets, and the most at once. */
   darters: number
   swiftest: number
@@ -65,7 +69,7 @@ export interface HabitatParams {
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
-  plants: 0, toughest: 20, maxPlants: 120, darters: 0, swiftest: 1.1, maxDarters: 200,
+  plants: 0, toughest: 20, maxPlants: 120, sand: 0, deepest: 20, maxBuried: 120, darters: 0, swiftest: 1.1, maxDarters: 200,
   mutation: MUTATION_RATE, coldBlood: false,
   season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, upheavals: 0,
 }
@@ -322,16 +326,24 @@ export class Habitat {
   plenty(): number { return this.now.plenty * (1 + this.params.bloom * Math.sin(2 * Math.PI * this.time / this.params.bloomLength)) }
 
   addFood(seconds: number): void {
-    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants, darters, swiftest, maxDarters } = this.params
+    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants, sand, deepest, maxBuried, darters, swiftest, maxDarters } = this.params
     seconds *= this.plenty()
     // Shares that add up to more than everything are scaled down to fit.
-    const fit = 1 / Math.max(1, plants + darters)
+    const fit = 1 / Math.max(1, plants + darters + sand)
     if (plants > 0) {
-      const rate = fit * plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.map(p => p.pos), maxPlants)
+      const rate = fit * plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.filter(p => !p.buried).map(p => p.pos), maxPlants)
       for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
         if (full.everywhere()) break
         const pos = this.anywhere(), tough = toughness(toughest, this.rng)
         if (full.take(pos)) this.plants.push({ pos, tough })
+      }
+    }
+    if (sand > 0) {
+      const rate = fit * sand * foodRate * foodEnergy / averagePlant(deepest), full = this.fullness(this.plants.filter(p => p.buried).map(p => p.pos), maxBuried)
+      for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
+        if (full.everywhere()) break
+        const [x, , z] = this.anywhere(), pos: Vec3 = [x, 0, z], tough = toughness(deepest, this.rng)
+        if (full.take(pos)) this.plants.push({ pos, tough, buried: true })
       }
     }
     if (darters > 0) {
@@ -343,7 +355,7 @@ export class Habitat {
       }
     }
     const full = this.fullness(this.food, maxFood)
-    for (let n = this.rng.poisson(foodRate * Math.max(0, 1 - plants - darters) * seconds); n > 0; n--) {
+    for (let n = this.rng.poisson(foodRate * Math.max(0, 1 - plants - darters - sand) * seconds); n > 0; n--) {
       if (full.everywhere()) break
       const pos = this.source()
       if (full.take(pos)) this.food.push(pos)
