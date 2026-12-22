@@ -13,10 +13,12 @@ export interface HabitatParams {
   foodEnergy: number
   maxFood: number
   founders: number
+  /** Whether creatures can swallow smaller ones. Only fast-forward supports this so far. */
+  swallowing: boolean
 }
 
 export const TANK: HabitatParams = {
-  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30,
+  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false,
 }
 
 /** How far a creature can sense food. */
@@ -32,7 +34,7 @@ export class Habitat {
   rules: Rules = NATURE
   births = 0
   eaten = 0
-  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0 }
+  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0 }
   private nextId = 1
 
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {

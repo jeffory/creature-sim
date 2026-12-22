@@ -1,14 +1,15 @@
-/** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json]. Prints one JSON line. */
+/** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json] [swallow]. Prints one JSON line. */
 import { writeFileSync } from 'node:fs'
 import { FastForward } from '../src/sim/fast.ts'
 import { Habitat, TANK } from '../src/sim/habitat.ts'
+import type { Creature } from '../src/sim/life.ts'
 import { bodyTraits, mean, type Traits } from '../src/sim/stats.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
 
 await initPhysics()
 const [temp, seed, seconds] = process.argv.slice(2, 5).map(Number)
-const h = new Habitat({ ...TANK, temp }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
+const h = new Habitat({ ...TANK, temp, swallowing: process.argv[6] === 'swallow' }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
 const samples: Traits[] = [], history: (Traits & { time: number; population: number })[] = [], started = performance.now()
 /** Deaths while the ancestor's body is still common, before adaptation. */
 let early = { ...h.deaths }
@@ -31,7 +32,10 @@ for (const c of h.creatures) {
   const k = JSON.stringify(c.body), e = commonest.get(k)
   if (e) e.n++; else commonest.set(k, { n: 1, genome: c.genome })
 }
+const average = (f: (c: Creature) => number) => h.creatures.reduce((s, c) => s + f(c), 0) / Math.max(1, h.creatures.length)
+const instincts = Object.fromEntries((['food', 'comfort', 'hunt', 'flee', 'restraint'] as const).map(k => [k, +average(c => c.genome.instincts[k]).toFixed(2)]))
 const result = {
+  instincts, invest: +average(c => c.genome.invest).toFixed(1),
   temp, seed, seconds, population: h.creatures.length, traits: samples.length ? mean(samples) : null, early, deaths, history,
   generation: Math.max(0, ...h.creatures.map(c => c.generation)), speedup: seconds / wall, trials: cache.trials,
   bodies: [...commonest.values()].sort((a, b) => b.n - a.n).slice(0, 4),

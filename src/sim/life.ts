@@ -13,7 +13,7 @@ export const BODY_TEMP = 35, UNEASY = 41
 const HOT = 44, NUMB = 15
 const MUTATION_RATE = 0.7
 
-export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound'
+export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten'
 export interface Effort { thrust: number; muscle: number }
 
 export class Creature {

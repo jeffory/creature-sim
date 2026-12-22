@@ -40,6 +40,8 @@ export interface Physique {
   conductance: number
   upkeep: number
   store: number
+  /** Energy that went into growing it. */
+  build: number
   /** Cells that can eat: exposed mouths, and the core if exposed. */
   mouths: { part: number; pos: Vec3; core: boolean }[]
 }
@@ -59,7 +61,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
   }
   for (const p of parts) p.com = p.com.map(v => v / p.mass) as Vec3
 
-  const out: Physique = { cells: count, parts, conductance: 0, upkeep: 0, store: 0, mouths: [] }
+  const out: Physique = { cells: count, parts, conductance: 0, upkeep: 0, store: 0, build: 0, mouths: [] }
   for (const c of cells) {
     const p = parts[c.part], info = TISSUES[c.tissue]
     const r: Vec3 = [c.x - p.com[0], c.y - p.com[1], c.z - p.com[2]]
@@ -69,6 +71,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
     p.inertia[2] += info.mass * (1 / 6 + sq[0] + sq[1])
     out.upkeep += info.upkeep
     out.store += info.store
+    out.build += info.build
 
     let exposed = 0
     DIRS.forEach((d, dir) => {
