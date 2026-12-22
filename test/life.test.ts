@@ -66,3 +66,20 @@ test('a creature grows from one cell to its adult body before it breeds, paying 
   }
   expect(births).toBe(1)
 })
+
+test('parents can bear bigger young, and pay for every cell of them', () => {
+  const genes = [{ parent: 0, dir: 1, size: [4, 1, 1] as [number, number, number], tissue: 'flesh' as const, repeat: 1, mirror: false, shift: [0, 0] as [number, number], joint: null }]
+  const bear = (hatch: number) => {
+    const g = { ...ancestor(), genes, hatch }, c = born(1, g, 100, [0, 0, 0])
+    while (!c.adult) c.growCell()
+    const before = c.energy, out = live(c, 0.001, 30, { thrust: 0, muscle: 0 }, 0, new Rng(1), { mortal: false, fertile: true, mutation: 0 })
+    return { child: born(2, out.offspring!, g.invest, [0, 0, 0]), paid: before - c.energy }
+  }
+  const small = bear(1), big = bear(4), most = bear(99)
+  expect(small.child.form.cells).toBe(1)
+  expect(big.child.form.cells).toBe(4)
+  expect(big.child.adult).toBe(false)
+  expect(most.child.form.cells).toBe(5)
+  expect(most.child.adult).toBe(true)
+  expect(big.paid - small.paid).toBeCloseTo(3 * 1.5, 1)
+})

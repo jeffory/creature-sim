@@ -11,7 +11,8 @@ const LEAK = 0.002, HEAT_CAPACITY = 0.03
 /** Creatures burn energy to keep to this temperature, and suffer above `HOT`. */
 export const BODY_TEMP = 35, UNEASY = 41
 const HOT = 44, NUMB = 15
-const MUTATION_RATE = 0.7
+/** Average mutations per birth in ordinary water. */
+export const MUTATION_RATE = 0.7
 
 export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten'
 export interface Effort { thrust: number; muscle: number }
@@ -37,15 +38,22 @@ export class Creature {
   /** Seconds until it can swallow again. */
   chewing = 0
   pos: Vec3
+  private bearing: number | null = null
 
   constructor(id: number, genome: Genome, energy: number, pos: Vec3) {
     this.id = id
     this.genome = genome
     this.body = grow(genome)
-    this.form = physique(this.body, 1)
+    this.form = physique(this.body, Math.min(genome.hatch, this.body.cells.length))
     this.energy = energy
     this.pos = pos
-    this.adult = this.body.cells.length === 1
+    this.adult = this.form.cells === this.body.cells.length
+  }
+
+  /** Energy it takes to build one of its young, apart from the gift. */
+  birthCost(): number {
+    this.bearing ??= physique(this.body, Math.min(this.genome.hatch, this.body.cells.length)).build
+    return this.bearing
   }
 
   growCell(): void {
@@ -63,7 +71,7 @@ export class Creature {
 export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
 
 /** Whether creatures can die and breed. Studies of single bodies switch both off. */
-export interface Rules { mortal: boolean; fertile: boolean }
+export interface Rules { mortal: boolean; fertile: boolean; mutation?: number }
 export const NATURE: Rules = { mortal: true, fertile: true }
 
 export interface Outcome { death?: Death; offspring?: Genome; grew?: boolean }
@@ -99,8 +107,8 @@ export function live(
     const cost = TISSUES[c.body.cells[form.cells].tissue].build
     if (c.energy > cost + 8) { c.energy -= cost; c.growCell(); out.grew = true }
   } else if (rules.fertile) {
-    const cost = c.genome.invest + TISSUES.core.build
-    if (c.energy > cost + 5) { c.energy -= cost; c.children++; out.offspring = mutate(c.genome, rng, MUTATION_RATE) }
+    const cost = c.genome.invest + c.birthCost()
+    if (c.energy > cost + 5) { c.energy -= cost; c.children++; out.offspring = mutate(c.genome, rng, rules.mutation ?? MUTATION_RATE) }
   }
   return out
 }

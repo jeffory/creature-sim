@@ -1,6 +1,7 @@
 import { ancestor, type Genome } from './genome.ts'
 import type { Vec3 } from './growth.ts'
-import { type Creature, type Death, NATURE, type Outcome, type Rules, born } from './life.ts'
+import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Rules, born } from './life.ts'
+import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
 import type { Weed } from './weed.ts'
 
@@ -18,10 +19,18 @@ export interface HabitatParams {
   swallowing: boolean
   /** Clumps that only small creatures can enter. Only fast-forward supports this so far. */
   weed: Weed[]
+  /** Share of the food energy that grows as tough plants instead of drifting, and how tough they get. */
+  plants: number
+  toughest: number
+  maxPlants: number
+  /** Average mutations per birth. Radiation raises it. */
+  mutation: number
 }
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, weed: [],
+  plants: 0, toughest: 20, maxPlants: 120,
+  mutation: MUTATION_RATE,
 }
 
 /** How far a creature can sense food. */
@@ -33,8 +42,9 @@ export class Habitat {
   readonly rng: Rng
   creatures: Creature[] = []
   food: Vec3[] = []
+  plants: Plant[] = []
   time = 0
-  rules: Rules = NATURE
+  rules: Rules
   births = 0
   eaten = 0
   deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0 }
@@ -43,6 +53,7 @@ export class Habitat {
   constructor(params: HabitatParams, seed: number, founder: Genome = ancestor()) {
     this.params = params
     this.rng = new Rng(seed)
+    this.rules = { ...NATURE, mutation: params.mutation }
     for (let i = 0; i < params.founders; i++) this.creatures.push(born(this.nextId++, founder, founder.invest, this.anywhere()))
     this.addFood(20)
   }
@@ -52,8 +63,14 @@ export class Habitat {
   waterAt(y: number): number { return this.params.temp + this.params.gradient * (y / this.params.size[1] - 0.5) }
 
   addFood(seconds: number): void {
-    const { foodRate, maxFood } = this.params
-    for (let n = this.rng.poisson(foodRate * seconds); n > 0 && this.food.length < maxFood; n--) this.food.push(this.anywhere())
+    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants } = this.params
+    if (plants > 0) {
+      const rate = plants * foodRate * foodEnergy / averagePlant(toughest)
+      for (let n = this.rng.poisson(rate * seconds); n > 0 && this.plants.length < maxPlants; n--) {
+        this.plants.push({ pos: this.anywhere(), tough: toughness(toughest, this.rng) })
+      }
+    }
+    for (let n = this.rng.poisson(foodRate * (1 - plants) * seconds); n > 0 && this.food.length < maxFood; n--) this.food.push(this.anywhere())
   }
 
   keepInside(p: Vec3): void { this.params.size.forEach((s, k) => { p[k] = Math.min(s, Math.max(0, p[k])) }) }

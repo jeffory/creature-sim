@@ -66,3 +66,13 @@ test('creatures and food stay inside the tank', () => {
     expect(v).toBeLessThanOrEqual(small.size[k])
   })
 })
+
+test('the mutation rate of a habitat sets how much offspring differ', () => {
+  const changed = (mutation: number) => {
+    const h = new Habitat({ ...small, mutation }, 9), f = new FastForward(h, new AbilityCache())
+    for (let t = 0; t < 150; t++) f.step()
+    return h.creatures.filter(c => c.body.cells.length > 1).length / h.creatures.length
+  }
+  expect(changed(0)).toBe(0)
+  expect(changed(3)).toBeGreaterThan(changed(0.3))
+})

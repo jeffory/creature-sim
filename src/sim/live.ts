@@ -2,6 +2,7 @@ import type { Vec3 } from './growth.ts'
 import { type Habitat, SENSE } from './habitat.ts'
 import { foodShare } from './hunting.ts'
 import { type Creature, live } from './life.ts'
+import { type Plant, plantEnergy, pull } from './plants.ts'
 import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
 import { aim, REACH } from './trial.ts'
 
@@ -14,6 +15,8 @@ interface Actor {
   creature: Creature
   swimmer: Swimmer
   target: Vec3 | null
+  /** The plant being made for, if the target is one. */
+  plant: Plant | null
   wander: Vec3
   want: Vec3
   drive: number
@@ -37,7 +40,7 @@ export class Live {
   private enter(creature: Creature, pose?: Pose): void {
     this.actors.push({
       creature, swimmer: new Swimmer(this.world, creature.form, pose?.pos ?? creature.pos, pose?.rot),
-      target: null, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
+      target: null, plant: null, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
     })
   }
 
@@ -64,10 +67,16 @@ export class Live {
     const h = this.habitat, p = a.swimmer.position()
     if (h.rng.chance(0.05)) a.wander = this.direction()
     let best = SENSE ** 2
-    a.target = null
+    a.target = a.plant = null
     for (const f of h.food) {
       const d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f }
+    }
+    const strength = pull(a.creature)
+    for (const plant of h.plants) {
+      if (plant.tough > strength) continue
+      const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
+      if (d < best) { best = d; a.target = f; a.plant = plant }
     }
   }
 
@@ -79,6 +88,16 @@ export class Live {
     if (a.target) {
       to = [0, 0, 0]
       if (aim(a.swimmer, a.target, to) < REACH && c.chewing <= 0) {
+        if (a.plant) {
+          const at = h.plants.indexOf(a.plant)
+          if (at >= 0) {
+            h.plants.splice(at, 1)
+            const energy = plantEnergy(a.plant.tough)
+            a.eaten += energy; c.chewing = c.chewTime() * energy / h.params.foodEnergy
+          }
+          a.plant = a.target = null
+          return
+        }
         const at = h.food.indexOf(a.target)
         if (at >= 0) { h.food.splice(at, 1); h.eaten++; a.eaten += h.params.foodEnergy * foodShare(c.genome); c.chewing = c.chewTime() }
         a.target = null

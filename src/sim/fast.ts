@@ -3,6 +3,7 @@ import { grow, type Vec3 } from './growth.ts'
 import { Habitat, SENSE } from './habitat.ts'
 import { canSwallow, foodShare, largestPrey, meal, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
+import { type Plant, plantEnergy, pull } from './plants.ts'
 import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
 import { fits, inWeed, outOfWeed, towardsWeed, weedVolume } from './weed.ts'
 
@@ -18,6 +19,8 @@ const ALARM = 6
 interface Zone {
   volume: number
   food: Vec3[]
+  /** From softest to toughest. */
+  plants: Plant[]
   /** From smallest to largest. */
   bySize: Creature[]
   /** The largest prey each creature could swallow, in ascending order. */
@@ -37,6 +40,23 @@ interface Plan {
   drive: number
   prey: Creature | null
   distance: number
+}
+
+/** How many entries of an ascending list satisfy a limit. */
+function count<T>(list: T[], within: (x: T) => boolean): number {
+  let lo = 0, hi = list.length
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (within(list[mid])) lo = mid + 1; else hi = mid }
+  return lo
+}
+
+/** Pieces of food reached per second at a given speed and food density, when each takes `chew` seconds to swallow. */
+function feedingRate(speed: number, density: number, chew: number): number {
+  if (speed < 1e-3 || density <= 0) return 0
+  const sensed = 1 - Math.exp(-density * (4 / 3) * Math.PI * SENSE ** 3)
+  const travel = Math.max(0.5, RIVALRY * NEAREST * density ** (-1 / 3) - REACH) / speed
+  // With nothing in range, it wanders until something is.
+  const search = 1 / (density * Math.PI * SENSE ** 2 * speed)
+  return 1 / (travel + (1 - sensed) * search + chew)
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -90,10 +110,16 @@ export class FastForward {
       const effort = { thrust: p.can.thrustPower * p.drive, muscle: p.can.musclePower * p.drive }
       let gained = meals.get(c) ?? 0
       if (p.food > 0) {
-        const bites = Math.min(p.zone.food.length, rng.poisson(this.feedingRate(c, p.can.speed * p.food, p.zone.food.length / p.zone.volume)))
-        for (let i = 0; i < bites; i++) p.zone.food.splice(rng.int(p.zone.food.length), 1)
-        gained += bites * params.foodEnergy * foodShare(c.genome)
-        h.eaten += bites
+        const { food, plants, volume } = p.zone, strength = pull(c)
+        let edible = plants.length ? count(plants, x => x.tough <= strength) : 0
+        const richness = edible ? plants.slice(0, edible).reduce((s, x) => s + plantEnergy(x.tough), 0) : 0
+        const chew = c.chewTime() * (food.length + richness / params.foodEnergy) / Math.max(1, food.length + edible)
+        const bites = Math.min(food.length + edible, rng.poisson(feedingRate(p.can.speed * p.food, (food.length + edible) / volume, chew)))
+        for (let i = 0; i < bites; i++) {
+          const at = rng.int(food.length + edible)
+          if (at < food.length) { food.splice(at, 1); gained += params.foodEnergy * foodShare(c.genome); h.eaten++ }
+          else { gained += plantEnergy(plants.splice(at - food.length, 1)[0].tough); edible-- }
+        }
       }
       if (p.drive > 0) {
         // Small creatures flee into weed if there is any; others just flee.
@@ -113,6 +139,7 @@ export class FastForward {
     }
     h.creatures = survivors
     if (sheltered) h.food = [...open.food, ...sheltered.food]
+    h.plants = sheltered ? [...open.plants, ...sheltered.plants] : open.plants
     h.time += 1
   }
 
@@ -120,14 +147,15 @@ export class FastForward {
 
   /** Sorts food and creatures into those in open water and those among the weed, if there is any. */
   private zones(): { open: Zone; sheltered: Zone | null } {
-    const { creatures, food, params: { size, weed, swallowing } } = this.habitat, volume = size[0] * size[1] * size[2]
-    const zone = (volume: number, food: Vec3[], bySize: Creature[]): Zone => ({ volume, food, bySize, reaches: bySize.map(largestPrey).sort((a, b) => a - b) })
+    const { creatures, food, plants, params: { size, weed, swallowing } } = this.habitat, volume = size[0] * size[1] * size[2]
+    const tough = [...plants].sort((a, b) => a.tough - b.tough)
+    const zone = (volume: number, food: Vec3[], plants: Plant[], bySize: Creature[]): Zone => ({ volume, food, plants, bySize, reaches: bySize.map(largestPrey).sort((a, b) => a - b) })
     const bySize = swallowing ? [...creatures].sort((a, b) => a.form.cells - b.form.cells) : []
-    if (!weed.length) return { open: zone(volume, food, bySize), sheltered: null }
+    if (!weed.length) return { open: zone(volume, food, tough, bySize), sheltered: null }
     const inside = weedVolume(size, weed)
     return {
-      open: zone(volume - inside, food.filter(p => !inWeed(p, weed)), bySize.filter(c => !this.hidden(c))),
-      sheltered: zone(inside, food.filter(p => inWeed(p, weed)), bySize.filter(c => this.hidden(c))),
+      open: zone(volume - inside, food.filter(p => !inWeed(p, weed)), tough.filter(p => !inWeed(p.pos, weed)), bySize.filter(c => !this.hidden(c))),
+      sheltered: zone(inside, food.filter(p => inWeed(p, weed)), tough.filter(p => inWeed(p.pos, weed)), bySize.filter(c => this.hidden(c))),
     }
   }
 
@@ -136,12 +164,6 @@ export class FastForward {
     const { creatures, params, rng } = this.habitat
     /** Chance that at least one of `count` scattered creatures is within a distance. */
     const near = (count: number, within: number, volume: number) => 1 - Math.exp(-count / volume * (4 / 3) * Math.PI * within ** 3)
-    /** How many entries of an ascending list satisfy a limit. */
-    const count = <T>(list: T[], within: (x: T) => boolean) => {
-      let lo = 0, hi = list.length
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (within(list[mid])) lo = mid + 1; else hi = mid }
-      return lo
-    }
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
       const zone = sheltered && this.hidden(c) ? sheltered : open, { bySize, reaches, volume } = zone
@@ -172,15 +194,5 @@ export class FastForward {
       if (!hungry) p.flee = p.drive
     }
     return plans
-  }
-
-  /** Pieces of food reached per second at a given speed and food density. */
-  private feedingRate(c: Creature, speed: number, density: number): number {
-    if (speed < 1e-3 || density <= 0) return 0
-    const sensed = 1 - Math.exp(-density * (4 / 3) * Math.PI * SENSE ** 3)
-    const travel = Math.max(0.5, RIVALRY * NEAREST * density ** (-1 / 3) - REACH) / speed
-    // With nothing in range, it wanders until something is.
-    const search = 1 / (density * Math.PI * SENSE ** 2 * speed)
-    return 1 / (travel + (1 - sensed) * search + c.chewTime())
   }
 }
