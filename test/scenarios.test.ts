@@ -6,7 +6,7 @@ import { plantWeed } from '../src/sim/weed.ts'
 import { Rng } from '../src/sim/rng.ts'
 
 test('Warm and Cold are the formal experiment: only temperature differs', () => {
-  expect(['warm', 'cold'].map(id => paramsOf(SCENARIOS.find(s => s.id === id)!, 1))).toEqual([{ ...TANK, temp: 18 }, { ...TANK, temp: 4 }])
+  expect(['warm', 'cold'].map(id => paramsOf(SCENARIOS.find(s => s.id === id)!, 1))).toEqual([{ ...TANK, solid: true, temp: 18 }, { ...TANK, solid: true, temp: 4 }])
 })
 
 test('scenarios have unique ids and names, and settings the sliders can show', () => {

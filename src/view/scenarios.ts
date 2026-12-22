@@ -39,4 +39,4 @@ export const scenario = (id: string | null, or: string): Scenario =>
   SCENARIOS.find(s => s.id === id) ?? SCENARIOS.find(s => s.id === or)!
 
 export const paramsOf = (s: Scenario, seed: number): HabitatParams =>
-  ({ ...TANK, weed: plantWeed(TANK.size, s.weed ?? 0, new Rng(seed)), ...s.params })
+  ({ ...TANK, solid: true, weed: plantWeed(TANK.size, s.weed ?? 0, new Rng(seed)), ...s.params })

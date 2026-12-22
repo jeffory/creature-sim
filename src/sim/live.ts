@@ -1,3 +1,4 @@
+import { bump } from './bump.ts'
 import { type Darter, darterEnergy, MARGIN } from './darters.ts'
 import type { Vec3 } from './growth.ts'
 import { type Habitat, SENSE } from './habitat.ts'
@@ -84,6 +85,7 @@ export class Live {
       for (const { swimmer } of this.actors) swimmer.shift([h.flowAt(swimmer.position()) * LOOK_STEPS * DT, 0, 0])
     }
     if (h.darters.length && n % LOOK_STEPS === 0) h.scatter(LOOK_STEPS * DT, this.actors.map(a => a.swimmer.position()))
+    if (h.params.solid && n % LOOK_STEPS === 0) bump(this.actors.filter(a => !a.gone))
     this.world.step()
     h.time += DT
     if (this.actors.some(a => a.gone)) this.bury()

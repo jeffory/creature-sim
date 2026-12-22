@@ -36,6 +36,8 @@ export interface HabitatParams {
   darters: number
   swiftest: number
   maxDarters: number
+  /** Whether bodies push each other aside in live time, instead of passing through. */
+  solid: boolean
   /** Average mutations per birth. Radiation raises it. */
   mutation: number
   /** Whether creatures may let themselves cool and live slower, or must all stay warm. */
@@ -70,7 +72,7 @@ export interface HabitatParams {
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120, sand: 0, deepest: 20, maxBuried: 120, darters: 0, swiftest: 1.1, maxDarters: 200,
-  mutation: MUTATION_RATE, coldBlood: false,
+  mutation: MUTATION_RATE, coldBlood: false, solid: false,
   season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, upheavals: 0,
 }
 

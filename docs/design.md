@@ -369,3 +369,20 @@ Results on fresh seeds. The first two rows were measured after changes 1 and 2, 
 After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320). Swimming now evolves without darters: flagella are 42% of the body in plain water, against 8% before. Darters raised that in all 20 pairs, to a median of 52%, but in 13 of them by less than the 10 points required. So the earlier passes held only because fast-forward had undervalued swimming.
 
 **Transplants**, seeds 4601–4608: newcomers from the same kind of water did better than outsiders in 50 of 96 comparisons, worse in 13 and level in 33. That is weaker than the 67, 6 and 23 found before. In Warm, creatures from Shoals did better than strangers from Warm.
+
+## Solid bodies
+
+In live time, bodies that overlap ease apart, the heavier one less. They are moved without being given speed, because a shove would be motion that nobody worked for, which the check on unsound bodies punishes. The setting is on in every scenario. Fast-forward has no shapes to collide, so it ignores the setting.
+
+That is safe only as long as it changes little. `experiments/solid.ts`, five populations each (seeds 4701–4705), 60 seconds of live with and without:
+
+| | Food found, each per second | Prey eaten, each per second | Births | Speed, times real time |
+|---|---|---|---|---|
+| Reef, passing through | 0.417 | 0.042 | 121 | 11.5 |
+| Reef, solid | 0.397 | 0.040 | 117 | 9.8 |
+| Food web, passing through | 0.207 | 0.064 | 88 | 8.2 |
+| Food web, solid | 0.225 | 0.054 | 89 | 6.6 |
+| Warm, passing through | 0.509 | 0 | 63 | 61.8 |
+| Warm, solid | 0.511 | 0 | 64 | 53.7 |
+
+No body went unsound. Creatures still pass through plants and weed.
