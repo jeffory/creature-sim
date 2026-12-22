@@ -1,12 +1,18 @@
 import { FastForward } from '../sim/fast.ts'
 import type { Genome } from '../sim/genome.ts'
+import type { Vec3 } from '../sim/growth.ts'
 import { Habitat, type HabitatParams } from '../sim/habitat.ts'
 import type { Creature, Death } from '../sim/life.ts'
+import { largestPrey } from '../sim/hunting.ts'
 import { Live } from '../sim/live.ts'
+import { pull } from '../sim/plants.ts'
+import { Rng } from '../sim/rng.ts'
 import { bodyTraits, mean, type Traits } from '../sim/stats.ts'
 import { DT, type Pose } from '../sim/swim.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import { AbilityCache } from '../sim/trial.ts'
+import { plantWeed, type Weed } from '../sim/weed.ts'
+import { leafShare, variety } from './variety.ts'
 
 export type Mode = 'paused' | 'live' | 'fast'
 export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flagellum', 'mouth', 'insulation', 'leaf', 'armour', 'spike']
@@ -18,16 +24,26 @@ const SAMPLE_SECONDS = 25, RECENT_SECONDS = 300
 /** History is thinned to half beyond this, since every frame carries it to the page. */
 const MOST_HISTORY = 400
 
-export interface HistoryPoint extends Traits { time: number }
+export interface HistoryPoint extends Traits { time: number; leaf: number; variety: number }
 export interface Details {
   id: number; generation: number; parent: number; children: number
   age: number; energy: number; store: number; temp: number
   cells: number; adultCells: number; tissues: Partial<Record<Tissue, number>>
   instincts: Genome['instincts']; pos: [number, number, number]
+  warmth: number; hatch: number; invest: number; gape: number
+  /** The most cells it can swallow at once, and the toughest plant it can tear. */
+  swallows: number; tears: number
 }
 export interface Frame {
+  /** How many creatures live mostly on light, on others, and on drifting food and plants. */
+  livings: { light: number; prey: number; food: number }
   time: number; mode: Mode; population: number; generation: number
   cells: Float32Array; owners: Int32Array; food: Float32Array
+  /** Position and toughness of each plant. */
+  plants: Float32Array
+  weed: Weed[]; scars: Habitat['scars']
+  /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
+  water: number; plenty: number
   history: HistoryPoint[]; recentDeaths: Record<Death, number>; selected: Details | null
 }
 
@@ -47,9 +63,11 @@ export class Session {
   private tolls: { time: number; deaths: Record<Death, number> }[] = []
 
   private mostHistory: number
+  private seed: number
 
   constructor(params: HabitatParams, seed: number, mostHistory = MOST_HISTORY) {
     this.mostHistory = mostHistory
+    this.seed = seed
     this.habitat = new Habitat(params, seed)
     this.sample()
   }
@@ -63,6 +81,17 @@ export class Session {
   }
 
   select(id: number): void { this.watched = id }
+
+  /** Changes settings while time runs. Weed is planted afresh when its share of the floor is given. */
+  change(params: Partial<HabitatParams>, weedShare?: number): void {
+    const weed = weedShare === undefined ? {} : { weed: plantWeed(this.habitat.params.size, weedShare, new Rng(this.seed)) }
+    this.habitat.change({ ...params, ...weed })
+  }
+
+  dispose(): void { this.live?.dispose(); this.live = null }
+
+  /** Lightning from the player's hand. */
+  strike(pos: Vec3): void { this.habitat.smite(pos) }
 
   tick(elapsedMs: number): void {
     const until = performance.now() + BUDGET_MS
@@ -82,7 +111,7 @@ export class Session {
       while (this.tolls.length > 1 && this.tolls[1].time < h.time - RECENT_SECONDS) this.tolls.shift()
     }
     if (!h.creatures.length || (last && h.time - last.time < this.historyGap)) return
-    this.history.push({ time: h.time, ...mean(h.creatures.map(c => bodyTraits(c.body))) })
+    this.history.push({ time: h.time, ...mean(h.creatures.map(c => bodyTraits(c.body))), leaf: leafShare(h.creatures.map(c => c.body)), variety: variety(h.creatures.map(c => c.body)) })
     if (this.history.length > this.mostHistory) {
       this.history = this.history.filter((_, i) => i % 2 === 0)
       this.historyGap *= 2
@@ -91,7 +120,9 @@ export class Session {
 
   frame(): Frame {
     const h = this.habitat
-    const views: { creature: Creature; poses: Pose[] | null }[] = this.live?.view() ?? h.creatures.map(creature => ({ creature, poses: null }))
+    const all: { creature: Creature; poses: Pose[] | null }[] = this.live?.view() ?? h.creatures.map(creature => ({ creature, poses: null }))
+    // The struck vanish at once, even if time is paused and nothing has removed them yet.
+    const views = all.filter(v => !h.doomed.has(v.creature.id))
     const total = views.reduce((n, v) => n + v.creature.form.cells, 0)
     const cells = new Float32Array(total * CELL_STRIDE), owners = new Int32Array(total)
     let n = 0
@@ -112,11 +143,23 @@ export class Session {
     const recentDeaths = Object.fromEntries(Object.entries(h.deaths)
       .map(([k, v]) => [k, v - (before?.[k as Death] ?? 0)])) as Record<Death, number>
     return {
-      time: h.time, mode: this.mode, population: h.creatures.length,
+      livings: this.livings(), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
-      cells, owners, food: new Float32Array(h.food.flat()), history: this.history, recentDeaths,
+      cells, owners, food: new Float32Array(h.food.flat()),
+      plants: new Float32Array(h.plants.flatMap(p => [...p.pos, p.tough])), weed: h.params.weed, scars: h.scars,
+      water: h.waterAt(h.params.size[1] / 2), plenty: h.plenty(),
+      history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
     }
+  }
+
+  private livings(): Frame['livings'] {
+    const n = { light: 0, prey: 0, food: 0 }
+    for (const c of this.habitat.creatures) {
+      if (c.eaten <= 0) continue
+      n[c.sunned > c.eaten / 2 ? 'light' : c.hunted > c.eaten / 2 ? 'prey' : 'food']++
+    }
+    return n
   }
 
   private details(v?: { creature: Creature; poses: Pose[] | null }): Details | null {
@@ -127,6 +170,8 @@ export class Session {
       id: c.id, generation: c.generation, parent: c.parent, children: c.children, age: c.age,
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
+      warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
+      swallows: Math.floor(largestPrey(c)), tears: pull(c),
     }
   }
 }

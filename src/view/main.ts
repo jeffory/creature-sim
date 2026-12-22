@@ -1,44 +1,108 @@
+import type { Death } from '../sim/life.ts'
 import { TANK } from '../sim/habitat.ts'
+import { SettingsPanel, type TankSettings } from './panel.ts'
+import { DEFAULT_PAIR, paramsOf, type Scenario, scenario, SCENARIOS } from './scenarios.ts'
 import { type Details, type Frame, type Mode, TISSUE_ORDER } from './session.ts'
 import { Tabletop, TISSUE_COLOUR } from './tanks.ts'
 import { clock, SHOWN, Trend } from './trend.ts'
-import type { ToWorker } from './worker.ts'
+import type { FromWorker, ToWorker } from './worker.ts'
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-/** The same ancestor in two waters: the settings of the formal experiment. */
-const WATERS = [
-  { id: 'warm', name: 'Warm', temp: 18, colour: '#d9631e', tint: '#e8933f' },
-  { id: 'cold', name: 'Cold', temp: 4, colour: '#2a78d6', tint: '#3d86dc' },
-]
-const seed = Number(new URLSearchParams(location.search).get('seed')) || 1
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
-const frames: (Frame | null)[] = [null, null], fresh = [false, false]
-const workers = WATERS.map(({ temp }, i) => {
-  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-  w.onmessage = (e: MessageEvent<Frame>) => { frames[i] = e.data; fresh[i] = true }
-  w.onerror = e => { get(`tag-${WATERS[i].id}`).textContent = `${WATERS[i].name} water stopped: ${e.message}. Reload to restart.` }
-  tell(w, { type: 'start', params: { ...TANK, temp }, seed })
-  return w
+interface TankState extends TankSettings {
+  side: 'left' | 'right'; colour: string
+  worker: Worker; run: number; frame: Frame | null; fresh: boolean; failed: string
+  panel: SettingsPanel; tag: HTMLElement; menu: HTMLSelectElement; report: HTMLElement
+}
+
+const asked = new URLSearchParams(location.search)
+let mode: Mode = 'paused', watching = -1
+const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
+  const s = scenario(asked.get(side), DEFAULT_PAIR[i]), seed = Math.max(1, Math.floor(Number(asked.get(`${side}-seed`) ?? asked.get('seed'))) || 1)
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  const panel = new SettingsPanel(get(`settings-${side}`), cap(side), {
+    change: (params, weed) => {
+      Object.assign(t.params, params)
+      if (weed !== undefined) t.weed = weed
+      t.changed = true
+      tell(t, { type: 'change', params, weed })
+      t.panel.update(t)
+    },
+    undo: () => {
+      settle(t, t.scenario)
+      tell(t, { type: 'change', params: t.params })
+      t.panel.update(t)
+    },
+    restart: seed => { t.seed = seed; start(t) },
+    closed: () => { opener.setAttribute('aria-expanded', 'false'); opener.focus() },
+  })
+  const menu = document.createElement('select'), opener = document.createElement('button'), head = document.createElement('header'), report = document.createElement('div')
+  menu.setAttribute('aria-label', `Scenario for the ${side} habitat`)
+  for (const o of SCENARIOS) menu.add(new Option(o.name, o.id))
+  menu.value = s.id
+  menu.onchange = () => { settle(t, scenario(menu.value, s.id)); start(t) }
+  opener.textContent = 'Settings'
+  opener.setAttribute('aria-expanded', 'false')
+  opener.setAttribute('aria-controls', `settings-${side}`)
+  opener.setAttribute('aria-label', `Settings for the ${side} habitat`)
+  opener.onclick = () => { if (panel.open) panel.close(); else { panel.show(); opener.setAttribute('aria-expanded', 'true') } }
+  // Delegated, because the report is rebuilt several times a second.
+  report.onpointerdown = report.onclick = e => { if ((e.target as Element).closest('button')) start(t) }
+  head.append(menu, opener)
+  get(`panel-${side}`).append(head, report)
+  const t: TankState = {
+    side, colour: ['#d9631e', '#2a78d6'][i], worker, run: 0, frame: null, fresh: false, failed: '', panel, menu, report, tag: get(`tag-${side}`),
+    scenario: s, seed, params: paramsOf(s, seed), weed: s.weed ?? 0, changed: false,
+  }
+  worker.onmessage = (e: MessageEvent<FromWorker>) => { if (e.data.run === t.run) { t.frame = e.data.frame; t.fresh = true } }
+  worker.onerror = e => { t.failed = `Stopped: ${e.message || 'something went wrong'}. Reload the page to restart.` }
+  return t
 })
-function tell(w: Worker, m: ToWorker): void { w.postMessage(m) }
 
-let watching = -1
-const top = new Tabletop(get('scene'), TANK.size, WATERS.map(w => w.tint), watch)
+function tell(t: TankState, m: ToWorker): void { t.worker.postMessage(m) }
+/** Takes on a scenario's settings. */
+function settle(t: TankState, s: Scenario): void {
+  Object.assign(t, { scenario: s, params: paramsOf(s, t.seed), weed: s.weed ?? 0, changed: false })
+}
+/** Starts a tank over with its present settings and seed. */
+function start(t: TankState): void {
+  if (watching === tanks.indexOf(t)) watch(-1, 0)
+  top.tanks[tanks.indexOf(t)].scenery.reset()
+  tell(t, { type: 'start', params: t.params, seed: t.seed, mode, run: ++t.run })
+  // Weed is laid out by seed, so a new seed moves it.
+  if (t.changed) tell(t, { type: 'change', params: {}, weed: t.weed })
+  t.panel.update(t)
+  const q = new URLSearchParams(tanks.flatMap(o => [[o.side, o.scenario.id], [`${o.side}-seed`, String(o.seed)]]))
+  history.replaceState(null, '', `?${q}`)
+}
+
+const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
+  picked: watch, struck: (tank, pos) => tell(tanks[tank], { type: 'strike', pos }), dropped: () => { aimLightning(false); lightning.focus() },
+})
 function watch(tank: number, id: number): void {
   watching = id ? tank : -1
-  workers.forEach((w, i) => tell(w, { type: 'select', id: i === tank ? id : 0 }))
+  tanks.forEach((t, i) => tell(t, { type: 'select', id: i === tank ? id : 0 }))
 }
 
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('#time button')]
 for (const b of buttons) b.onclick = () => {
-  workers.forEach(w => tell(w, { type: 'mode', mode: b.dataset.mode as Mode }))
+  mode = b.dataset.mode as Mode
+  tanks.forEach(t => tell(t, { type: 'mode', mode }))
   buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
 }
+const lightning = get<HTMLButtonElement>('lightning')
+function aimLightning(on: boolean): void {
+  lightning.setAttribute('aria-pressed', String(on))
+  get('lightning-help').hidden = !on
+  top.setAiming(on)
+}
+lightning.onclick = () => aimLightning(lightning.getAttribute('aria-pressed') !== 'true')
 
 for (const t of TISSUE_ORDER) {
   const li = document.createElement('li'), i = document.createElement('i')
   i.style.background = TISSUE_COLOUR[t]
-  li.append(i, t[0].toUpperCase() + t.slice(1))
+  li.append(i, cap(t))
   get('key').append(li)
 }
 
@@ -51,30 +115,60 @@ asTable.onclick = () => {
   drawDock()
 }
 trait.onchange = drawDock
-const tags = WATERS.map(w => { const t = get(`tag-${w.id}`); t.textContent = `${w.name} water, ${w.temp}°`; return t })
 
-const CAUSES = ['starved', 'froze', 'overheated', 'old age'] as const
-function drawPanel(i: number, f: Frame): void {
-  const total = Object.values(f.recentDeaths).reduce((a, b) => a + b, 0)
-  const row = (name: string, n: number) => {
-    const share = total ? 100 * n / total : 0
-    return `<div class="bar" title="${n} of ${total} deaths"><span>${name[0].toUpperCase() + name.slice(1)}</span><span><i style="width:${share}%"></i></span><b>${share.toFixed(0)}%</b></div>`
-  }
-  get(`panel-${WATERS[i].id}`).innerHTML = f.population
-    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p><h2>Causes of death, last 5 minutes</h2>${CAUSES.map(c => row(c, f.recentDeaths[c])).join('')}${f.recentDeaths.unsound ? row('unstable', f.recentDeaths.unsound) : ''}`
-    : `<p><strong>Extinct</strong></p><p>Reload to start again, or add ?seed=2 to the address for a different history.</p>`
+/** The first four are always listed; the rest only when they happen. */
+const CAUSES: [Death, string][] = [
+  ['starved', 'Starved'], ['froze', 'Froze'], ['overheated', 'Overheated'], ['old age', 'Old age'],
+  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['unsound', 'Unstable'],
+]
+/** How the population makes its living, wherever there is more than one way to. */
+function livings({ livings: { light, prey, food } }: Frame): string {
+  const total = light + prey + food
+  if (!light && !prey) return ''
+  const share = (n: number) => `${Math.round(100 * n / total)}%`
+  return `<p title="By where each creature got most of its energy">Living on light ${share(light)}, prey ${share(prey)}, food ${share(food)}</p>`
 }
 
-function drawCreature(d: Details | null): void {
+function drawReport(t: TankState, f: Frame): void {
+  const total = Object.values(f.recentDeaths).reduce((a, b) => a + b, 0)
+  const row = ([cause, name]: [Death, string]) => {
+    const n = f.recentDeaths[cause], share = total ? 100 * n / total : 0
+    return `<div class="bar" title="${n} of ${total} deaths"><span>${name}</span><span><i style="width:${share}%"></i></span><b>${share > 0 && share < 0.5 ? '&lt;1' : share.toFixed(0)}%</b></div>`
+  }
+  const scroll = t.report.querySelector('.causes')?.scrollTop ?? 0
+  t.report.innerHTML = `${f.population
+    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}`
+    : '<p><strong>Extinct</strong><button>Start again</button></p>'}
+    <h2>Causes of death, last 5 minutes</h2><div class="causes">${CAUSES.filter(([c], i) => i < 4 || f.recentDeaths[c]).map(row).join('')}</div>`
+  t.report.querySelector('.causes')!.scrollTop = scroll
+}
+
+function drawTag(t: TankState, f: Frame): void {
+  const { season, temp } = t.params, notes = [`${clock(f.time)} passed`]
+  if (season && Math.abs(f.water - temp) > season / 2) notes.push(f.water > temp ? 'summer' : 'winter')
+  if (Math.abs(f.plenty - 1) > 0.3) notes.push(f.plenty > 1 ? 'food plentiful' : 'food scarce')
+  t.tag.querySelector('b')!.textContent = `${t.scenario.name}${t.changed ? ', changed' : ''}, ${Math.round(f.water)}°`
+  t.tag.querySelector('span')!.textContent = notes.join(', ')
+}
+
+function drawCreature(d: Details | null, t?: TankState): void {
   const box = get('creature')
   box.hidden = !d
-  if (!d) return
+  // It opens over the other tank, not over the creature it describes.
+  box.classList.toggle('aside', t?.side === 'right')
+  if (!d || !t) return
+  const { params } = t, cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`
   const body = Object.entries(d.tissues).map(([t, n]) => `${n} ${t}`).join(', ')
   const rows: [string, string][] = [
-    ['Body', body], ['Grown', `${d.cells} of ${d.adultCells} cells`], ['Age', clock(d.age)], ['Energy', `${d.energy.toFixed(0)} of ${d.store.toFixed(0)}`],
-    ['Body heat', `${d.temp.toFixed(0)}°`], ['Offspring', String(d.children)], ['Parent', d.parent ? `No. ${d.parent}` : 'None'],
+    ['Body', body], ['Grown', `${d.cells} of ${cells(d.adultCells)}`], ['Age', clock(d.age)], ['Energy', `${d.energy.toFixed(0)} of ${d.store.toFixed(0)}`],
+    ['Body heat', params.coldBlood ? `${d.temp.toFixed(0)}°, keeps ${d.warmth.toFixed(0)}°` : `${d.temp.toFixed(0)}°`],
+    ['Offspring', String(d.children)], ['Parent', d.parent ? `No. ${d.parent}` : 'None'],
+    ['Young are born with', cells(Math.min(d.hatch, d.adultCells))], ['Energy given to young', d.invest.toFixed(0)],
     ['Drawn to food', d.instincts.food.toFixed(1)], ['Seeks comfort', d.instincts.comfort.toFixed(1)],
   ]
+  if (params.light) rows.push(['Drawn to light', d.instincts.light.toFixed(1)])
+  if (params.plants) rows.push(['Tears plants up to', d.tears ? `${d.tears.toFixed(0)} tough` : 'None'])
+  if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
   // The button is never rebuilt, so a press cannot be lost between updates.
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
   box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
@@ -82,16 +176,20 @@ function drawCreature(d: Details | null): void {
 get('creature').querySelector('button')!.onclick = () => { watch(-1, 0); get('creature').hidden = true }
 
 function drawDock(): void {
-  frames.forEach((f, i) => { if (f) drawPanel(i, f) })
-  if (frames[0]) get('clock').textContent = `${clock(frames[0].time)} passed`
-  trend.draw(WATERS.map((w, i) => ({ name: w.name, colour: w.colour, points: frames[i]?.history ?? [] })), Number(trait.value), asTable.getAttribute('aria-pressed') === 'true')
+  for (const t of tanks) {
+    if (t.failed) t.report.textContent = t.failed
+    else if (t.frame) { drawReport(t, t.frame); drawTag(t, t.frame) }
+  }
+  const same = tanks[0].scenario === tanks[1].scenario
+  trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [] })), Number(trait.value), asTable.getAttribute('aria-pressed') === 'true')
 }
 
+tanks.forEach(start)
 let dockAt = 0
 function loop(now: number): void {
-  frames.forEach((f, i) => { if (f && fresh[i]) { top.show(i, f); fresh[i] = false } })
-  top.draw(tags)
-  if (now - dockAt > 250) { dockAt = now; drawDock(); drawCreature(frames[watching]?.selected ?? null) }
+  tanks.forEach((t, i) => { if (t.frame && t.fresh) { top.show(i, t.frame, t.params.light, t.params.acid); t.fresh = false } })
+  top.draw(tanks.map(t => t.tag))
+  if (now - dockAt > 250) { dockAt = now; drawDock(); drawCreature(tanks[watching]?.frame?.selected ?? null, tanks[watching]) }
   requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

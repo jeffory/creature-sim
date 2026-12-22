@@ -1,0 +1,137 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { Vec3 } from '../sim/growth.ts'
+import { BLAST } from '../sim/habitat.ts'
+import { type Weed } from '../sim/weed.ts'
+import type { Frame } from './session.ts'
+
+/** How far the glass stands off from the water that creatures live in, below and to each side. */
+const FLOOR = -1
+const MOST_PLANTS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
+/** Milliseconds a flash lasts, and the least time between two, so that storms in fast-forward do not flicker. */
+const FLASH = 700, FLASH_GAP = 450
+const BOLT = 7
+
+const mix = (stops: [number, string][]) => {
+  const at = stops.map(([t, c]) => [t, new THREE.Color(c)] as const)
+  return (t: number, out: THREE.Color): THREE.Color => {
+    const i = Math.max(1, at.findIndex(([s]) => s >= t)), [a, from] = at[i - 1], [b, to] = at[t > at.at(-1)![0] ? at.length - 1 : i]
+    return out.lerpColors(from, to, b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 1)
+  }
+}
+/** Colour of water by its temperature. */
+const waterColour = mix([[-5, '#5468cf'], [4, '#3d86dc'], [11, '#58b0a4'], [18, '#e8933f'], [32, '#d8482c']])
+const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SOUR = new THREE.Color('#b9c22a')
+/** A fixed pseudo-random number from 0 to 1 for a place, so that scenery holds still between frames. */
+const quirk = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
+
+/** A few cubes leaning out of one root. */
+function tuft(): THREE.BufferGeometry {
+  const cubes = [[0, 0, 0, 0.8], [0, 0.75, 0, 0.6], [0.6, 0.45, 0.1, 0.5], [-0.55, 0.5, 0.25, 0.5], [0.05, 0.4, -0.6, 0.5], [0.95, 0.95, 0.15, 0.36], [-0.9, 1, 0.4, 0.36], [0, 1.3, 0.05, 0.4]]
+  return mergeGeometries(cubes.map(([x, y, z, s]) => new THREE.BoxGeometry(s, s, s).translate(x, y - 0.4, z)))
+}
+
+/** Everything in one tank that is not alive: water, plants, weed, light and lightning. */
+export class Scenery {
+  readonly group = new THREE.Group()
+  private water: THREE.MeshBasicMaterial
+  private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
+  private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
+  private weed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1, 0.34).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#93b04a', transparent: true, opacity: 0.38, depthWrite: false }), MOST_STEMS)
+  private blast = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, depthWrite: false }))
+  private bolt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1, 0.4), new THREE.MeshBasicMaterial({ color: '#fffdf0', transparent: true }), BOLT)
+  private size: Vec3
+  private planted = ''
+  private seen: Set<string> | null = null
+  private flashAt = -Infinity
+  private calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+  constructor(size: Vec3, edge: string) {
+    this.size = size
+    const [w, h, d] = size, box = new THREE.BoxGeometry(w - 2 * FLOOR, h - 2 * FLOOR, d - 2 * FLOOR)
+    this.water = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false })
+    const water = new THREE.Mesh(box, this.water)
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.6 }))
+    // Light is a glow on the glass that fades with depth.
+    const shine = box.clone(), y = shine.getAttribute('position'), rgba = new Float32Array(4 * y.count)
+    for (let i = 0; i < y.count; i++) rgba.set([1, 0.95, 0.62, y.getY(i) > 0 ? 1 : 0], 4 * i)
+    shine.setAttribute('color', new THREE.BufferAttribute(rgba, 4))
+    this.glow = new THREE.Mesh(shine, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.BackSide, depthWrite: false }))
+    for (const m of [water, edges, this.glow]) m.position.set(w / 2, h / 2, d / 2)
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w + 5, 1.6, d + 5), new THREE.MeshLambertMaterial({ color: '#b9c9c9' }))
+    base.position.set(w / 2, FLOOR - 0.9, d / 2)
+    for (const m of [this.tufts, this.stalks, this.weed, this.bolt]) { m.count = 0; m.frustumCulled = false }
+    this.tufts.setColorAt(0, SOFT)
+    this.blast.visible = false
+    this.group.add(water, this.glow, edges, base, this.tufts, this.stalks, this.weed, this.blast, this.bolt)
+  }
+
+  /** Forgets which strikes were already shown, for a tank that starts over. */
+  reset(): void { this.seen = null }
+
+  show(f: Frame, light: number, acid: number, now: number): void {
+    waterColour(f.water, this.water.color).lerp(SOUR, Math.min(0.6, acid * 20))
+    this.glow.visible = light > 0
+    this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
+    this.plant(f.plants)
+    const planted = JSON.stringify(f.weed)
+    if (planted !== this.planted) { this.planted = planted; this.sow(f.weed) }
+    const keys = f.scars.map(s => `${s.time} ${s.pos}`), fresh = this.seen ? keys.findLastIndex(k => !this.seen!.has(k)) : -1
+    this.seen = new Set(keys)
+    if (fresh >= 0 && now - this.flashAt > FLASH_GAP) { this.flashAt = now; this.strike(f.scars[fresh].pos) }
+  }
+
+  private plant(plants: Float32Array): void {
+    const n = this.tufts.count = this.stalks.count = Math.min(MOST_PLANTS, plants.length / 4)
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color()
+    for (let i = 0; i < n; i++) {
+      const [x, y, z, tough] = plants.subarray(4 * i, 4 * i + 4)
+      q.setFromAxisAngle(up, quirk(x, z) * Math.PI * 2)
+      this.tufts.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(0.35 + 0.22 * Math.sqrt(tough))))
+      this.tufts.setColorAt(i, c.lerpColors(SOFT, TOUGH, Math.min(1, Math.log(tough / 1.5) / Math.log(20))))
+      this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(1, y - FLOOR, 1)))
+    }
+    this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
+  }
+
+  private sow(weed: Weed[]): void {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), axis = new THREE.Vector3()
+    let n = 0
+    for (const w of weed) {
+      const stems = Math.round(STEMS_PER_AREA * Math.PI * w.r ** 2)
+      for (let i = 0; i < stems && n < MOST_STEMS; i++) {
+        // The golden angle spreads stems evenly over a disc.
+        const r = w.r * Math.sqrt((i + 0.5) / stems), a = i * 2.39996, x = w.x + r * Math.cos(a), z = w.z + r * Math.sin(a), k = quirk(x, z)
+        q.setFromAxisAngle(axis.set(Math.cos(a * 3), 0, Math.sin(a * 3)), 0.05 * k)
+        this.weed.setMatrixAt(n++, m.compose(p.set(x, FLOOR, z), q, s.set(1, (this.size[1] - FLOOR) * (0.82 + 0.18 * k), 1)))
+      }
+    }
+    this.weed.count = n
+    this.weed.instanceMatrix.needsUpdate = true
+  }
+
+  private strike([x, y, z]: Vec3): void {
+    this.blast.position.set(x, y, z)
+    this.bolt.count = this.calm.matches ? 0 : BOLT
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3()
+    const top = this.size[1] + 9, joint = (i: number) => {
+      const t = i / BOLT, bend = i % BOLT ? 2.4 : 0
+      return new THREE.Vector3(x + bend * (quirk(x + i, z) - 0.5), top + (y - top) * t, z + bend * (quirk(x, z + i) - 0.5))
+    }
+    for (let i = 0; i < BOLT; i++) {
+      const a = joint(i), b = joint(i + 1), along = b.clone().sub(a), long = along.length()
+      this.bolt.setMatrixAt(i, m.compose(a.add(b).multiplyScalar(0.5), q.setFromUnitVectors(up, along.normalize()), s.set(1, long * 1.05, 1)))
+    }
+    this.bolt.instanceMatrix.needsUpdate = true
+  }
+
+  /** Fades the last flash. */
+  animate(now: number): void {
+    const t = (now - this.flashAt) / FLASH, on = t < 1
+    this.blast.visible = this.bolt.visible = on
+    if (!on) return
+    this.blast.material.opacity = (this.calm.matches ? 0.25 : 0.55) * (1 - t) ** 2
+    ;(this.bolt.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - 1.6 * t)
+  }
+}
