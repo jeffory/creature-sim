@@ -102,7 +102,8 @@ export class FastForward {
   /** Decides how every creature splits its effort this second. */
   private plan(volume: number): Map<Creature, Plan> {
     const { creatures, params, rng } = this.habitat
-    const near = (count: number) => 1 - Math.exp(-count / volume * (4 / 3) * Math.PI * ALARM ** 3)
+    /** Chance that at least one of `count` scattered creatures is within a distance. */
+    const near = (count: number, within: number) => 1 - Math.exp(-count / volume * (4 / 3) * Math.PI * within ** 3)
     // Everything a creature could swallow comes before it in this order; everything that could swallow it, after.
     const bySize = params.swallowing ? [...creatures].sort((a, b) => a.form.cells - b.form.cells) : []
     const smaller = (limit: number) => {
@@ -119,14 +120,14 @@ export class FastForward {
       let hunt = 0, flee = 0
       if (params.swallowing) {
         const threats = bySize.length - smaller(GULP * c.form.cells - 1e-9)
-        flee = 3 * instincts.flee * near(threats)
+        flee = 3 * instincts.flee * near(threats, ALARM)
         const choice = smaller(c.form.cells / GULP)
-        if (hungry && c.chewing <= 0 && choice && instincts.hunt > 0) {
+        if (hungry && c.chewing <= 0 && choice && instincts.hunt > 0 && rng.chance(near(choice, SENSE))) {
           const prey = bySize[rng.int(choice)]
           if (canSwallow(c, prey)) {
             p.prey = prey
             hunt = instincts.hunt * willingness(c.genome, prey.genome)
-            p.distance = Math.max(0.5, NEAREST * (choice / volume) ** (-1 / 3) - REACH)
+            p.distance = Math.max(0.5, Math.min(SENSE, NEAREST * (choice / volume) ** (-1 / 3)) - REACH)
           }
         }
       }
