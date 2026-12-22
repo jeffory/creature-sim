@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Vec3 } from '../sim/growth.ts'
-import { BLAST } from '../sim/habitat.ts'
+import { BLAST, SPRINKLE } from '../sim/habitat.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import { Scenery } from './scenery.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
@@ -11,7 +11,7 @@ export const TISSUE_COLOUR: Record<Tissue, string> = {
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
 /** Room for 150 creatures of the largest size, 200 cells. */
-const MOST_CELLS = 30000, MOST_FOOD = 400, GAP = 9
+const MOST_CELLS = 30000, MOST_FOOD = 700, GAP = 9
 
 /** One tank: its scenery, its creatures and its food. */
 class Tank {
@@ -72,21 +72,30 @@ class Tank {
     return near.add(far ?? near).multiplyScalar(0.5).toArray() as Vec3
   }
 
-  aimAt(pos: Vec3 | null): void { this.aim.visible = !!pos; if (pos) this.aim.position.set(...pos) }
+  aimAt(pos: Vec3 | null, tool: Tool): void {
+    this.aim.visible = !!pos
+    if (pos) this.aim.position.set(...pos)
+    // The ball shows how far it reaches; the marker inside keeps its size.
+    const reach = tool === 'feed' ? 2 * SPRINKLE / BLAST : 1
+    this.aim.scale.setScalar(reach); this.aim.children[0].scale.setScalar(1 / reach)
+    for (const m of [this.aim, this.aim.children[0] as THREE.Mesh]) (m.material as THREE.MeshBasicMaterial).color.set(tool === 'feed' ? '#3f7d32' : '#17302f')
+  }
 
   /** Just above the back rim, where its name goes. */
   crown(): THREE.Vector3 { return this.group.localToWorld(new THREE.Vector3(this.size[0] / 2, this.size[1] + 2.5, -1)) }
 }
 
+/** What the player's hand does where it points: strikes with lightning, or drops food. */
+export type Tool = 'strike' | 'feed'
 interface Aim { tank: number; pos: Vec3 }
 export interface Handlers {
   picked: (tank: number, creature: number) => void
-  struck: (tank: number, pos: Vec3) => void
+  used: (tool: Tool, tank: number, pos: Vec3) => void
   /** Escape was pressed while aiming. */
   dropped: () => void
 }
 
-/** The tabletop: draws every tank and turns clicks into creatures, or into lightning. */
+/** The tabletop: draws every tank and turns clicks into creatures picked or tools used. */
 export class Tabletop {
   readonly tanks: Tank[]
   private renderer: THREE.WebGLRenderer
@@ -97,7 +106,7 @@ export class Tabletop {
   private size: Vec3
   private handlers: Handlers
   private away = 0
-  private aiming = false
+  private aiming: Tool | null = null
   private aim: Aim | null = null
   /** Where the pointer is, if it moved since the last drawing. */
   private pointer: [number, number] | null = null
@@ -145,16 +154,16 @@ export class Tabletop {
     canvas.addEventListener('keydown', e => { if (this.aiming && this.steer(e.key)) e.preventDefault() })
   }
 
-  /** Switches between picking creatures and aiming lightning. */
-  setAiming(on: boolean): void {
+  /** Takes up a tool, or none, to pick creatures. */
+  setAiming(on: Tool | null): void {
     this.aiming = on
     this.canvas.tabIndex = on ? 0 : -1
     this.canvas.style.cursor = on ? 'crosshair' : ''
-    if (!on) this.setAim(null)
+    this.setAim(on && this.aim)
   }
 
-  private setAim(aim: Aim | null): void { this.aim = aim; this.tanks.forEach((t, i) => t.aimAt(aim?.tank === i ? aim.pos : null)) }
-  private fire(): void { if (this.aim) this.handlers.struck(this.aim.tank, this.aim.pos) }
+  private setAim(aim: Aim | null): void { this.aim = aim; this.tanks.forEach((t, i) => t.aimAt(aim?.tank === i ? aim.pos : null, this.aiming ?? 'strike')) }
+  private fire(): void { if (this.aim && this.aiming) this.handlers.used(this.aiming, this.aim.tank, this.aim.pos) }
 
   /** Moves the aim by keyboard. Going off the side leads into the next tank. */
   private steer(key: string): boolean {
@@ -184,7 +193,7 @@ export class Tabletop {
     return hits.sort((a, b) => a.distance - b.distance)[0] ?? null
   }
 
-  /** Where lightning would land: on the creature pointed at, or midway through the water. */
+  /** Where a tool would be used: on the creature pointed at, or midway through the water. */
   private target(x: number, y: number): Aim | null {
     const ray = this.sight(x, y), hit = this.touched(ray)
     if (hit) return { tank: hit.tank, pos: this.tanks[hit.tank].group.worldToLocal(hit.point).toArray() as Vec3 }

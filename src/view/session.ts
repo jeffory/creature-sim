@@ -139,6 +139,9 @@ export class Session {
     this.chronicle.struck(this.habitat, this.habitat.doomed.size - before)
   }
 
+  /** A handful of food from the player. */
+  feed(pos: Vec3): void { this.chronicle.fed(this.habitat, this.habitat.feed(pos)) }
+
   /** The player's hand on one creature, which needs time to pass at watching speed. */
   handle(id: number, touch: Touch): void {
     const c = this.habitat.creatures.find(c => c.id === id && !this.habitat.doomed.has(id))

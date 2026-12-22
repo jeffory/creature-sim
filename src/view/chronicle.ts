@@ -3,6 +3,8 @@ import type { Creature } from '../sim/life.ts'
 import type { Tissue } from '../sim/tissue.ts'
 import type { Upheaval } from '../sim/upheaval.ts'
 
+/** Handfuls of food less than this many seconds apart count as one feeding. */
+const FEEDING = 60, FED = /^You dropped in (\d+) pieces of food\.$/
 /** `cause` marks what was done to a habitat, rather than what came of it. If that went on for a while, it began at `since`. */
 export interface Entry { time: number; text: string; cause?: boolean; since?: number }
 export type Living = 'light' | 'prey' | 'food'
@@ -95,6 +97,14 @@ export class Chronicle {
   putBack(h: Habitat): void { this.cause(h, 'Settings put back.') }
 
   struck(h: Habitat, killed: number): void { this.cause(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }
+
+  /** Handfuls given in quick succession are told as one. */
+  fed(h: Habitat, pieces: number): void {
+    const last = this.entries.at(-1), before = last && h.time - last.time < FEEDING ? Number(FED.exec(last.text)?.[1] ?? 0) : 0
+    if (!pieces) return
+    if (before) this.entries.pop()
+    this.cause(h, `You dropped in ${before + pieces} pieces of food.`)
+  }
 
   private cause(h: Habitat, text: string, since?: number): void { this.add(h, text, { cause: true, ...(since === undefined ? {} : { since }) }) }
 

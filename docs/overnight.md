@@ -14,6 +14,7 @@ Everything is on the `overnight` branch. Nothing was pushed. `prototype` is what
 - **The chart shows what was done and when.** Bars above the lines mark upheavals, settings you changed, lightning and creatures moved. Point near one to read what it was.
 - **Creatures push past each other** in live, instead of passing through. The *Solid bodies* switch turns it off.
 - **Sand is in, and it makes muscle evolve.** Some food lies buried, and only muscle can dig it out. In *Dunes*, muscle grew from 2% to 38% of the body, in 20 of 20 pairs of runs. *Seabed* is a rich habitat over deep sand, where muscle reaches 18% of the body, against 3% in Reef.
+- **You can drop food in by hand.** Choose Food next to Lightning, then click in the water. Each click drops 25 pieces. It works at any speed, and keeps a starving population going.
 - **You can pet and bully creatures.** Click one while in live. Bold creatures are calmed by petting, and timid ones are frightened by it. One player's touches are too few to tame a whole population. A robot making eight a second did it. *To decide:* should a touch reach everyone nearby?
 - **Habitats survive a reload.** The page keeps both in the browser every 10 seconds while time runs, and when you pause. Settings can also save one to a file, or open a file on either side. To begin again, use Restart or New seed.
 - **Each habitat tells its story.** Choose Story next to the chart to read what happened: which body parts caught on, crashes, upheavals and what they cost, and what you changed.

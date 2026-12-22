@@ -20,9 +20,12 @@
         <button data-mode="live" aria-pressed="false">Live</button>
         <button data-mode="fast" aria-pressed="false">Fast-forward</button>
       </div>
-      <button id="lightning" aria-pressed="false" aria-describedby="lightning-help">Lightning</button>
+      <div id="tools" role="group" aria-label="Your hand">
+        <button data-tool="feed" aria-pressed="false" aria-describedby="tool-help">Food</button>
+        <button data-tool="strike" aria-pressed="false" aria-describedby="tool-help">Lightning</button>
+      </div>
     </div>
-    <p id="lightning-help" hidden>Click in the water to strike, or press Tab to reach it, then arrow keys, Page up or down, and Enter. Escape puts it away.</p>
+    <p id="tool-help" hidden>Click in the water to <span id="tool-does">strike</span>, or press Tab to reach it, then arrow keys, Page up or down, and Enter. Escape puts it away.</p>
     <ul id="key" aria-label="Tissue colours"></ul>
     <aside id="creature" hidden><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
   </div>

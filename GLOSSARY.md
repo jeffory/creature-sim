@@ -180,6 +180,9 @@ _Avoid_: Migration, invasion, transfer
 A creature that came by an introduction. Its descendants are its **line**; everyone else is a native.
 _Avoid_: Invader, immigrant
 
+**Feeding**:
+Food that the player drops into the water by hand. Anyone nearby may take it; it is not given to a chosen creature.
+
 **Handling**:
 The player's direct contact with one creature, either petting or bullying. It is a pressure, never an edit to the creature's genome.
 _Avoid_: Training, taming

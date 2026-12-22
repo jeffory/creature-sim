@@ -5,7 +5,7 @@ import { keep, type Kept, matches, readKept } from './keeping.ts'
 import { SettingsPanel, type TankSettings } from './panel.ts'
 import { DEFAULT_PAIR, paramsOf, type Scenario, scenario, SCENARIOS } from './scenarios.ts'
 import { type Details, type Frame, type Mode, TISSUE_ORDER } from './session.ts'
-import { Tabletop, TISSUE_COLOUR } from './tanks.ts'
+import { Tabletop, TISSUE_COLOUR, type Tool } from './tanks.ts'
 import { clock, SHOWN, Trend } from './trend.ts'
 import type { FromWorker, ToWorker } from './worker.ts'
 
@@ -144,7 +144,8 @@ function resumed(t: TankState, ok: boolean): void {
 }
 
 const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
-  picked: watch, struck: (tank, pos) => { tell(tanks[tank], { type: 'strike', pos }); keepSoon(tanks[tank]) }, dropped: () => { aimLightning(false); lightning.focus() },
+  picked: watch, used: (type, tank, pos) => { tell(tanks[tank], { type, pos }); keepSoon(tanks[tank]) },
+  dropped: () => { const b = tools.find(b => b.getAttribute('aria-pressed') === 'true'); takeUp(null); b?.focus() },
 })
 function watch(tank: number, id: number): void {
   watching = id ? tank : -1
@@ -159,13 +160,14 @@ for (const b of buttons) b.onclick = () => {
   buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
   readyHands()
 }
-const lightning = get<HTMLButtonElement>('lightning')
-function aimLightning(on: boolean): void {
-  lightning.setAttribute('aria-pressed', String(on))
-  get('lightning-help').hidden = !on
-  top.setAiming(on)
+const tools = [...document.querySelectorAll<HTMLButtonElement>('#tools button')]
+function takeUp(tool: Tool | null): void {
+  for (const b of tools) b.setAttribute('aria-pressed', String(b.dataset.tool === tool))
+  get('tool-help').hidden = !tool
+  get('tool-does').textContent = tool === 'feed' ? 'drop in food' : 'strike'
+  top.setAiming(tool)
 }
-lightning.onclick = () => aimLightning(lightning.getAttribute('aria-pressed') !== 'true')
+for (const b of tools) b.onclick = () => takeUp(b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.tool as Tool)
 
 for (const t of TISSUE_ORDER) {
   const li = document.createElement('li'), i = document.createElement('i')

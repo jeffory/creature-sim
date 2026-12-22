@@ -374,6 +374,10 @@ After change 1 and 2 alone, darters had also failed, 10 of 20 (seeds 3301–3320
 
 **Transplants**, seeds 4601–4608: newcomers from the same kind of water did better than outsiders in 50 of 96 comparisons, worse in 13 and level in 33. That is weaker than the 67, 6 and 23 found before. In Warm, creatures from Shoals did better than strangers from Warm.
 
+## Feeding by hand
+
+The player can drop a handful of 25 pieces round a point, at any speed or while paused. It is ordinary drifting food, so all the usual rules apply: a wide mouth wastes part of it, weed shelters it, currents carry it off and glass keeps it on its side. The water holds at most twice the usual limit of drifting food. While it is above that limit, no food arrives by itself. How feeding steers evolution has not been tested.
+
 ## Third review
 
 A fresh reviewer compared both speeds on hunting, flight, comfort and currents, which the correction above had not covered. It found seven faults. All are fixed, each with a test that failed first.

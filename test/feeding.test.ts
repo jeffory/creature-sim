@@ -1,0 +1,57 @@
+import { beforeAll, expect, test } from 'vitest'
+import { Habitat, TANK } from '../src/sim/habitat.ts'
+import { initPhysics } from '../src/sim/swim.ts'
+import { plantWeed } from '../src/sim/weed.ts'
+import { Rng } from '../src/sim/rng.ts'
+import { Session } from '../src/view/session.ts'
+
+beforeAll(initPhysics)
+
+test('food given by hand lands around the spot, inside the water and on that side of any glass', () => {
+  const h = new Habitat({ ...TANK, wall: true, foodRate: 0, weed: plantWeed(TANK.size, 0.3, new Rng(1)) }, 1)
+  h.food = []
+  const n = h.feed([19.5, 19.5, 1])
+  expect(n).toBeGreaterThan(10)
+  expect(h.food).toHaveLength(n)
+  for (const p of h.food) {
+    expect(h.rightOf(p)).toBe(false)
+    p.forEach((v, k) => { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(h.params.size[k]) })
+    expect(Math.hypot(p[0] - 19.5, p[1] - 19.5, p[2] - 1)).toBeLessThan(15)
+  }
+})
+
+test('there is a limit to how much food the water holds', () => {
+  const h = new Habitat(TANK, 1)
+  for (let i = 0; i < 200; i++) h.feed([10, 10, 10])
+  expect(h.food.length).toBeLessThanOrEqual(2 * h.params.maxFood)
+  expect(h.feed([10, 10, 10])).toBe(0)
+})
+
+for (const mode of ['live', 'fast'] as const) test(`feeding keeps a starving population alive: ${mode}`, () => {
+  const alive = (fed: boolean) => {
+    const s = new Session({ ...TANK, size: [20, 16, 20], founders: 12, foodRate: 0 }, 3)
+    s.setMode(mode)
+    for (let i = 0; i < 6000 && s.frame().time < 90; i++) {
+      if (fed && i % (mode === 'live' ? 100 : 1) === 0) s.feed([10, 8, 10])
+      s.tick(100)
+    }
+    return s.frame().population
+  }
+  expect(alive(true)).toBeGreaterThan(alive(false) + 5)
+}, 30000)
+
+test('the story adds up food given in quick succession, and tells of it once', () => {
+  const s = new Session({ ...TANK, foodRate: 0 }, 1)
+  s.feed([10, 10, 10]); s.feed([10, 10, 10])
+  s.setMode('fast'); s.tick(33)
+  s.feed([10, 10, 10])
+  const story = s.frame().story
+  expect(story).toHaveLength(1)
+  expect(story[0].text).toMatch(/^You dropped in \d+ pieces of food\.$/)
+  expect(story[0].cause).toBe(true)
+  const told = Number(story[0].text.match(/\d+/)![0])
+  expect(told).toBeGreaterThan(60)
+  s.change({ temp: 10 })
+  s.feed([10, 10, 10])
+  expect(s.frame().story).toHaveLength(3)
+})

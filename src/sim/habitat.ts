@@ -87,6 +87,9 @@ const PLOT = 8
 /** How far a vent's heat reaches, how widely its food scatters, and the share of all food that rises from vents. */
 export const MOST_VENTS = 4
 const PLUME = 5, SCATTER = 3.5, VENTED = 0.5
+/** Pieces of food in one handful, and how widely they scatter. */
+const HANDFUL = 25
+export const SPRINKLE = 2.5
 /** Distance over which warm and cold water blend where no wall parts them. */
 const BLEND = 4
 /** How much of the current gets through weed. */
@@ -321,6 +324,18 @@ export class Habitat {
 
   /** A strike by the player, at any moment. The struck are removed with those of the next `storm`. */
   smite(pos: Vec3): void { for (const id of this.strike(pos)) this.doomed.add(id) }
+
+  /** A handful of food from the player, scattered round a point. Returns how many pieces the water still had room for. */
+  feed(pos: Vec3): number {
+    const n = Math.max(0, Math.min(HANDFUL, 2 * this.params.maxFood - this.food.length)), right = this.rightOf(pos)
+    for (let i = 0; i < n; i++) {
+      const p = pos.map(v => v + SPRINKLE * this.rng.gauss()) as Vec3
+      this.keepInside(p)
+      this.keepToSide(p, right)
+      this.food.push(p)
+    }
+    return n
+  }
 
   /** Everyone struck within some seconds, by chance or by the player since the last call. */
   storm(seconds: number): Set<number> {

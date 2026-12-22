@@ -20,7 +20,7 @@ export type ToWorker =
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
   | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
-  | { type: 'strike'; pos: Vec3 }
+  | { type: 'strike' | 'feed'; pos: Vec3 }
   | { type: 'upheave'; kind: Upheaval }
 
 const FRAME_MS = 33
@@ -57,7 +57,8 @@ function handle(m: ToWorker): void {
     case 'select': session?.select(m.id); break
     case 'change': session?.change(m.params, m.weed); break
     case 'upheave': session?.upheave(m.kind); break
-    case 'strike': session?.strike(m.pos)
+    case 'strike': session?.strike(m.pos); break
+    case 'feed': session?.feed(m.pos)
   }
 }
 
