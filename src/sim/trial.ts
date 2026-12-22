@@ -1,5 +1,6 @@
-import type { Genome } from './genome.ts'
+import { ancestor, type Genome } from './genome.ts'
 import { grow, type Body, type Vec3 } from './growth.ts'
+import type { Creature } from './life.ts'
 import { physique } from './physique.ts'
 import { Rng } from './rng.ts'
 import { DT, newWorld, Swimmer } from './swim.ts'
@@ -69,10 +70,14 @@ export function runTrial(body: Body): Ability {
   return { sound: true, speed: covered / SECONDS, thrustPower: total - muscle, musclePower: muscle, power: total }
 }
 
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
 /** Remembers the abilities of every body design seen, so each is tried once. */
 export class AbilityCache {
   trials = 0
   private known = new Map<string, Ability>()
+  private readonly newborn = runTrial(grow(ancestor()))
+
   of(genome: Genome, body: Body = grow(genome)): Ability {
     const key = JSON.stringify(genome.genes)
     let a = this.known.get(key)
@@ -83,5 +88,25 @@ export class AbilityCache {
       this.known.set(key, a)
     }
     return a
+  }
+  /** What a creature can do now, given how far it has grown and how warm it is. */
+  now(c: Creature): Ability {
+    const can = this.warm(c), v = Math.min(1, c.vigour)
+    // Measured: with less effort, power falls nearly in step but speed falls more slowly.
+    return v === 1 ? can : { sound: can.sound, speed: can.speed * v ** 0.6, thrustPower: can.thrustPower * v, musclePower: can.musclePower * v, power: can.power * v }
+  }
+
+  private warm(c: Creature): Ability {
+    if (c.form.cells === 1) return this.newborn
+    const adult = this.of(c.genome, c.body)
+    if (c.adult) return adult
+    const t = (c.form.cells - 1) / (c.body.cells.length - 1), from = this.newborn
+    return {
+      sound: adult.sound,
+      speed: mix(from.speed, adult.speed, t),
+      thrustPower: mix(from.thrustPower, adult.thrustPower, t),
+      musclePower: mix(from.musclePower, adult.musclePower, t),
+      power: mix(from.power, adult.power, t),
+    }
   }
 }

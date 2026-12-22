@@ -252,3 +252,19 @@ Single populations differ far more than this, in either direction. With the ease
 Exploration, seeds 1851–1880. More mutation makes bodies bigger in living water, and more dependably: at the usual 0.7 per birth six runs averaged 5 to 18 cells, and at 1.8 they averaged 16 to 19. Variety hardly changed on average, but the dullest runs disappeared. Dim light did more for variety, since leaves could not take over.
 
 Small populations cannot bear it. At 1.8 the cold side of a divided habitat died out in 5 of 6 runs. At 0.7 with more food (12 pieces a second), both sides lived in 10 of 10. So the Food web, Chaos, Dusk and Unsettled scenarios use 1.8, and Divided and River use 0.7. Radioactive uses 3 and is the most varied of all, at about 17 equally common kinds of body.
+
+## Darters
+
+Swimming hardly ever evolved, and a measurement showed why. A bare cell moves at 0.80, faster than 97% of random bodies, and the best simple tail reaches only 1.35 for about twice the running cost. Food was everywhere and kept still, so nothing in the water was worth that. Toughness had made size pay by putting food beyond the reach of the small; **darters** do the same for speed. They are food that flees whoever comes near. Faster ones are richer, creatures ignore those they could not outrun, and any not caught die after a minute or so.
+
+Exploration, seeds 2521–2545: with half of all food darting and 9 pieces a second, tails made up about 40% of the body in 4 of 5 populations after 4,000 seconds. Living beside them were plain cells that ate the slow food.
+
+**The two speeds agree** (`experiments/agree-darters.ts`, seeds 2551–2553). On darters alone fast-forward found 0.82 to 1.14 of what live did for five bodies. A two-cell tail earned 2.4 times as much as a bare cell in live and 2.5 times in fast-forward.
+
+### Formal test
+
+`experiments/darters.sh`, 20 pairs of runs over 4,000 seconds, alike but for the darters. Settled before running:
+
+1. **Swimmers evolve.** In at least 15 of 20 pairs, flagella are a larger share of the body with darters, by 10 points or more.
+2. **It is survivable.** At most 2 of 20 populations with darters die out.
+

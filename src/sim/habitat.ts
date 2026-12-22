@@ -1,4 +1,5 @@
 import { ancestor, type Genome } from './genome.ts'
+import { anyWay, averageDarter, dart, DARTER_LIFE, type Darter, swiftness } from './darters.ts'
 import type { Vec3 } from './growth.ts'
 import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Rules, born } from './life.ts'
 import { averagePlant, type Plant, toughness } from './plants.ts'
@@ -26,6 +27,10 @@ export interface HabitatParams {
   plants: number
   toughest: number
   maxPlants: number
+  /** Share of the food energy that swims away from whoever comes near, how fast it gets, and the most at once. */
+  darters: number
+  swiftest: number
+  maxDarters: number
   /** Average mutations per birth. Radiation raises it. */
   mutation: number
   /** Whether creatures may let themselves cool and live slower, or must all stay warm. */
@@ -59,7 +64,7 @@ export interface HabitatParams {
 
 export const TANK: HabitatParams = {
   size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
-  plants: 0, toughest: 20, maxPlants: 120,
+  plants: 0, toughest: 20, maxPlants: 120, darters: 0, swiftest: 1.1, maxDarters: 200,
   mutation: MUTATION_RATE, coldBlood: false,
   season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, upheavals: 0,
 }
@@ -91,10 +96,13 @@ export class Habitat {
   creatures: Creature[] = []
   food: Vec3[] = []
   plants: Plant[] = []
+  darters: Darter[] = []
   time = 0
   rules: Rules
   births = 0
+  /** Pieces of food eaten, and darters caught. */
   eaten = 0
+  caught = 0
   deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0, swept: 0 }
   /** Where recent strikes landed, for drawing. */
   scars: { pos: Vec3; time: number }[] = []
@@ -210,6 +218,18 @@ export class Habitat {
     this.food = this.food.filter(p => !this.sweptAway(p))
   }
 
+  /** Lets darters swim for some seconds, away from any of these creatures that are close. */
+  scatter(seconds: number, creatures: readonly Vec3[]): void {
+    const dying = 1 - Math.exp(-seconds / DARTER_LIFE)
+    this.darters = this.darters.filter(() => !this.rng.chance(dying))
+    for (const d of this.darters) {
+      const right = this.rightOf(d.pos)
+      dart(d, creatures, seconds, this.rng)
+      this.keepInside(d.pos)
+      this.keepToSide(d.pos, right)
+    }
+  }
+
   vents(): readonly Vec3[] { return this.spots.slice(0, this.params.vents) }
 
   /** Temperature at a point, with vents and contrast. */
@@ -282,7 +302,7 @@ export class Habitat {
   plenty(): number { return this.now.plenty * (1 + this.params.bloom * Math.sin(2 * Math.PI * this.time / this.params.bloomLength)) }
 
   addFood(seconds: number): void {
-    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants } = this.params
+    const { foodRate, foodEnergy, maxFood, plants, toughest, maxPlants, darters, swiftest, maxDarters } = this.params
     seconds *= this.plenty()
     if (plants > 0) {
       const rate = plants * foodRate * foodEnergy / averagePlant(toughest), full = this.fullness(this.plants.map(p => p.pos), maxPlants)
@@ -292,8 +312,16 @@ export class Habitat {
         if (full.take(pos)) this.plants.push({ pos, tough })
       }
     }
+    if (darters > 0) {
+      const rate = darters * foodRate * foodEnergy / averageDarter(swiftest), full = this.fullness(this.darters.map(d => d.pos), maxDarters)
+      for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
+        if (full.everywhere()) break
+        const pos = this.anywhere(), speed = swiftness(swiftest, this.rng)
+        if (full.take(pos)) this.darters.push({ pos, speed, way: anyWay(this.rng) })
+      }
+    }
     const full = this.fullness(this.food, maxFood)
-    for (let n = this.rng.poisson(foodRate * (1 - plants) * seconds); n > 0; n--) {
+    for (let n = this.rng.poisson(foodRate * Math.max(0, 1 - plants - darters) * seconds); n > 0; n--) {
       if (full.everywhere()) break
       const pos = this.source()
       if (full.take(pos)) this.food.push(pos)

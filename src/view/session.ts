@@ -81,7 +81,7 @@ export class Session {
   setMode(mode: Mode): void {
     // Pausing keeps the live world, so creatures resume mid-stroke.
     if (mode === 'fast') { this.live?.dispose(); this.live = null; this.fast ??= new FastForward(this.habitat, this.abilities) }
-    if (mode === 'live') this.live ??= new Live(this.habitat)
+    if (mode === 'live') this.live ??= new Live(this.habitat, this.abilities)
     this.mode = mode
     this.owed = 0
   }

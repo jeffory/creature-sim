@@ -1,10 +1,11 @@
+import { type Darter, darterEnergy, MARGIN } from './darters.ts'
 import type { Vec3 } from './growth.ts'
 import { type Habitat, SENSE } from './habitat.ts'
 import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
 import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
-import { aim, REACH } from './trial.ts'
+import { AbilityCache, aim, REACH } from './trial.ts'
 import { fits, inWeed, towardsWeed } from './weed.ts'
 
 /** Physics steps between applications of the rules of life. */
@@ -20,6 +21,8 @@ interface Actor {
   target: Vec3 | null
   /** The plant being made for, if the target is one. */
   plant: Plant | null
+  /** The darter being chased, if the target is one. */
+  darter: Darter | null
   /** Who it is hunting, and how keenly; and the nearest creature it fears. */
   prey: Actor | null
   zeal: number
@@ -43,15 +46,18 @@ export class Live {
   private actors: Actor[] = []
   private ticks = 0
 
-  constructor(habitat: Habitat) {
+  private abilities: AbilityCache
+
+  constructor(habitat: Habitat, abilities = new AbilityCache()) {
     this.habitat = habitat
+    this.abilities = abilities
     for (const c of habitat.creatures) this.enter(c)
   }
 
   private enter(creature: Creature, pose?: Pose): void {
     this.actors.push({
       creature, swimmer: new Swimmer(this.world, creature.form, pose?.pos ?? creature.pos, pose?.rot),
-      target: null, plant: null, prey: null, zeal: 0, mood: null, threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
+      target: null, plant: null, darter: null, prey: null, zeal: 0, mood: null, threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
     })
   }
 
@@ -74,6 +80,7 @@ export class Live {
       h.carry(LOOK_STEPS * DT)
       for (const { swimmer } of this.actors) swimmer.shift([h.flowAt(swimmer.position()) * LOOK_STEPS * DT, 0, 0])
     }
+    if (h.darters.length && n % LOOK_STEPS === 0) h.scatter(LOOK_STEPS * DT, this.actors.map(a => a.swimmer.position()))
     this.world.step()
     h.time += DT
     if (this.actors.some(a => a.gone)) this.bury()
@@ -84,7 +91,7 @@ export class Live {
     const h = this.habitat, p = a.swimmer.position()
     if (h.rng.chance(0.05)) a.wander = this.direction()
     let best = SENSE ** 2
-    a.target = a.plant = null
+    a.target = a.plant = a.darter = null
     const { weed } = h.params, hidden = weed.length > 0 && this.hidden(a), out = weed.length > 0 && !fits(a.creature)
     for (const f of h.food) {
       if ((out && inWeed(f, weed)) || h.parted(a.creature.pos, f)) continue
@@ -96,6 +103,13 @@ export class Live {
       if (plant.tough > strength || (out && inWeed(plant.pos, weed)) || h.parted(a.creature.pos, plant.pos)) continue
       const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f; a.plant = plant }
+    }
+    // It leaves alone any that it could not run down.
+    const speed = h.darters.length ? MARGIN * this.abilities.now(a.creature).speed : 0
+    for (const darter of h.darters) {
+      if (darter.speed >= speed || (out && inWeed(darter.pos, weed)) || h.parted(a.creature.pos, darter.pos)) continue
+      const f = darter.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
+      if (d < best) { best = d; a.target = f; a.plant = null; a.darter = darter }
     }
     if (h.params.swallowing || h.params.biting) this.sizeUp(a, p, hidden)
     else a.prey = a.threat = null
@@ -183,6 +197,17 @@ export class Live {
             a.eaten += energy; c.chewing = c.chewTime() * energy / h.params.foodEnergy
           }
           a.plant = a.target = null
+          return
+        }
+        if (a.darter) {
+          const at = h.darters.indexOf(a.darter)
+          if (at >= 0) {
+            h.darters.splice(at, 1)
+            h.caught++
+            const energy = darterEnergy(a.darter.speed)
+            a.eaten += energy; c.chewing = c.chewTime() * energy / h.params.foodEnergy
+          }
+          a.darter = a.target = null
           return
         }
         const at = h.food.indexOf(a.target)

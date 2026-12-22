@@ -1,10 +1,10 @@
-import { ancestor } from './genome.ts'
-import { grow, type Vec3 } from './growth.ts'
+import { type Darter, darterEnergy, MARGIN, SHY } from './darters.ts'
+import type { Vec3 } from './growth.ts'
 import { Habitat, SENSE } from './habitat.ts'
 import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
-import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
+import { type Ability, type AbilityCache, REACH } from './trial.ts'
 import { fits, inWeed, towardsWeed, weedVolume } from './weed.ts'
 
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
@@ -17,13 +17,14 @@ interface Zone {
   volume: number
   food: Vec3[]
   plants: Plant[]
+  darters: Darter[]
   creatures: Creature[]
 }
 
 /** Half the width of the patch of water a creature forages in, and how far it moves to seize a piece of food. */
 const PATCH = 10, LUNGE = 4
 
-interface Forage { crumbs: Vec3[]; plants: Plant[]; density: number }
+interface Forage { crumbs: Vec3[]; plants: Plant[]; darters: Darter[]; density: number }
 
 const squared = (a: Vec3, b: Vec3) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
 
@@ -33,12 +34,18 @@ function towards(p: Vec3, goal: Vec3, distance: number): void {
   for (let k = 0; k < 3; k++) p[k] += (goal[k] - p[k]) * (d > 1e-6 ? t : 0)
 }
 
-function nearestOf(at: Vec3, { crumbs, plants }: Forage): { crumb: Vec3 | null; plant: Plant | null } {
-  let best = Infinity, crumb: Vec3 | null = null, plant: Plant | null = null
-  for (const p of crumbs) { const d = squared(at, p); if (d < best) { best = d; crumb = p } }
-  for (const p of plants) { const d = squared(at, p.pos); if (d < best) { best = d; plant = p; crumb = null } }
-  return { crumb, plant }
+type Morsel = { crumb: Vec3 } | { plant: Plant } | { darter: Darter }
+const placeOf = (m: Morsel): Vec3 => ('crumb' in m ? m.crumb : 'plant' in m ? m.plant.pos : m.darter.pos)
+
+function nearestOf(at: Vec3, { crumbs, plants, darters }: Forage): Morsel | null {
+  let best = Infinity, found: Morsel | null = null
+  for (const crumb of crumbs) { const d = squared(at, crumb); if (d < best) { best = d; found = { crumb } } }
+  for (const plant of plants) { const d = squared(at, plant.pos); if (d < best) { best = d; found = { plant } } }
+  for (const darter of darters) { const d = squared(at, darter.pos); if (d < best) { best = d; found = { darter } } }
+  return found
 }
+
+const drop = <T>(from: T[], x: T): void => { from.splice(from.indexOf(x), 1) }
 
 /** Bites a creature can take in one second. */
 const MOST_BITES = 8
@@ -70,40 +77,16 @@ function feedingRate(speed: number, density: number, chew: number): number {
   return 1 / (travel + (1 - sensed) * search + chew)
 }
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-
 /** Moves a habitat on in one-second steps, using measured abilities in place of physics. */
 export class FastForward {
   private habitat: Habitat
   private abilities: AbilityCache
-  private newborn: Ability
   /** Who each hunter bit last, and so still has within reach. */
   private held = new Map<Creature, Creature>()
 
   constructor(habitat: Habitat, abilities: AbilityCache) {
     this.habitat = habitat
     this.abilities = abilities
-    this.newborn = runTrial(grow(ancestor()))
-  }
-
-  private ability(c: Creature): Ability {
-    const can = this.warm(c), v = Math.min(1, c.vigour)
-    // Measured: with less effort, power falls nearly in step but speed falls more slowly.
-    return v === 1 ? can : { sound: can.sound, speed: can.speed * v ** 0.6, thrustPower: can.thrustPower * v, musclePower: can.musclePower * v, power: can.power * v }
-  }
-
-  private warm(c: Creature): Ability {
-    if (c.form.cells === 1) return this.newborn
-    const adult = this.abilities.of(c.genome, c.body)
-    if (c.adult) return adult
-    const t = (c.form.cells - 1) / (c.body.cells.length - 1)
-    return {
-      sound: adult.sound,
-      speed: mix(this.newborn.speed, adult.speed, t),
-      thrustPower: mix(this.newborn.thrustPower, adult.thrustPower, t),
-      musclePower: mix(this.newborn.musclePower, adult.musclePower, t),
-      power: mix(this.newborn.power, adult.power, t),
-    }
   }
 
   step(): void {
@@ -153,22 +136,21 @@ export class FastForward {
       const right = h.rightOf(c.pos)
       let goal: Vec3 | null = null
       if (p.food > 0) {
-        const { food, plants } = p.zone, near = this.around(c, p.zone), n = near.crumbs.length + near.plants.length
-        const richness = near.plants.reduce((sum, x) => sum + plantEnergy(x.tough), 0)
+        const { food, plants, darters } = p.zone, pace = p.can.speed * p.food, near = this.around(c, p.zone, p.can.speed), n = near.crumbs.length + near.plants.length + near.darters.length
+        const richness = near.plants.reduce((sum, x) => sum + plantEnergy(x.tough), near.darters.reduce((sum, x) => sum + darterEnergy(x.speed), 0))
         const chew = c.chewTime() / c.vigour * (near.crumbs.length + richness / params.foodEnergy) / Math.max(1, n)
-        for (let bites = Math.min(n, rng.poisson(feedingRate(p.can.speed * p.food, near.density, chew))); bites > 0; bites--) {
-          const { crumb, plant } = nearestOf(c.pos, near)
-          if (plant) {
-            plants.splice(plants.indexOf(plant), 1); near.plants.splice(near.plants.indexOf(plant), 1)
-            gained += plantEnergy(plant.tough)
-          } else if (crumb) {
-            food.splice(food.indexOf(crumb), 1); near.crumbs.splice(near.crumbs.indexOf(crumb), 1)
-            gained += params.foodEnergy * foodShare(c.genome); h.eaten++
-          }
-          towards(c.pos, plant?.pos ?? crumb!, LUNGE)
+        // A darter has to be run down once it takes fright.
+        const chase = near.darters.reduce((sum, d) => sum + (SHY - REACH) / Math.max(0.05, p.can.speed - d.speed), 0) / Math.max(1, n)
+        for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase))); bites > 0; bites--) {
+          const m = nearestOf(c.pos, near)
+          if (!m) break
+          if ('plant' in m) { drop(plants, m.plant); drop(near.plants, m.plant); gained += plantEnergy(m.plant.tough) }
+          else if ('darter' in m) { drop(darters, m.darter); drop(near.darters, m.darter); gained += darterEnergy(m.darter.speed); h.caught++ }
+          else { drop(food, m.crumb); drop(near.crumbs, m.crumb); gained += params.foodEnergy * foodShare(c.genome); h.eaten++ }
+          towards(c.pos, placeOf(m), LUNGE)
         }
         const next = nearestOf(c.pos, near)
-        goal = next.plant?.pos ?? next.crumb
+        goal = next && placeOf(next)
       }
       if (p.drive > 0) {
         // Small creatures flee into weed if there is any; others away from what they fear.
@@ -193,6 +175,8 @@ export class FastForward {
     h.creatures = [...survivors, ...h.hatching(1)]
     if (sheltered) h.food = [...open.food, ...sheltered.food]
     h.plants = sheltered ? [...open.plants, ...sheltered.plants] : open.plants
+    h.darters = sheltered ? [...open.darters, ...sheltered.darters] : open.darters
+    if (h.darters.length) h.scatter(1, h.creatures.map(c => c.pos))
     h.time += 1
   }
 
@@ -200,12 +184,12 @@ export class FastForward {
 
   /** Sorts food and creatures into those in open water and those among the weed, if there is any. */
   private zones(): { open: Zone; sheltered: Zone | null } {
-    const { creatures, food, plants, params: { size, weed } } = this.habitat, volume = size[0] * size[1] * size[2]
-    if (!weed.length) return { open: { volume, food, plants, creatures }, sheltered: null }
+    const { creatures, food, plants, darters, params: { size, weed } } = this.habitat, volume = size[0] * size[1] * size[2]
+    if (!weed.length) return { open: { volume, food, plants, darters, creatures }, sheltered: null }
     const inside = weedVolume(size, weed), out = <T>(list: T[], at: (x: T) => boolean) => list.filter(x => !at(x))
     return {
-      open: { volume: volume - inside, food: out(food, p => inWeed(p, weed)), plants: out(plants, p => inWeed(p.pos, weed)), creatures: out(creatures, c => this.hidden(c)) },
-      sheltered: { volume: inside, food: food.filter(p => inWeed(p, weed)), plants: plants.filter(p => inWeed(p.pos, weed)), creatures: creatures.filter(c => this.hidden(c)) },
+      open: { volume: volume - inside, food: out(food, p => inWeed(p, weed)), plants: out(plants, p => inWeed(p.pos, weed)), darters: out(darters, d => inWeed(d.pos, weed)), creatures: out(creatures, c => this.hidden(c)) },
+      sheltered: { volume: inside, food: food.filter(p => inWeed(p, weed)), plants: plants.filter(p => inWeed(p.pos, weed)), darters: darters.filter(d => inWeed(d.pos, weed)), creatures: creatures.filter(c => this.hidden(c)) },
     }
   }
 
@@ -223,8 +207,8 @@ export class FastForward {
     return { prey, threat, away: Math.sqrt(nearest) }
   }
 
-  /** Food and tearable plants within about a sense's reach, and how densely they lie there. */
-  private around(c: Creature, zone: Zone): Forage {
+  /** Food, tearable plants and darters slow enough to catch within about a sense's reach, and how densely they lie there. */
+  private around(c: Creature, zone: Zone, speed: number): Forage {
     const { size, wall } = this.habitat.params, strength = pull(c), at = c.pos, right = this.habitat.rightOf(at)
     const near = (p: Vec3) => !this.habitat.parted(at, p) && Math.abs(p[0] - at[0]) < PATCH && Math.abs(p[2] - at[2]) < PATCH
     const span = (k: 0 | 2) => {
@@ -232,8 +216,9 @@ export class FastForward {
       return Math.max(1, Math.min(to, at[k] + PATCH) - Math.max(from, at[k] - PATCH))
     }
     const crumbs = zone.food.filter(near), plants = zone.plants.filter(p => p.tough <= strength && near(p.pos))
+    const darters = zone.darters.filter(d => d.speed < MARGIN * speed && near(d.pos))
     const share = zone.volume / (size[0] * size[1] * size[2])
-    return { crumbs, plants, density: (crumbs.length + plants.length) / (span(0) * span(2) * size[1] * share) }
+    return { crumbs, plants, darters, density: (crumbs.length + plants.length + darters.length) / (span(0) * span(2) * size[1] * share) }
   }
 
   /** Decides how every creature splits its effort this second. */
@@ -246,7 +231,7 @@ export class FastForward {
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
       const zone = sheltered && this.hidden(c) ? sheltered : open
-      const p: Plan = { creature: c, zone, can: this.ability(c), food: 0, hunt: 0, flee: 0, drift: [0, 0, 0], drive: 0, prey: null, threat: null, distance: 1 }
+      const p: Plan = { creature: c, zone, can: this.abilities.now(c), food: 0, hunt: 0, flee: 0, drift: [0, 0, 0], drive: 0, prey: null, threat: null, distance: 1 }
       plans.set(c, p)
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
