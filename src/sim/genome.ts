@@ -1,0 +1,124 @@
+import type { Rng } from './rng.ts'
+import { GROWABLE, type Tissue } from './tissue.ts'
+
+export interface JointGene {
+  /** Which of the two axes across the direction of growth the joint hinges on. */
+  axis: number
+  /** Strokes per second. */
+  freq: number
+  /** Swing in radians. */
+  amp: number
+  /** Timing offset in radians, multiplied along a repeated chain so that waves can travel. */
+  phase: number
+}
+
+/** One growth rule: extend a box of tissue from a parent, optionally repeated, mirrored or jointed. */
+export interface Gene {
+  /** Index of the gene this grows from, plus one; 0 is the core cell. Always at most this gene's own index. */
+  parent: number
+  /** Index into DIRS. */
+  dir: number
+  size: [number, number, number]
+  tissue: Tissue
+  repeat: number
+  mirror: boolean
+  /** Sideways offset from the middle of the parent's face. */
+  shift: [number, number]
+  joint: JointGene | null
+}
+
+export interface Genome {
+  genes: Gene[]
+  instincts: {
+    /** How strongly the creature is drawn to food. */
+    food: number
+    /** How strongly it is drawn to water of a comfortable temperature. */
+    comfort: number
+  }
+  /** Energy given to each offspring. */
+  invest: number
+}
+
+const MAX_GENES = 24
+const MAX_SIDE = 4
+
+export function ancestor(): Genome {
+  return { genes: [], instincts: { food: 1, comfort: 0.2 }, invest: 12 }
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+function randomJoint(rng: Rng): JointGene {
+  return { axis: rng.int(2), freq: rng.range(0.4, 2.5), amp: rng.range(0.2, 1), phase: rng.range(-Math.PI, Math.PI) }
+}
+
+function randomGene(rng: Rng, genes: number): Gene {
+  return {
+    parent: rng.int(genes + 1),
+    dir: rng.int(6),
+    size: [1 + rng.int(2), 1 + rng.int(2), 1 + rng.int(2)],
+    tissue: rng.pick(GROWABLE),
+    repeat: 1,
+    mirror: rng.chance(0.3),
+    shift: [0, 0],
+    joint: rng.chance(0.3) ? randomJoint(rng) : null,
+  }
+}
+
+function removeGene(genes: Gene[], i: number): void {
+  const gone = genes[i]
+  genes.splice(i, 1)
+  for (const g of genes) {
+    if (g.parent === i + 1) g.parent = gone.parent
+    else if (g.parent > i + 1) g.parent--
+  }
+}
+
+function tweakGene(g: Gene, i: number, rng: Rng): void {
+  const step = () => (rng.chance(0.5) ? 1 : -1)
+  switch (rng.int(9)) {
+    case 0: { const k = rng.int(3); g.size[k] = clamp(g.size[k] + step(), 1, MAX_SIDE); break }
+    case 1: { const k = rng.int(3); g.size[k] = clamp(g.size[k] + step(), 1, MAX_SIDE); break }
+    case 2: g.repeat = clamp(g.repeat + step(), 1, 4); break
+    case 3: g.tissue = rng.pick(GROWABLE); break
+    case 4: g.dir = rng.int(6); break
+    case 5: { const k = rng.int(2); g.shift[k] = clamp(g.shift[k] + step(), -2, 2); break }
+    case 6: g.mirror = !g.mirror; break
+    case 7: g.joint = g.joint ? null : randomJoint(rng); break
+    case 8:
+      if (g.joint) {
+        g.joint.freq = clamp(g.joint.freq * Math.exp(0.25 * rng.gauss()), 0.1, 4)
+        g.joint.amp = clamp(g.joint.amp + 0.15 * rng.gauss(), 0, 1.3)
+        g.joint.phase += 0.5 * rng.gauss()
+        if (rng.chance(0.1)) g.joint.axis = 1 - g.joint.axis
+      } else g.parent = rng.int(i + 1)
+  }
+}
+
+/** A mutated copy. Mutations are blind: nothing here may depend on the habitat (ADR 0002). */
+export function mutate(parent: Genome, rng: Rng, rate: number): Genome {
+  const g = structuredClone(parent)
+  for (let n = rng.poisson(rate); n > 0; n--) {
+    const roll = rng.next()
+    if (roll < 0.2) {
+      const k = rng.pick(['food', 'comfort'] as const)
+      g.instincts[k] = clamp(g.instincts[k] + 0.2 * rng.gauss(), 0, 3)
+    } else if (roll < 0.3) {
+      g.invest = clamp(g.invest * Math.exp(0.2 * rng.gauss()), 4, 200)
+    } else if (roll < 0.5 || g.genes.length === 0) {
+      if (g.genes.length < MAX_GENES) g.genes.push(randomGene(rng, g.genes.length))
+    } else if (roll < 0.62) {
+      removeGene(g.genes, rng.int(g.genes.length))
+    } else if (roll < 0.68) {
+      if (g.genes.length < MAX_GENES) {
+        const copy = structuredClone(rng.pick(g.genes))
+        copy.dir = rng.int(6)
+        g.genes.push(copy)
+      }
+    } else {
+      const i = rng.int(g.genes.length)
+      tweakGene(g.genes[i], i, rng)
+    }
+  }
+  return g
+}
