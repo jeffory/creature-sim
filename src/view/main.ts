@@ -145,9 +145,9 @@ function drawReport(t: TankState, f: Frame): void {
 }
 
 function drawTag(t: TankState, f: Frame): void {
-  const { season, temp } = t.params, notes = [`${clock(f.time)} passed`]
+  const { season } = t.params, notes = [`${clock(f.time)} passed`]
   if (f.upheaval) notes.push(f.upheaval)
-  if (season && Math.abs(f.water - temp) > season / 2) notes.push(f.water > temp ? 'summer' : 'winter')
+  if (season && Math.abs(f.seasonal) > season / 2) notes.push(f.seasonal > 0 ? 'summer' : 'winter')
   if (Math.abs(f.plenty - 1) > 0.3 && f.upheaval !== 'famine' && f.upheaval !== 'feast') notes.push(f.plenty > 1 ? 'food plentiful' : 'food scarce')
   t.tag.querySelector('b')!.textContent = `${t.scenario.name}${t.changed ? ', changed' : ''}, ${Math.round(f.water)}°`
   t.tag.querySelector('span')!.textContent = notes.join(', ')

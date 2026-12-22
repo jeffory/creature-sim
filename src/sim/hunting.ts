@@ -71,4 +71,5 @@ const NIP = 0.3
 
 /** Seconds a creature needs to get down what it tore from another. */
 export const chewing = (c: Creature, gained: number, foodEnergy: number): number =>
-  c.chewTime() * Math.max(NIP, TOUGHNESS * gained / foodEnergy)
+  // A body whose last mouth was torn off still has to swallow what it took.
+  (c.form.mouths.length ? c.chewTime() : 2.5) * Math.max(NIP, TOUGHNESS * gained / foodEnergy)

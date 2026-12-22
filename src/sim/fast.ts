@@ -5,7 +5,7 @@ import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willing
 import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
 import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
-import { fits, inWeed, outOfWeed, towardsWeed, weedVolume } from './weed.ts'
+import { fits, inWeed, towardsWeed, weedVolume } from './weed.ts'
 
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
 const NEAREST = 0.554
@@ -184,7 +184,7 @@ export class FastForward {
       c.pos[0] += h.flowAt(c.pos)
       h.keepToSide(c.pos, right)
       if (h.sweptAway(c.pos)) { h.apply(c, { death: 'swept' }); continue }
-      if (weed.length && !fits(c)) outOfWeed(c.pos, weed)
+      if (!fits(c)) h.clearOfWeed(c.pos, right)
       c.chewing = Math.max(0, c.chewing - c.vigour)
       const outcome = live(c, 1, h.heatAt(c.pos), effort, gained, rng, h.rules), child = h.apply(c, outcome)
       if (!outcome.death) survivors.push(c)
@@ -257,14 +257,17 @@ export class FastForward {
         const seen = this.sizeUp(c, zone, hunts), held = hunts && this.held.get(c)
         p.threat = seen.threat
         flee = 3 * instincts.flee * Math.max(c.hurt, seen.threat ? 1 : 0)
-        p.prey = held && !(sheltered && this.hidden(held)) && !this.habitat.parted(c.pos, held.pos) ? held : seen.prey
+        // It keeps at prey it has hold of, if that is still near, in sight and something it can harm.
+        const keeps = held && squared(c.pos, held.pos) < (REACH + LUNGE) ** 2 && (params.biting || canSwallow(c, held)) && !(sheltered && this.hidden(held)) && !this.habitat.parted(c.pos, held.pos)
+        if (held && !keeps) this.held.delete(c)
+        p.prey = keeps ? held : seen.prey
         if (p.prey) {
           hunt = instincts.hunt
           p.distance = Math.max(0.5, Math.sqrt(squared(c.pos, p.prey.pos)) - REACH)
         }
       }
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
-      const light = hungry ? instincts.light : 0, stem = params.current ? instincts.upstream : 0, total = food + hunt + flee + comfort + light + stem + 1e-6
+      const light = hungry ? instincts.light : 0, stem = this.habitat.flowing ? instincts.upstream : 0, total = food + hunt + flee + comfort + light + stem + 1e-6
       p.food = food / total; p.hunt = hunt / total; p.flee = flee / total
       const ease = Math.sign(unease) * comfort, warm = ease ? this.habitat.warmer(c.pos) : p.drift
       p.drift = [(ease * warm[0] - stem) / total, (ease * warm[1] + light) / total, ease * warm[2] / total]

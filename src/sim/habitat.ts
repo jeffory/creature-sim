@@ -4,7 +4,7 @@ import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Ru
 import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
 import { CALM, effect, type Effect, SPELL, UPHEAVALS, type Upheaval } from './upheaval.ts'
-import { inWeed, type Weed } from './weed.ts'
+import { inWeed, outOfWeed, type Weed } from './weed.ts'
 
 export interface HabitatParams {
   size: Vec3
@@ -152,17 +152,22 @@ export class Habitat {
 
   anywhere(): Vec3 { return this.params.size.map(s => this.rng.range(0, s)) as Vec3 }
 
+  /** How much the season warms or cools the water now. */
+  seasonal(): number { return this.params.season * Math.sin(2 * Math.PI * this.time / this.params.seasonLength) }
+
   /** Temperature of open water at a height, away from any vent. */
   waterAt(y: number): number {
-    const { temp, gradient, size, season, seasonLength } = this.params
-    return temp + this.now.heat + season * Math.sin(2 * Math.PI * this.time / seasonLength) + gradient * (y / size[1] - 0.5)
+    const { temp, gradient, size } = this.params
+    return temp + this.now.heat + this.seasonal() + gradient * (y / size[1] - 0.5)
   }
+
+  /** Speed of the current at the surface, which a wall stops. */
+  get flowing(): number { return this.params.wall ? 0 : this.params.current }
 
   /** Speed at which the water at a point moves, always along x. */
   flowAt(p: Vec3): number {
-    const { current, size, weed, wall } = this.params
-    if (!current || wall) return 0
-    return current * p[1] / size[1] * (weed.length && inWeed(p, weed) ? THROUGH_WEED : 1)
+    const { size, weed } = this.params
+    return this.flowing * p[1] / size[1] * (weed.length && inWeed(p, weed) ? THROUGH_WEED : 1)
   }
 
   private get middle(): number { return this.params.size[0] / 2 }
@@ -178,15 +183,29 @@ export class Habitat {
     if (this.params.wall) p[0] = right ? Math.max(this.middle + 1e-3, p[0]) : Math.min(this.middle, p[0])
   }
 
+  /** Puts a creature too big for the weed outside it, on its own side of any wall. */
+  clearOfWeed(p: Vec3, right: boolean): void {
+    const { weed } = this.params
+    if (!weed.length) return
+    outOfWeed(p, weed)
+    this.keepToSide(p, right)
+    // Against the wall there is only one way out: along it.
+    for (const w of weed) {
+      const dx = p[0] - w.x, dz = p[2] - w.z
+      if (Math.hypot(dx, dz) < w.r) p[2] = w.z + (dz < 0 ? -1 : 1) * Math.sqrt(w.r ** 2 - dx ** 2)
+    }
+    this.keepInside(p)
+  }
+
   /** How far to the cold side a point is, from -1 to 1. */
   private coldward(p: Vec3): number { return this.params.wall ? (p[0] > this.middle ? 1 : -1) : Math.tanh((p[0] - this.middle) / BLEND) }
 
   /** Whether something has been carried out of the habitat. */
-  sweptAway(p: Vec3): boolean { return this.params.current > 0 && p[0] >= this.params.size[0] }
+  sweptAway(p: Vec3): boolean { return this.flowing > 0 && p[0] >= this.params.size[0] }
 
   /** Lets loose food drift for some seconds. */
   carry(seconds: number): void {
-    if (!this.params.current) return
+    if (!this.flowing) return
     for (const p of this.food) p[0] += this.flowAt(p) * seconds
     this.food = this.food.filter(p => !this.sweptAway(p))
   }
@@ -221,7 +240,7 @@ export class Habitat {
     const vents = this.vents()
     if (!vents.length || !this.rng.chance(VENTED)) {
       const p = this.anywhere()
-      if (this.params.current && this.rng.chance(INFLOW)) p[0] *= 0.1
+      if (this.flowing && this.rng.chance(INFLOW)) p[0] *= 0.1
       return p
     }
     const [x, y, z] = this.rng.pick(vents), p: Vec3 = [x + SCATTER * this.rng.gauss(), y + Math.abs(1.6 * SCATTER * this.rng.gauss()), z + SCATTER * this.rng.gauss()]
@@ -298,7 +317,10 @@ export class Habitat {
     const pos = c.pos.map(v => v + this.rng.range(-3, 3)) as Vec3
     this.keepInside(pos)
     this.keepToSide(pos, this.rightOf(c.pos))
-    const child = born(this.nextId++, o.offspring, c.genome.invest, pos)
+    const child = born(this.nextId++, o.offspring, c.genome.invest, pos), paid = c.genome.invest + c.birthCost()
+    // A mutant may need more building than its parent paid for. It is born smaller, or with less to live on.
+    while (child.form.cells > 1 && paid - child.form.build < c.genome.invest / 2) child.lose(1)
+    child.energy = Math.min(child.form.store, paid - child.form.build)
     child.generation = c.generation + 1
     child.parent = c.id
     if (this.params.spores && this.births % 20 === 0) {

@@ -5,7 +5,7 @@ import { type Creature, live } from './life.ts'
 import { type Plant, plantEnergy, pull } from './plants.ts'
 import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
 import { aim, REACH } from './trial.ts'
-import { fits, inWeed, outOfWeed, towardsWeed } from './weed.ts'
+import { fits, inWeed, towardsWeed } from './weed.ts'
 
 /** Physics steps between applications of the rules of life. */
 const LIFE_STEPS = 30
@@ -24,7 +24,7 @@ interface Actor {
   prey: Actor | null
   zeal: number
   /** Two rolls, made anew every couple of seconds, that settle whether it feels like hunting and sparing relatives. */
-  mood: [number, number]
+  mood: [number, number] | null
   threat: Actor | null
   /** Dead or dying: others may still hold a reference to it, but must not touch its body. */
   gone: boolean
@@ -51,7 +51,7 @@ export class Live {
   private enter(creature: Creature, pose?: Pose): void {
     this.actors.push({
       creature, swimmer: new Swimmer(this.world, creature.form, pose?.pos ?? creature.pos, pose?.rot),
-      target: null, plant: null, prey: null, zeal: 0, mood: [this.habitat.rng.next(), this.habitat.rng.next()], threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
+      target: null, plant: null, prey: null, zeal: 0, mood: null, threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
     })
   }
 
@@ -64,12 +64,13 @@ export class Live {
 
   step(): void {
     const h = this.habitat, n = this.ticks++
+    if (h.doomed.size) this.clear(h.doomed)
     this.actors.forEach((a, i) => {
       if ((n + i) % CHOOSE_STEPS === 0) this.choose(a)
       if ((n + i) % LOOK_STEPS === 0) this.look(a)
       a.swimmer.act(a.want, a.drive * Math.min(1, a.creature.vigour), h.time + a.creature.id)
     })
-    if (h.params.current && n % LOOK_STEPS === 0) {
+    if (h.flowing && n % LOOK_STEPS === 0) {
       h.carry(LOOK_STEPS * DT)
       for (const { swimmer } of this.actors) swimmer.shift([h.flowAt(swimmer.position()) * LOOK_STEPS * DT, 0, 0])
     }
@@ -86,17 +87,18 @@ export class Live {
     a.target = a.plant = null
     const { weed } = h.params, hidden = weed.length > 0 && this.hidden(a), out = weed.length > 0 && !fits(a.creature)
     for (const f of h.food) {
-      if ((out && inWeed(f, weed)) || h.parted(p, f)) continue
+      if ((out && inWeed(f, weed)) || h.parted(a.creature.pos, f)) continue
       const d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f }
     }
     const strength = pull(a.creature)
     for (const plant of h.plants) {
-      if (plant.tough > strength || (out && inWeed(plant.pos, weed)) || h.parted(p, plant.pos)) continue
+      if (plant.tough > strength || (out && inWeed(plant.pos, weed)) || h.parted(a.creature.pos, plant.pos)) continue
       const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f; a.plant = plant }
     }
     if (h.params.swallowing || h.params.biting) this.sizeUp(a, p, hidden)
+    else a.prey = a.threat = null
   }
 
   private hidden(a: Actor): boolean { return fits(a.creature) && inWeed(a.swimmer.position(), this.habitat.params.weed) }
@@ -105,14 +107,14 @@ export class Live {
   private sizeUp(a: Actor, p: Vec3, hidden: boolean): void {
     const { params: { swallowing, biting, weed } } = this.habitat, me = a.creature, reach = largestPrey(me)
     const { hunt, food } = me.genome.instincts
-    if (this.habitat.rng.chance(0.1)) a.mood = [this.habitat.rng.next(), this.habitat.rng.next()]
+    if (!a.mood || this.habitat.rng.chance(0.1)) a.mood = [this.habitat.rng.next(), this.habitat.rng.next()]
     const hunts = a.mood[0] * (hunt + food) < hunt && me.form.mouths.length > 0 && me.chewing <= 0
     let nearest = SENSE ** 2, feared = ALARM ** 2
     a.prey = a.threat = null
     for (const o of this.actors) {
       if (o === a || o.gone) continue
       const q = o.swimmer.position(), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2
-      if ((d >= nearest && d >= feared) || this.habitat.parted(p, q)) continue
+      if ((d >= nearest && d >= feared) || this.habitat.parted(me.pos, o.creature.pos)) continue
       if (weed.length && this.hidden(o) !== hidden) continue
       if (swallowing && d < feared && canSwallow(o.creature, me)) { feared = d; a.threat = o }
       if (hunts && d < nearest && (biting || (swallowing && o.creature.form.cells <= reach)) && a.mood[1] < willingness(me.genome, o.creature.genome)) { nearest = d; a.prey = o }
@@ -166,7 +168,7 @@ export class Live {
   private look(a: Actor): void {
     const h = this.habitat, c = a.creature
     if (a.gone) return
-    const { flee } = c.genome.instincts, stem = h.params.current ? c.genome.instincts.upstream : 0, fear = 3 * flee * Math.max(c.hurt, a.threat && !a.threat.gone ? 1 : 0), hungry = !c.sated()
+    const { flee } = c.genome.instincts, stem = h.flowing ? c.genome.instincts.upstream : 0, fear = 3 * flee * Math.max(c.hurt, a.threat && !a.threat.gone ? 1 : 0), hungry = !c.sated()
     if (!c.form.mouths.length || (!hungry && fear < 1e-3 && !stem)) { a.drive = 0; return }
     if (a.prey && !a.prey.gone && hungry && c.chewing <= 0) this.strikeAt(a, a.prey)
     let to = a.wander
@@ -234,6 +236,14 @@ export class Live {
     h.creatures = this.actors.map(a => a.creature)
   }
 
+  /** Takes out those the player has struck, before they can do or suffer anything more. */
+  private clear(doomed: Set<number>): void {
+    for (const a of this.actors) if (doomed.has(a.creature.id)) this.leave(a)
+    doomed.clear()
+    this.actors = this.actors.filter(a => !a.gone)
+    this.habitat.creatures = this.actors.map(a => a.creature)
+  }
+
   private leave(a: Actor): void { a.gone = true; a.swimmer.remove() }
 
   /** Applies the rules of life to one creature. */
@@ -244,10 +254,10 @@ export class Live {
     if (!s.audit()) { h.apply(c, { death: 'unsound' }); this.leave(a); return }
     h.keepInside(at)
     h.keepToSide(at, h.rightOf(c.pos))
-    if (h.params.weed.length && !fits(c)) outOfWeed(at, h.params.weed)
+    if (!fits(c)) h.clearOfWeed(at, h.rightOf(c.pos))
     if (at.some((v, k) => v !== from[k])) s.shift([at[0] - from[0], at[1] - from[1], at[2] - from[2]])
     c.pos = at
-    c.chewing -= dt * c.vigour
+    c.chewing = Math.max(0, c.chewing - dt * c.vigour)
     const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
     a.work = s.work; a.muscle = s.muscleWork
     const outcome = live(c, dt, h.heatAt(at), { thrust, muscle }, a.eaten, h.rng, h.rules)
