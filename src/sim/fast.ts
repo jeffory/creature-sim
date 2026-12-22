@@ -10,7 +10,7 @@ import { fits, inWeed, towardsWeed, weedVolume } from './weed.ts'
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
 const NEAREST = 0.554
 /** How much further creatures travel per meal because rivals chase the same food; matched to live runs. */
-const RIVALRY = 1.8
+const RIVALRY = 1.6
 
 /** Open water, or the inside of the weed. Whatever is in one cannot reach the other without swimming across. */
 interface Zone {

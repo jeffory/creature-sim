@@ -137,9 +137,11 @@ test('creatures do not flee from big ones that could not swallow them', () => {
     h.rules = { mortal: false, fertile: false }
     const big = { ...make([gene({ size: [4, 1, 1] }), gene({ dir: 0, tissue: 'mouth' })], { food: 0, hunt: 0 }), gape }
     for (let i = 0; i < 50; i++) h.creatures.push(grown(i < 40 ? big : make([], { flee: 3 }), i + 1))
+    // The big ones keep still, spread out so that there is nowhere to get away from them all.
+    h.creatures.slice(0, 40).forEach((c, i) => { c.pos = [4 + 8 * (i % 5), i < 20 ? 5 : 15, 5 + 10 * (Math.floor(i / 5) % 4)] })
     const f = new FastForward(h, new AbilityCache())
     for (let t = 0; t < 60; t++) { for (const c of h.creatures) c.energy = 10; f.step() }
     return h.eaten
   }
-  expect(eats(1)).toBeLessThan(0.9 * eats(0))
+  expect(eats(1)).toBeLessThan(0.7 * eats(0))
 })

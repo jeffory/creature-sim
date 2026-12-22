@@ -42,5 +42,5 @@ No mutation is ever steered towards a useful result, so the rule in ADR 0002 sti
 
 - Muscle and flagella are rare in living water. Basking and drifting pay better than swimming. I added currents to change that, and they did not clearly help.
 - Without a wall, populations rarely split into separate species.
-- Fast-forward finds about 14% less food than live in living water, so it has slightly fewer births. In plain water the two match.
+- Fast-forward and live find slightly different amounts of food: typically within 6% of each other, but 15% less in fast-forward when the light is dim.
 - Creatures still pass through each other.

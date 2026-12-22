@@ -176,7 +176,7 @@ If the claim fails, evolution is fixed before any game is built around it.
 - **What held size back was heat and childhood.** Every creature had to stay at 35°, so each extra cell cost heating, and bigger bodies starved before they had finished growing. Rewards for size did little until that cost was optional.
 - The extinctions on seeds 1401–1420 all came within 400 seconds, with food plentiful and almost nobody eaten. Warm creatures lived faster, which warmed them further, and most of the founders overheated.
 - The warm/cold claim was repeated after fast-forward became local (seeds 1501–1540): 20 of 20 on both criteria. The two speeds ranked 32 bodies alike, at 0.98 for net energy and 0.83 or better for food alone.
-- Run from the same starting population for 40 seconds, the two speeds agree on size, population and hunting. Fast-forward finds slightly less food: the median of 12 populations was 14% less in living water and 2% less in plain water (seeds 1721–1732), with single populations further off. Easing the factor responsible helps one and spoils the other, so it was left alone.
+- Run from the same starting population for 40 seconds, the two speeds agree on size, population and hunting. Food is compared under [Review](#review-and-repeats).
 
 ## Hot vents
 
@@ -224,3 +224,25 @@ An upheaval is a spell of one to four minutes in which one thing about a habitat
 | Feast | 94% | 200% |
 
 Without spores, 0 of 6 populations died out at one upheaval per 1,000 seconds, 1 of 6 at two and 2 of 6 at four. With spores, 0 of 6 died out at four.
+
+## Review and repeats
+
+A review of the night's code found twelve faults, all since fixed and tested. The one that mattered most to results: hunters in fast-forward stayed fixed on prey they had once bitten, however far off. So every result above that involved biting in fast-forward was measured with that fault, and the main ones were repeated without it.
+
+| Repeat on fresh seeds | Result |
+|---|---|
+| Living water, 2101–2120 | 20 of 20 at least doubled, 0 extinct |
+| Warm/cold, 2201–2240 | 20 of 20 different, 19 of 20 explained |
+| Lifting the wall, contrast kept, 1761–1772 | Both lineages alive in 9 of the 10 runs where both reached that point |
+
+The figures for vents, currents and upheavals were not repeated.
+
+**Food in the two speeds** (`experiments/agree-food.ts`, 12 populations each, medians). Fast-forward found less than live in all three waters (seeds 1781–1792), so the factor for rivalry over food was eased from 1.8 to 1.6 and checked on others (seeds 1821–1832).
+
+| Water | Before | After |
+|---|---|---|
+| Plain | 6% less | 5% more |
+| Living, light 0.3 | 13% less | 6% less |
+| Living, light 0.2 | 20% less | 15% less |
+
+Single populations differ far more than this, in either direction.
