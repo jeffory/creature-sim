@@ -2,7 +2,8 @@ import { beforeAll, expect, test } from 'vitest'
 import { FastForward } from '../src/sim/fast.ts'
 import { ancestor, type Gene, type Genome, mutate } from '../src/sim/genome.ts'
 import { Habitat, TANK } from '../src/sim/habitat.ts'
-import { canSwallow, meal, relatedness, willingness } from '../src/sim/hunting.ts'
+import { Live } from '../src/sim/live.ts'
+import { canSwallow, foodShare, meal, relatedness, willingness } from '../src/sim/hunting.ts'
 import { born } from '../src/sim/life.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { initPhysics } from '../src/sim/swim.ts'
@@ -14,7 +15,7 @@ const gene = (g: Partial<Gene>): Gene => ({
   parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g,
 })
 const make = (genes: Gene[], instincts: Partial<Genome['instincts']> = {}, scent = [0, 0, 0] as [number, number, number]): Genome =>
-  ({ ...ancestor(), genes, scent, instincts: { ...ancestor().instincts, ...instincts } })
+  ({ ...ancestor(), gape: 1, genes, scent, instincts: { ...ancestor().instincts, ...instincts } })
 const grown = (g: Genome, id = 1) => { const c = born(id, g, 15, [20, 10, 20]); while (!c.adult) c.growCell(); return c }
 
 test('a creature can only swallow something clearly smaller, and only with an open mouth', () => {
@@ -92,4 +93,53 @@ test('a hunter wastes no effort on prey too far away to sense', () => {
   }
   // One creature somewhere in 800,000 cubic voxels of water is almost never within reach.
   expect(eats(1)).toBeGreaterThan(0.85 * eats(0))
+})
+
+test('how big a prey a creature can swallow depends on its gape as well as its size', () => {
+  const six = (gape: number) => grown({ ...make([gene({ size: [4, 1, 1] }), gene({ dir: 0, tissue: 'mouth' })]), gape })
+  const one = grown(make([])), four = grown(make([gene({ size: [3, 1, 1] })]))
+  expect(canSwallow(six(1), four)).toBe(true)
+  expect(canSwallow(six(0.4), four)).toBe(false)
+  expect(canSwallow(six(0.4), one)).toBe(true)
+  expect(canSwallow(six(0), one)).toBe(false)
+})
+
+test('a wide gape wastes drifting food, alike in live time and fast-forward', () => {
+  expect(foodShare({ ...ancestor(), gape: 0 })).toBe(1)
+  const perPiece = (gape: number, live: boolean) => {
+    const h = new Habitat({ ...TANK, size: [20, 20, 20], founders: 0, foodRate: 4 }, 5)
+    h.rules = { mortal: false, fertile: false }
+    for (let i = 0; i < 8; i++) h.creatures.push(grown({ ...make([]), gape }, i + 1))
+    const l = live ? new Live(h) : null, f = new FastForward(h, new AbilityCache())
+    for (let t = 0; t < 20; t++) { for (const c of h.creatures) c.energy = 10; if (l) l.run(1); else f.step() }
+    l?.dispose()
+    expect(h.eaten).toBeGreaterThan(5)
+    return h.creatures.reduce((s, c) => s + c.eaten, 0) / h.eaten
+  }
+  for (const live of [false, true]) {
+    expect(perPiece(0, live)).toBeCloseTo(TANK.foodEnergy)
+    expect(perPiece(1, live)).toBeCloseTo(TANK.foodEnergy * foodShare({ ...ancestor(), gape: 1 }))
+  }
+  expect(foodShare({ ...ancestor(), gape: 1 })).toBeLessThan(0.8)
+})
+
+test('gape is inherited and mutates both ways within its limits', () => {
+  const rng = new Rng(3), start = { ...ancestor(), gape: 0.5 }, seen = Array.from({ length: 400 }, () => mutate(start, rng, 5).gape)
+  expect(Math.min(...seen)).toBeLessThan(0.4)
+  expect(Math.max(...seen)).toBeGreaterThan(0.6)
+  expect(seen.every(g => g >= 0 && g <= 1)).toBe(true)
+  expect(mutate(start, rng, 0).gape).toBe(0.5)
+})
+
+test('creatures do not flee from big ones that could not swallow them', () => {
+  const eats = (gape: number) => {
+    const h = new Habitat({ ...TANK, founders: 0, swallowing: true }, 6)
+    h.rules = { mortal: false, fertile: false }
+    const big = { ...make([gene({ size: [4, 1, 1] }), gene({ dir: 0, tissue: 'mouth' })], { food: 0, hunt: 0 }), gape }
+    for (let i = 0; i < 50; i++) h.creatures.push(grown(i < 40 ? big : make([], { flee: 3 }), i + 1))
+    const f = new FastForward(h, new AbilityCache())
+    for (let t = 0; t < 60; t++) { for (const c of h.creatures) c.energy = 10; f.step() }
+    return h.eaten
+  }
+  expect(eats(1)).toBeLessThan(0.7 * eats(0))
 })

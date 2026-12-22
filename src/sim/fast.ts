@@ -1,7 +1,7 @@
 import { ancestor } from './genome.ts'
 import { grow, type Vec3 } from './growth.ts'
 import { Habitat, SENSE } from './habitat.ts'
-import { canSwallow, GULP, meal, willingness } from './hunting.ts'
+import { canSwallow, foodShare, largestPrey, meal, willingness } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { type Ability, type AbilityCache, REACH, runTrial } from './trial.ts'
 import { fits, inWeed, outOfWeed, towardsWeed, weedVolume } from './weed.ts'
@@ -18,8 +18,10 @@ const ALARM = 6
 interface Zone {
   volume: number
   food: Vec3[]
-  /** Everything a creature could swallow comes before it in this order; everything that could swallow it, after. */
+  /** From smallest to largest. */
   bySize: Creature[]
+  /** The largest prey each creature could swallow, in ascending order. */
+  reaches: number[]
 }
 
 /** How one creature spends a second: shares of its effort, and what it is after. */
@@ -90,7 +92,7 @@ export class FastForward {
       if (p.food > 0) {
         const bites = Math.min(p.zone.food.length, rng.poisson(this.feedingRate(c, p.can.speed * p.food, p.zone.food.length / p.zone.volume)))
         for (let i = 0; i < bites; i++) p.zone.food.splice(rng.int(p.zone.food.length), 1)
-        gained += bites * params.foodEnergy
+        gained += bites * params.foodEnergy * foodShare(c.genome)
         h.eaten += bites
       }
       if (p.drive > 0) {
@@ -119,12 +121,13 @@ export class FastForward {
   /** Sorts food and creatures into those in open water and those among the weed, if there is any. */
   private zones(): { open: Zone; sheltered: Zone | null } {
     const { creatures, food, params: { size, weed, swallowing } } = this.habitat, volume = size[0] * size[1] * size[2]
+    const zone = (volume: number, food: Vec3[], bySize: Creature[]): Zone => ({ volume, food, bySize, reaches: bySize.map(largestPrey).sort((a, b) => a - b) })
     const bySize = swallowing ? [...creatures].sort((a, b) => a.form.cells - b.form.cells) : []
-    if (!weed.length) return { open: { volume, food, bySize }, sheltered: null }
+    if (!weed.length) return { open: zone(volume, food, bySize), sheltered: null }
     const inside = weedVolume(size, weed)
     return {
-      open: { volume: volume - inside, food: food.filter(p => !inWeed(p, weed)), bySize: bySize.filter(c => !this.hidden(c)) },
-      sheltered: { volume: inside, food: food.filter(p => inWeed(p, weed)), bySize: bySize.filter(c => this.hidden(c)) },
+      open: zone(volume - inside, food.filter(p => !inWeed(p, weed)), bySize.filter(c => !this.hidden(c))),
+      sheltered: zone(inside, food.filter(p => inWeed(p, weed)), bySize.filter(c => this.hidden(c))),
     }
   }
 
@@ -133,23 +136,25 @@ export class FastForward {
     const { creatures, params, rng } = this.habitat
     /** Chance that at least one of `count` scattered creatures is within a distance. */
     const near = (count: number, within: number, volume: number) => 1 - Math.exp(-count / volume * (4 / 3) * Math.PI * within ** 3)
-    const smaller = ({ bySize }: Zone, limit: number) => {
-      let lo = 0, hi = bySize.length
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (bySize[mid].form.cells <= limit) lo = mid + 1; else hi = mid }
+    /** How many entries of an ascending list satisfy a limit. */
+    const count = <T>(list: T[], within: (x: T) => boolean) => {
+      let lo = 0, hi = list.length
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (within(list[mid])) lo = mid + 1; else hi = mid }
       return lo
     }
     const plans = new Map<Creature, Plan>()
     for (const c of creatures) {
-      const zone = sheltered && this.hidden(c) ? sheltered : open, { bySize, volume } = zone
+      const zone = sheltered && this.hidden(c) ? sheltered : open, { bySize, reaches, volume } = zone
       const p: Plan = { creature: c, zone, can: this.ability(c), food: 0, hunt: 0, flee: 0, climb: 0, drive: 0, prey: null, distance: 1 }
       plans.set(c, p)
       if (p.can.speed <= 0) continue
       const { instincts } = c.genome, hungry = !c.sated(), unease = c.unease()
       let hunt = 0, flee = 0
       if (params.swallowing) {
-        const threats = bySize.length - smaller(zone, GULP * c.form.cells - 1e-9)
+        const reach = largestPrey(c)
+        const threats = reaches.length - count(reaches, r => r < c.form.cells)
         flee = 3 * instincts.flee * near(threats, ALARM, volume)
-        const choice = smaller(zone, c.form.cells / GULP)
+        const choice = count(bySize, o => o.form.cells <= reach)
         if (hungry && c.chewing <= 0 && choice && instincts.hunt > 0 && rng.chance(near(choice, SENSE, volume))) {
           const prey = bySize[rng.int(choice)]
           if (canSwallow(c, prey)) {

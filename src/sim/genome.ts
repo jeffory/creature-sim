@@ -44,6 +44,8 @@ export interface Genome {
   }
   /** A neutral mark that drifts at every birth, by which relatives recognise each other. */
   scent: [number, number, number]
+  /** From 0 to 1, how wide the mouth opens. Wide mouths swallow bigger prey but let drifting food slip away. */
+  gape: number
   /** Energy given to each offspring. */
   invest: number
 }
@@ -53,7 +55,7 @@ const MAX_SIDE = 4
 const SCENT_DRIFT = 0.05
 
 export function ancestor(): Genome {
-  return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0.3, flee: 0.3, restraint: 0.5 }, scent: [0, 0, 0], invest: 12 }
+  return { genes: [], instincts: { food: 1, comfort: 0.2, hunt: 0.3, flee: 0.3, restraint: 0.5 }, scent: [0, 0, 0], gape: 0, invest: 12 }
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -123,8 +125,9 @@ export function mutate(parent: Genome, rng: Rng, rate: number): Genome {
   for (let n = rng.poisson(rate); n > 0; n--) {
     const roll = rng.next()
     if (roll < 0.2) {
-      const k = rng.pick(['food', 'comfort', 'hunt', 'flee', 'restraint'] as const)
-      g.instincts[k] = clamp(g.instincts[k] + 0.2 * rng.gauss(), 0, k === 'restraint' ? 1 : 3)
+      const k = rng.pick(['food', 'comfort', 'hunt', 'flee', 'restraint', 'gape'] as const)
+      if (k === 'gape') g.gape = clamp(g.gape + 0.2 * rng.gauss(), 0, 1)
+      else g.instincts[k] = clamp(g.instincts[k] + 0.2 * rng.gauss(), 0, k === 'restraint' ? 1 : 3)
     } else if (roll < 0.3) {
       g.invest = clamp(g.invest * Math.exp(0.2 * rng.gauss()), 4, 200)
     } else if (roll < 0.5 || g.genes.length === 0) {

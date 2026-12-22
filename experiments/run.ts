@@ -1,8 +1,9 @@
 /** One evolution run in fast-forward. Usage: run.ts <temp> <seed> <seconds> [out.json] [swallow|peace] [weed].
  * The sixth argument, if given, is the share of the floor planted with weed. The fifth selects the hunting experiment's water: twice the food, so that populations are large enough
- * to survive hunting, with or without swallowing. Prints one JSON line. */
+ * to survive hunting, with or without swallowing, and founders with half-open mouths. Prints one JSON line. */
 import { writeFileSync } from 'node:fs'
 import { FastForward } from '../src/sim/fast.ts'
+import { ancestor } from '../src/sim/genome.ts'
 import { Habitat, TANK } from '../src/sim/habitat.ts'
 import type { Creature } from '../src/sim/life.ts'
 import { bodyTraits, mean, type Traits } from '../src/sim/stats.ts'
@@ -14,7 +15,7 @@ import { Rng } from '../src/sim/rng.ts'
 await initPhysics()
 const [temp, seed, seconds] = process.argv.slice(2, 5).map(Number)
 const hunting = process.argv[6], weed = plantWeed(TANK.size, Number(process.argv[7] ?? 0), new Rng(seed))
-const h = new Habitat({ ...TANK, temp, weed, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed), cache = new AbilityCache(), f = new FastForward(h, cache)
+const h = new Habitat({ ...TANK, temp, weed, ...(hunting && { foodRate: 12, swallowing: hunting === 'swallow' }) }, seed, { ...ancestor(), gape: hunting ? 0.5 : 0 }), cache = new AbilityCache(), f = new FastForward(h, cache)
 const samples: Traits[] = [], history: (Traits & { time: number; population: number })[] = [], started = performance.now()
 /** Deaths while the ancestor's body is still common, before adaptation. */
 let early = { ...h.deaths }
@@ -40,11 +41,11 @@ for (const c of h.creatures) {
 const average = (f: (c: Creature) => number) => h.creatures.reduce((s, c) => s + f(c), 0) / Math.max(1, h.creatures.length)
 const instincts = Object.fromEntries((['food', 'comfort', 'hunt', 'flee', 'restraint'] as const).map(k => [k, +average(c => c.genome.instincts[k]).toFixed(2)]))
 const result = {
-  instincts, invest: +average(c => c.genome.invest).toFixed(1),
+  instincts, gape: +average(c => c.genome.gape).toFixed(2), gapes: h.creatures.map(c => [c.body.cells.length, +c.genome.gape.toFixed(2)]), invest: +average(c => c.genome.invest).toFixed(1),
   temp, seed, seconds, population: h.creatures.length, traits: samples.length ? mean(samples) : null, early, deaths, history,
   generation: Math.max(0, ...h.creatures.map(c => c.generation)), speedup: seconds / wall, trials: cache.trials,
   bodies: [...commonest.values()].sort((a, b) => b.n - a.n).slice(0, 4),
 }
 if (process.argv[5]) writeFileSync(process.argv[5], JSON.stringify(result))
-const { history: _h, bodies: _b, traits, ...brief } = result
+const { history: _h, bodies: _b, gapes: _g, traits, ...brief } = result
 console.log(JSON.stringify({ ...brief, traits: traits && Object.fromEntries(Object.entries(traits).map(([k, v]) => [k, +v.toFixed(2)])), speedup: Math.round(result.speedup) }))

@@ -1,5 +1,6 @@
 import type { Vec3 } from './growth.ts'
 import { type Habitat, SENSE } from './habitat.ts'
+import { foodShare } from './hunting.ts'
 import { type Creature, live } from './life.ts'
 import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
 import { aim, REACH } from './trial.ts'
@@ -79,7 +80,7 @@ export class Live {
       to = [0, 0, 0]
       if (aim(a.swimmer, a.target, to) < REACH && c.chewing <= 0) {
         const at = h.food.indexOf(a.target)
-        if (at >= 0) { h.food.splice(at, 1); h.eaten++; a.eaten += h.params.foodEnergy; c.chewing = c.chewTime() }
+        if (at >= 0) { h.food.splice(at, 1); h.eaten++; a.eaten += h.params.foodEnergy * foodShare(c.genome); c.chewing = c.chewTime() }
         a.target = null
       }
     }
