@@ -2,11 +2,13 @@
 
 A browser sandbox where life evolves in response to the water you give it. Two tanks start with the same single-celled ancestor. You shape each habitat, let time run, and see what kinds of body survive.
 
+**[Play it in your browser](https://creature-sim.jeffory.dev/)**, with nothing to install.
+
 ![Two tanks side by side. In Divided, a glass wall parts warm water full of big-jawed, leafy creatures from cold water with pale furry ones. In Dunes, small red muscular creatures live over sand. Below are the population, causes of death and a chart of body size.](docs/screenshot.png)
 
 Nothing is scripted. Mutations are random and never steered towards a useful result, so creatures grow leaves, muscle or insulation only when those pay off in their water. No two runs need end the same way.
 
-## Run it
+## Run it yourself
 
 You need [Node.js](https://nodejs.org) 22.12 or newer, [pnpm](https://pnpm.io) and a browser with WebGL.
 
