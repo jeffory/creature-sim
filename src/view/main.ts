@@ -67,7 +67,7 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
     // Those sent have already left, so they must arrive whatever has become of the tank they came from.
     if (m.type === 'sent') { if (m.creatures.length) { tell(other(t), { type: 'receive', creatures: m.creatures }); keepSoon(t) } return }
     if (m.run !== t.run) return
-    if (m.type === 'frame') { t.frame = m.frame; t.fresh = true }
+    if (m.type === 'frame') { top.tanks[tanks.indexOf(t)].wardrobe.meet(m.frame.fresh, m.frame.bodies); t.frame = m.frame; t.fresh = true }
     else if (m.type === 'arrived') { watch(tanks.indexOf(t), m.id); keepSoon(t) }
     else if (m.type === 'saved') store(t, keep(t, m.saved))
     else resumed(t, m.ok)
@@ -190,6 +190,15 @@ for (const t of TISSUE_ORDER) {
   get('key').append(li)
 }
 
+/** Whether creatures are drawn with their looks or as the plain cubes of their cells. The browser remembers. */
+const LOOKS_KEPT = 'sim-engine-looks', lookers = [...document.querySelectorAll<HTMLButtonElement>('#looks button')]
+function look(as: string): void {
+  top.dressed = as !== 'cubes'
+  lookers.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.looks === 'cubes') === !top.dressed)))
+}
+for (const b of lookers) b.onclick = () => { look(b.dataset.looks!); try { localStorage.setItem(LOOKS_KEPT, b.dataset.looks!) } catch { /* It just will not be remembered. */ } }
+try { look(localStorage.getItem(LOOKS_KEPT) ?? 'creatures') } catch { look('creatures') }
+
 const trait = get<HTMLSelectElement>('trait'), trend = new Trend(get('plot'))
 SHOWN.forEach((s, i) => trait.add(new Option(s.name, String(i))))
 let view = 'chart'
@@ -266,9 +275,11 @@ function drawTag(t: TankState, f: Frame): void {
   t.tag.querySelector('span')!.textContent = notes.join(', ')
 }
 
+const likeness = get<HTMLCanvasElement>('likeness')
 function drawCreature(d: Details | null, t?: TankState): void {
   const box = get('creature')
   box.hidden = !d
+  top.portray(d, likeness)
   // It opens over the other tank, not over the creature it describes.
   box.classList.toggle('aside', t?.side === 'right')
   if (!d || !t) return
@@ -289,6 +300,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
   if (params.darters || t.frame!.darters.length) rows.push(['Can catch darters up to', `speed ${(100 * d.outruns).toFixed(0)}`])
   if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
   // The button is never rebuilt, so a press cannot be lost between updates.
+  likeness.setAttribute('aria-label', `Portrait of No. ${d.id}`)
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
   if (mode === 'live') get('hand-help').textContent = d.nearby ? `Also reaches ${d.nearby} nearby` : 'Nobody else is near'
   box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
@@ -305,7 +317,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#creature .send bu
   const t = tanks[watching], id = t?.frame?.selected?.id
   if (id) tell(t, { type: 'send', id, relatives: !!b.dataset.relatives })
 }
-get('creature').querySelector<HTMLButtonElement>('.close')!.onclick = () => { watch(-1, 0); get('creature').hidden = true }
+get('creature').querySelector<HTMLButtonElement>('.close')!.onclick = () => { watch(-1, 0); drawCreature(null) }
 
 function drawDock(): void {
   for (const t of tanks) {
@@ -327,8 +339,8 @@ setInterval(() => { if (mode !== 'paused') tanks.forEach(t => tell(t, { type: 's
 document.addEventListener('visibilitychange', () => { if (document.hidden) tanks.forEach(t => tell(t, { type: 'save' })) })
 let dockAt = 0
 function loop(now: number): void {
-  tanks.forEach((t, i) => { if (t.frame && t.fresh) { top.show(i, t.frame, t.frame.light, t.frame.acid); t.fresh = false } })
-  top.draw(tanks.map(t => t.tag))
+  tanks.forEach((t, i) => { if (t.frame && t.fresh) { if (top.show(i, t.frame, t.frame.light, t.frame.acid, now)) tell(t, { type: 'describe' }); t.fresh = false } })
+  top.draw(tanks.map(t => t.tag), now)
   if (now - dockAt > 250) { dockAt = now; drawDock(); drawCreature(tanks[watching]?.frame?.selected ?? null, tanks[watching]) }
   requestAnimationFrame(loop)
 }

@@ -26,20 +26,32 @@ button, select, input { font: inherit; color: inherit; }
 .tag { position: absolute; translate: -50% -100%; text-align: center; line-height: 1.25; pointer-events: none; white-space: nowrap; }
 .tag b { display: block; font-weight: 600; font-size: 17px; }
 .tag span { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
-#key { position: absolute; left: 18px; top: 14px; margin: 0; padding: 0; list-style: none; color: var(--soft); font-size: 14px; }
+#legend { position: absolute; left: 14px; top: 12px; }
+#looks { display: flex; gap: 2px; padding: 3px; margin-bottom: 8px; background: var(--surface); border-radius: 10px; font-size: 14px; }
+#looks button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; cursor: pointer; }
+#looks button:hover { background: var(--table); }
+#looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#key { margin: 0 0 0 4px; padding: 0; list-style: none; color: var(--soft); font-size: 14px; }
 #key i, .bar i { display: inline-block; }
 #key i { width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
 
 #creature { position: absolute; right: 18px; top: 14px; width: 290px; max-height: calc(100% - 28px); overflow: auto; padding: 14px 16px; background: var(--surface); border-radius: 12px; font-size: 14px; }
-#creature.aside { right: auto; left: 18px; }
-#creature h2 { margin: 0 62px 6px 0; font-size: 17px; }
+/* Below the switch for looks, which must stay in reach. */
+#creature.aside { right: auto; left: 18px; top: 58px; max-height: calc(100% - 72px); }
+#view:has(#creature.aside:not([hidden])) #key { visibility: hidden; }
+/* The portrait, name and buttons stay put while the facts scroll. */
+#creature:not([hidden]) { display: flex; flex-direction: column; }
+#creature > * { flex: none; }
+#creature dl { flex: 0 1 auto; min-height: 0; overflow: auto; }
+#likeness { display: block; width: 100%; height: 130px; margin-bottom: 10px; border-radius: 8px; background: var(--table); }
+#creature h2 { margin: 0 0 6px; font-size: 17px; }
 #creature .hand, #creature .send { display: flex; gap: 6px; margin-top: 12px; }
 #creature .hand { align-items: center; } #creature .hand span { color: var(--soft); font-size: 13px; }
 #creature .hand + .send { margin-top: 6px; }
 #creature .hand button:disabled { opacity: 0.45; cursor: default; }
 #creature .hand button, #creature .send button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
 #creature .hand button:not(:disabled):hover, #creature .send button:hover { background: var(--table); }
-#creature .close { position: absolute; top: 8px; right: 8px; border: 0; background: none; padding: 4px 9px; cursor: pointer; color: var(--soft); }
+#creature .close { position: absolute; top: 20px; right: 22px; border: 0; border-radius: 7px; background: var(--surface); padding: 4px 9px; cursor: pointer; color: var(--soft); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; }
 dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -107,7 +119,7 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
   .settings p { min-height: 0; }
   #dock { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px 16px; }
   #trend { grid-column: 1 / -1; order: -1; }
-  #key { display: none; } #creature, #creature.aside { width: auto; left: 12px; right: 12px; max-height: 45%; }
+  #key { display: none; } #creature, #creature.aside { width: auto; left: 12px; right: 12px; top: 56px; max-height: 60%; } #likeness { height: 96px; }
   #trend header { gap: 8px; } #trend label { min-width: 0; } #trend select { margin-left: 0; max-width: 100%; }
   #time button, #tools button { padding: 7px 8px; }
   .bar { grid-template-columns: 74px 1fr 34px; }

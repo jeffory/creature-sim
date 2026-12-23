@@ -2,7 +2,7 @@
 
 A browser sandbox where life evolves in response to the water you give it. Two tanks start with the same single-celled ancestor. You shape each habitat, let time run, and see what kinds of body survive.
 
-![Two tanks side by side. In Divided, a glass wall parts warm water full of large leafy bodies from cold water with small pale ones. Reef holds a mix of leaves, tails, mouths and armour. Below are the population, causes of death and a chart of body size.](docs/screenshot.png)
+![Two tanks side by side. In Divided, a glass wall parts warm water full of big-jawed, leafy creatures from cold water with pale furry ones. In Dunes, small red muscular creatures live over sand. Below are the population, causes of death and a chart of body size.](docs/screenshot.png)
 
 Nothing is scripted. Mutations are random and never steered towards a useful result, so creatures grow leaves, muscle or insulation only when those pay off in their water. No two runs need end the same way.
 
@@ -25,6 +25,7 @@ Then open the address it prints.
 - **Change the water while it runs:** temperature, light, food, sand, currents, tides, seasons, acid, radiation, storms and more.
 - **Use your hand.** Drop in food, strike with lightning, pet or bully creatures, or send them across to the other tank.
 - **Watch or skip ahead.** Live moves every body with real physics. Fast-forward passes generations in minutes.
+- **Read a body at a glance.** Jaws, leaves, fins, fur, limbs and shells are drawn from the cells a creature really has. Relatives share colours and markings. Switch to Cubes to see the exact cells.
 - **See what happened.** A chart follows how bodies change, and each tank tells its own story.
 
 Both tanks are kept in your browser between visits. You can also save one to a file.

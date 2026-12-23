@@ -34,7 +34,7 @@ const MOST_HISTORY = 400
 
 export interface HistoryPoint extends Traits { time: number; leaf: number; variety: number }
 export interface Details {
-  id: number; generation: number; parent: number; children: number
+  id: number; generation: number; parent: number; children: number; genome: Genome
   age: number; energy: number; store: number; temp: number
   cells: number; adultCells: number; tissues: Partial<Record<Tissue, number>>
   instincts: Genome['instincts']; pos: [number, number, number]
@@ -53,6 +53,10 @@ export interface Frame {
   newcomers: number
   time: number; mode: Mode; population: number; generation: number
   cells: Float32Array; owners: Int32Array; food: Float32Array
+  /** For each creature: its id, cells and rigid parts, then the position and rotation of each part. Empty in fast-forward. */
+  bodies: Float32Array
+  /** Genomes of creatures not described before. Each is sent once, unless `describe` asks for them again. */
+  fresh: { id: number; genome: Genome }[]
   /** Position and toughness of each plant. */
   plants: Float32Array
   /** Whether the floor is sand, and where in it something lies buried: x, z and depth. */
@@ -81,6 +85,8 @@ export class Session {
   private abilities = new AbilityCache()
   private owed = 0
   private watched = 0
+  /** Creatures already described to the page. */
+  private met = new Set<number>()
   private chronicle = new Chronicle()
   private looked = -Infinity
   private history: HistoryPoint[] = []
@@ -200,6 +206,11 @@ export class Session {
     }
   }
 
+  /** Tries out drawing, which throws if the session is not sound, without counting anyone as described. */
+  probe(): void { this.frame(); this.describe() }
+  /** Describes everyone again in the next frame, for a page that missed somebody. */
+  describe(): void { this.met.clear() }
+
   frame(): Frame {
     const h = this.habitat
     const all: { creature: Creature; poses: Pose[] | null }[] = this.live?.view() ?? h.creatures.map(creature => ({ creature, poses: null }))
@@ -221,13 +232,23 @@ export class Session {
         owners[n] = c.id
       }
     }
+    const bodies: number[] = [], fresh: Frame['fresh'] = []
+    if (this.mode !== 'fast') {
+      for (const { creature: c, poses } of views) {
+        if (!this.met.has(c.id)) fresh.push({ id: c.id, genome: c.genome })
+        const parts = c.form.parts.length
+        bodies.push(c.id, c.form.cells, parts)
+        for (let i = 0; i < parts; i++) { const q = poses?.[i]?.rot ?? STILL; bodies.push(...(poses?.[i]?.pos ?? c.pos), q.x, q.y, q.z, q.w) }
+      }
+      this.met = new Set(views.map(v => v.creature.id))
+    }
     const before = this.tolls[0]?.deaths
     const recentDeaths = Object.fromEntries(Object.entries(h.deaths)
       .map(([k, v]) => [k, v - (before?.[k as Death] ?? 0)])) as Record<Death, number>
     return {
       livings: livings(h), newcomers: views.filter(v => v.creature.line).length / Math.max(1, views.length), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
-      cells, owners, food: new Float32Array(h.food.flat()),
+      cells, owners, bodies: new Float32Array(bodies), fresh, food: new Float32Array(h.food.flat()),
       plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0 || h.plants.some(p => p.buried), buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       water: h.waterAt(h.surface / 2), plenty: h.plenty(),
       story: this.chronicle.entries, history: this.history, recentDeaths,
@@ -240,7 +261,7 @@ export class Session {
     const c = v.creature, tissues: Details['tissues'] = {}
     for (const cell of c.body.cells) tissues[cell.tissue] = (tissues[cell.tissue] ?? 0) + 1
     return {
-      id: c.id, generation: c.generation, parent: c.parent, children: c.children, age: c.age,
+      id: c.id, generation: c.generation, parent: c.parent, children: c.children, genome: c.genome, age: c.age,
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
       mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,

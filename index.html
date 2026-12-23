@@ -31,8 +31,14 @@
     </div>
     <span id="feed-does" hidden>Drops food where you point in the water.</span><span id="strike-does" hidden>Strikes where you point in the water.</span>
     <canvas id="scene" tabindex="-1" aria-describedby="tool-help" aria-label="Two habitats of water holding evolving creatures"></canvas>
-    <ul id="key" aria-label="Tissue colours"></ul>
-    <aside id="creature" hidden><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
+    <div id="legend">
+      <div id="looks" role="group" aria-label="Draw creatures as">
+        <button data-looks="creatures" aria-pressed="true">Creatures</button>
+        <button data-looks="cubes" aria-pressed="false" title="The exact cells each body is made of. Fast-forward always shows these.">Cubes</button>
+      </div>
+      <ul id="key" aria-label="Tissue colours"></ul>
+    </div>
+    <aside id="creature" hidden><canvas id="likeness" role="img"></canvas><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
   </div>
   <aside id="settings-right" class="settings" aria-labelledby="settings-right-title" hidden></aside>
 </div>

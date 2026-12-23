@@ -23,6 +23,8 @@ export type ToWorker =
   | { type: 'strike'; pos: Vec3 }
   | { type: 'feed'; pos: Vec3; meal: Meal }
   | { type: 'upheave'; kind: Upheaval }
+  /** Asks for the genomes of everyone again. */
+  | { type: 'describe' }
 
 const FRAME_MS = 33
 /** What a worker sends, and the start it belongs to. */
@@ -45,7 +47,7 @@ function handle(m: ToWorker): void {
       break
     case 'resume': {
       let next: Session | null = null
-      try { next = Session.resume(m.saved); next.frame() } catch (e) { console.warn('Could not open a saved habitat', e); next = null }
+      try { next = Session.resume(m.saved); next.probe() } catch (e) { console.warn('Could not open a saved habitat', e); next = null }
       if (next) { session?.dispose(); session = next; session.setMode(m.mode); run = m.run }
       postMessage({ type: 'resumed', run: m.run, ok: !!next } satisfies FromWorker)
       break
@@ -57,6 +59,7 @@ function handle(m: ToWorker): void {
     case 'mode': session?.setMode(m.mode); break
     case 'select': session?.select(m.id); break
     case 'change': session?.change(m.params, m.weed); break
+    case 'describe': session?.describe(); break
     case 'upheave': session?.upheave(m.kind); break
     case 'strike': session?.strike(m.pos); break
     case 'feed': session?.feed(m.pos, m.meal)
@@ -76,7 +79,7 @@ function loop(): void {
   if (session) {
     session.tick(now - last)
     const f = session.frame()
-    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.buried.buffer, f.darters.buffer] })
+    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.bodies.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.buried.buffer, f.darters.buffer] })
   }
   last = now
   setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - now)))

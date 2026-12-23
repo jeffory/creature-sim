@@ -22,6 +22,14 @@ _Avoid_: Heart, brain, nucleus
 The kind of a cell, such as muscle, armour or insulation, which fixes what it does and what it costs to keep alive.
 _Avoid_: Cell type, material, organ
 
+**Feature**:
+A group of touching cells of one tissue that grew together and are drawn as one recognisable thing, such as a fin, a leaf or a pair of jaws. It only shows what the cells already are.
+_Avoid_: Body part, organ, trait
+
+**Looks**:
+How a creature is drawn, built from its features and its inherited traits. Nothing in the simulation depends on them.
+_Avoid_: Skin, model, appearance gene
+
 **Genome**:
 The heritable description a creature is born with and passes on, with mutations, to its offspring.
 _Avoid_: DNA, stats, build

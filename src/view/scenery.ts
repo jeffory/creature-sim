@@ -5,6 +5,9 @@ import { BLAST, MOST_VENTS } from '../sim/habitat.ts'
 import { type Weed } from '../sim/weed.ts'
 import type { Frame } from './session.ts'
 
+/** How large creatures and food are drawn, each about its own middle, so that a full tank does not look crowded. The simulation knows nothing of it. */
+export const SIZE = 0.7
+
 /** How far the glass stands off from the water that creatures live in, below and to each side. */
 const FLOOR = -1
 const MOST_PLANTS = 400, MOST_BURIED = 400, MOST_DARTERS = 400, STEMS_PER_AREA = 0.7, MOST_STEMS = 1000
@@ -136,9 +139,9 @@ export class Scenery {
     for (let i = 0; i < n; i++) {
       const [x, y, z, tough] = plants.subarray(4 * i, 4 * i + 4)
       q.setFromAxisAngle(up, quirk(x, z) * Math.PI * 2)
-      this.tufts.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(0.35 + 0.22 * Math.sqrt(tough))))
+      this.tufts.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(SIZE * (0.35 + 0.22 * Math.sqrt(tough)))))
       this.tufts.setColorAt(i, c.lerpColors(SOFT, TOUGH, Math.min(1, Math.log(tough / 1.5) / Math.log(20))))
-      this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(1, y - FLOOR, 1)))
+      this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(SIZE, y - FLOOR, SIZE)))
     }
     this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
   }
@@ -147,7 +150,7 @@ export class Scenery {
   private heap(buried: Float32Array): void {
     const n = this.mounds.count = Math.min(MOST_BURIED, buried.length / 3), m = new THREE.Matrix4(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
-      const [x, z, depth] = buried.subarray(3 * i, 3 * i + 3), s = 0.5 + 0.18 * Math.sqrt(depth)
+      const [x, z, depth] = buried.subarray(3 * i, 3 * i + 3), s = SIZE * (0.5 + 0.18 * Math.sqrt(depth))
       this.mounds.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, FLOOR + 0.45, z))
       this.mounds.setColorAt(i, c.lerpColors(SHALLOW, DEEP, Math.min(1, Math.log(depth / 1.5) / Math.log(20))))
     }
@@ -160,7 +163,7 @@ export class Scenery {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), ahead = new THREE.Vector3(1, 0, 0), way = new THREE.Vector3(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
       const [x, y, z, speed, a, b, d] = darters.subarray(7 * i, 7 * i + 7), t = Math.min(1, Math.max(0, (speed - 0.35) / 0.75))
-      this.darters.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromUnitVectors(ahead, way.set(a, b, d).normalize()), s.set(1 + 0.8 * t, 1, 1).multiplyScalar(0.9 + 0.3 * t)))
+      this.darters.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromUnitVectors(ahead, way.set(a, b, d).normalize()), s.set(1 + 0.8 * t, 1, 1).multiplyScalar(SIZE * (0.9 + 0.3 * t))))
       this.darters.setColorAt(i, c.lerpColors(SLOW, SWIFT, t))
     }
     this.darters.instanceMatrix.needsUpdate = this.darters.instanceColor!.needsUpdate = true
