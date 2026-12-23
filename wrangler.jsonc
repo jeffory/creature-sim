@@ -1,0 +1,6 @@
+{
+  // The built page is served as it is, with no code on the server.
+  "name": "creature-sim",
+  "compatibility_date": "2026-12-23",
+  "assets": { "directory": "./dist" }
+}
