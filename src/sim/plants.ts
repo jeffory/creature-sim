@@ -23,6 +23,9 @@ export const dig = (c: Creature): number => (c.form.mouths.length ? DIG * c.form
 /** Whether a creature can get at a plant or at something buried. */
 export const takes = (c: Creature, p: Plant): boolean => p.tough <= (p.buried ? dig(c) : pull(c))
 
+/** How near a plant the middle of a cell may come. Tough plants are thicker, but never so thick that a mouth, which reaches 1.5, could not. */
+export const girth = (tough: number): number => Math.min(1.2, 0.6 + 0.13 * Math.sqrt(tough))
+
 /** Tougher plants are richer, and so is what lies deeper. */
 export const plantEnergy = (tough: number): number => 5 + tough
 

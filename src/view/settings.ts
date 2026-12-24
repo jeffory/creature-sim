@@ -55,7 +55,7 @@ export const CONTROLS: readonly Control[] = [
   { kind: 'range', key: 'spores', name: 'Spores', hint: 'Past creatures that hatch again.', min: 0, max: 40, step: 1, show: offOr(v => `${v} in 1,000 s`) },
   { kind: 'switch', key: 'biting', name: 'Biting', hint: 'Creatures can tear pieces off others.' },
   { kind: 'switch', key: 'swallowing', name: 'Swallowing', hint: 'Creatures can eat smaller ones.' },
-  { kind: 'switch', key: 'solid', name: 'Solid bodies', hint: 'Creatures push past each other, in live only.' },
+  { kind: 'switch', key: 'solid', name: 'Solid bodies', hint: 'Creatures push past each other, plants and weed, in live only.' },
   { kind: 'range', key: 'weed', name: 'Weed', hint: 'Shelter only single cells can enter.', min: 0, max: 100 * MOST_WEED, step: 5, scale: 100, show: offOr(percent) },
 ]
 

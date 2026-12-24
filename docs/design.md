@@ -88,7 +88,7 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 - **Bodies stay tiny: solved in living water, not in plain water.** With cold blood, light, tough plants and biting, bodies reach about 12 cells (see [Living water](#living-water-passed)). In plain water they still settle at 2 to 4 cells.
 - **Populations split into kinds only when something keeps them apart.** In open water different ways of living coexist but lineages stay mixed. A glass wall between warm and cold water splits them reliably (see [Glass wall](#glass-wall)).
 - **Muscle rarely evolves.** Muscle-driven swimming works and can be evolved when selected for directly, but flagella are an easier first step.
-- **Creatures pass through each other.** Collisions are not simulated yet, and they will cost speed.
+- **Creatures pass through each other.** They did in the prototype. Live now has solid bodies; see "Solid bodies".
 
 ## Prototype results
 
@@ -542,4 +542,23 @@ That is safe only as long as it changes little. `experiments/solid.ts`, five pop
 | Warm, passing through | 0.509 | 0 | 63 | 61.8 |
 | Warm, solid | 0.511 | 0 | 64 | 53.7 |
 
-No body went unsound. Creatures still pass through plants and weed.
+No body went unsound.
+
+### Plants and weed
+
+Since 24 December the same setting makes plants and weed solid in live. A plant's tuft keeps cells 0.75 to 1.2 away, further the tougher it is, but always less than the 1.5 that a mouth reaches; nobody is pushed off the plant it is making for. Weed keeps out every cell of a creature too big for it, where before it held back only the core. Stalks stay soft, and single cells still slip into weed.
+
+Bar, set before the runs: against solid bodies alone, food found and births each within 5% overall, and no unsound body. 60 seconds of live with `experiments/solid.ts`, in Reef, Tough garden, Food web, and Food web with weed on 30% of the floor.
+
+- **First try failed**, seeds 7301-7308: births fell 7.4%, and 20% with weed. The likeliest reason is that a rigid edge kept big creatures from food lying beside the weed, though this was not tested on its own.
+- **With stems that bend** by as far as a mouth reaches, seeds 7401-7416: **passed**. Each change is followed by its standard error.
+
+| | Food found | Births |
+|---|---|---|
+| Reef | -1.0% ±1.9 | +3.3% ±4.2 |
+| Tough garden | +3.3% ±1.9 | +10.2% ±3.6 |
+| Food web | -2.0% ±1.6 | -0.6% ±3.2 |
+| Food web, weed | -0.4% ±3.0 | +2.8% ±4.1 |
+| **All** | 0.0% ±1.1 | +3.9% ±1.9 |
+
+Tough garden alone had more births than the bar allows overall. Fast-forward knows nothing of any of this.
