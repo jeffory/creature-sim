@@ -181,12 +181,12 @@ function shape(o: Feature, g: Genome): (p: Vec3) => Paint {
       return { inside: Math.hypot(x, y) < Math.max(0.1, 0.5 * (1 - Math.max(0, s))), l: 0.5 * Math.max(0, s - 0.45) }
     }
     case 'eye': return (p: Vec3): Paint => {
-      // A globe for each cell, looking the way it grew, with a coloured ring round its pupil, on a short stalk.
+      // A globe for each cell, coloured like its tissue, looking the way it grew, with a pale ring round its pupil, on a short stalk.
       const c = p.map((v, k) => (k === a ? v : Math.round(v))), cell = Math.round(p[a]), d = [p[0] - (a === 0 ? cell : c[0]), p[1] - (a === 1 ? cell : c[1]), p[2] - (a === 2 ? cell : c[2])], r = Math.hypot(...d), t = along(p)
       if (t < -0.45 || Math.abs(u(p)) > 1.15 || Math.abs(v(p)) > 1.15) return NO
       if (t < 0.15) return { inside: Math.hypot(...d.filter((_, k) => k !== a)) < 0.22, l: 0.2 }
       const ahead = d[a] * sign / Math.max(r, 1e-6)
-      return { inside: r < 0.54, ...(ahead > 0.88 ? { raw: PUPIL } : ahead > 0.62 ? {} : { raw: [0.97, 0.97, 0.94] as Vec3 }) }
+      return { inside: r < 0.54, ...(ahead > 0.88 ? { raw: PUPIL } : ahead > 0.7 ? { raw: [0.97, 0.97, 0.94] as Vec3 } : {}) }
     }
     case 'jaws': return (p: Vec3): Paint => {
       // A rounded snout split from the hinge forwards, opening wider with an inherited wide gape. The upper jaw overhangs.

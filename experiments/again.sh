@@ -15,7 +15,7 @@ go() { xargs -P "$jobs" -L 1 node --experimental-strip-types --disable-warning=E
 for i in $(seq "$s" $((s + 19))); do echo "experiments/shore.ts $i 3000 shore {\\\"spores\\\":0}"; done | go > "$out/land.jsonl"
 for i in $(seq "$s" $((s + 9))); do echo "experiments/watch.ts tides $i 3600"; echo "experiments/watch.ts vents $i 3600"; done | go > "$out/watch.jsonl"
 for i in $(seq "$s" $((s + 23))); do echo "experiments/handle.ts none warm $i 1500 1 near"; echo "experiments/handle.ts bully warm $i 1500 1 near"; done | go > "$out/handle.jsonl"
-for id in $(node -e 'console.log([...require("fs").readFileSync("src/view/scenarios.ts", "utf8").matchAll(/\{ id: .(\w+)/g)].map(m => m[1]).join(" "))'); do for i in $(seq $((s + 50)) $((s + 54))); do echo "experiments/watch.ts $id $i 3600"; done; done | go > "$out/survival.jsonl"
+for id in $(node -e 'console.log([...require("fs").readFileSync("src/view/scenarios.ts", "utf8").matchAll(/\{ id: \x27(\w+)/g)].map(m => m[1]).join(" "))'); do for i in $(seq $((s + 50)) $((s + 54))); do echo "experiments/watch.ts $id $i 3600"; done; done | go > "$out/survival.jsonl"
 node - "$out" <<'J' | tee "$out/verdict.txt"
 const fs = require('fs'), read = k => fs.readFileSync(`${process.argv[2]}/${k}.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l)).sort((a, b) => a.seed - b.seed)
 const say = (name, won, of, need, list) => console.log(`${name}: ${won} of ${of} (need ${need})  ${won >= need ? 'PASS' : 'FAIL'}  ${list.join(' ')}`)

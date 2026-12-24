@@ -1,93 +1,69 @@
-# The night of 22–23 December 2026
+# The night of 25 December 2026
 
-Everything is committed on the `overnight` branch. Nothing was pushed. `prototype` is what you last saw.
+Nothing is merged or published. The work is on three branches, each built on the one before: `species` (already a pull request), `shore`, then `guide`. The round before this one is in [overnight-2026-12-23.md](overnight-2026-12-23.md).
 
-**In short:** creatures now grow real bodies and make a living in several ways, there are 18 scenarios and many more ways to shape the water, and you can feed, strike, pet and move creatures yourself. All 242 tests pass. One experiment still fails: food that flees does not do enough to make creatures evolve swimming.
+**In short:** there are now tanks with land and water, a field guide that outlives restarts, and time away that can be played out. The page was reworked after independent visual reviews. All 327 tests pass.
 
 ## Try these first
 
-1. **See two species.** The page opens on Divided and Reef. Fast-forward for an hour, then switch to Live. The two sides of Divided should look different.
-2. **Let them meet.** Remove the wall in Divided's settings and see who wins.
-3. **Breed for muscle.** In Warm, choose Food, then Buried food, and drop some every few seconds of fast-forward.
-4. **Watch the tide.** Open Tidal pools and fast-forward. Life booms at low tide.
-5. **Cause trouble.** Unleash a cold snap from a habitat's settings. It usually kills about two thirds of a settled population.
-6. **Read what you missed.** Fast-forward Unsettled for an hour, then choose Story.
-7. **Send creatures across.** Click one in Reef, send it with its relatives, and follow their line in the story.
-
-## Choices to check
-
-Each is easy to undo.
-
-| Decision | Why | To change it |
-|---|---|---|
-| The page opens on Divided and Reef, not Warm and Cold | They are more interesting to watch | `DEFAULT_PAIR` in `src/view/scenarios.ts` |
-| The first creature does not hunt; hunting must evolve | Populations that began as cannibals died out in half the runs | `hunt` in `ancestor()`, `src/sim/genome.ts` |
-| Prey is slow to digest | Fast digestion let hunters wipe out everyone | `TOUGHNESS` in `src/sim/hunting.ts` |
-| Leaves shade only their neighbours, and creatures find food and prey only near them | Otherwise everyone crowds into one corner at no cost | `PLOT` and `PATCH` |
-| The richer scenarios mutate 2.5 times as fast as usual | Bodies grow bigger, and dull runs are rarer | `LIVING` in `src/view/scenarios.ts`, or the Radiation slider |
-| Vents add 14° unless changed | Hotter vents were death traps | The slider, or `TANK` in `src/sim/habitat.ts` |
-
-Mutation is never steered towards a useful result, so the rule in ADR 0002 still holds.
+1. **Watch life leave the sea.** Pick Shore, fast-forward for twenty minutes, then switch to Live.
+2. **Click a creature.** The rest fade, so that you can follow it.
+3. **Open the field guide**, then Species record, and bring back a species that died out.
+4. **Leave it running, close the page and come back** after five minutes or more. It offers to play out the time.
+5. **Open it on your phone.** The tanks stand one above the other now.
 
 ## What is new
 
-**Creatures**
+- **Land.** Two scenarios, Shore and Sandy coast, and a "Dry land" slider everywhere. Creatures dry out ashore and must crawl. Eyes are a new kind of cell.
+- **Field guide.** 19 discoveries, and a record of species that lasted 15 minutes.
+- **Time away.** From 5 minutes to 8 hours, offered and never forced. It stops before everyone dies.
+- **Fast-forward hunts more fairly.** It had counted a hunter's approach twice.
+- **The page.** A welcome, clearer water, a marker you can see, reports that explain an extinction, and a real phone layout.
 
-- **Bodies grow.** In living water they reach about 17 cells, against 2 in plain water.
-- **There are several ways to live:** basking with leaves, biting others, grazing and drifting. New tissues are leaf, armour and spike.
-- **They evolve to swim, even in plain warm water.**
-- **They push past each other** in live instead of passing through. The *Solid bodies* switch turns that off.
+## Choices to check
 
-**Habitats**
+I made these without you. Each is easy to undo.
 
-- **New modifiers:** light, tough plants, sand, darters (food that flees), weed, seasons, blooms, tides, currents, hot vents, radiation, acid, lightning storms, spores, a glass wall, warm and cold sides, and upheavals. All can be changed while time runs.
-- **Reef and Seabed are the liveliest** for watching. Radioactive holds the most kinds of body.
-
-**Your hand**
-
-- **Food:** loose food, plants, buried food or darters. Loose food saves and gathers a hungry population. Only buried food reliably changes how bodies evolve.
-- **Lightning, petting and bullying.** A touch reaches everyone near the creature you click.
-- **Sending creatures across**, alone or with up to nine relatives.
-
-**The page**
-
-- **Species have names and colours.** The Species tab shows who split from whom and how each lives, and the Species switch paints every creature in the colour of its own.
-- **Each habitat tells its story**, and the chart marks what you did and when.
-- **Habitats survive a reload,** and can be saved to a file and opened again.
+| Decision | Why | To change it |
+|---|---|---|
+| A field guide and time away were the missing features | The glossary had named both from the start | They are the `guide` branch; leave it unmerged |
+| Time away is offered, not automatic | It keeps the processor busy for minutes | `homecoming.ts` |
+| Water at 18° is blue-green, not orange | Reviewers thought creatures hung in air | `waterColour` in `scenery.ts` |
+| Species no longer come in orange or bright blue | Those colours stand for the two habitats | `HUES` in `families.ts` |
+| The page still opens on Divided and Reef | I left it as it was; Shore might be a livelier first sight | `DEFAULT_PAIR` in `scenarios.ts` |
 
 ## What the tests showed
 
-Each bar was set before the test ran.
+Each bar was set before the run, on seeds not used before.
 
 | Question | Result |
 |---|---|
-| Does living water make bodies grow? | **Passed**, 20 of 20, none died out |
-| Do warm and cold water shape different bodies? | **Passed**, 20 of 20 |
-| Does sand make muscle evolve? | **Passed**, 20 of 20 |
-| Does Seabed grow more muscle than Reef? | **Passed**, 10 of 10: 23% of the body against 2% |
-| Are more creatures alive at low tide? | **Passed**, 10 of 10 |
-| Do creatures gather at hot vents? | **Passed**, 10 of 10 |
-| Does dropping buried food breed muscle? | **Passed**, 20 of 20 in fast-forward and 19 of 20 in live |
-| Does dropping plants breed mouths? | **Failed**, 14 of 20 in fast-forward and 7 of 20 in live; 15 needed |
-| Does dropping darters breed tails? | **Failed**, 5 of 20; 15 needed |
-| Does bullying once a second change temperament? | **Passed**, 19 of 24; 18 needed. They become bolder, not more timid |
-| Does petting once a second? | **Failed**, 16 of 24; 18 needed |
-| Do darters in the water make swimming evolve? | **Failed**, 5 of 20 when last repeated; 15 needed. They help a little, but creatures already swim without them, and tails can hardly get faster |
+| Does life settle on land? | **Passed**, 20 of 20 |
+| Does land breed muscle? | **Failed**, 5 of 20; 15 needed |
+| Does everything survive an hour in all 20 scenarios? | **Passed**, 100 of 100 |
+| Do bodies still grow, does sand breed muscle, do warm and cold differ? | **Passed**, 20 of 20 each |
+| Do tides, vents, bullying and naming species still work? | **Passed** |
+| Do darters breed swimming? | **Failed** again, 12 of 20 |
+| Do species split without a wall? | **Failed** again, 13 and 6 of 20 |
 
-Creatures also do better in the kind of water they evolved in: they beat outsiders in 60 of 96 match-ups and lost 11. That was an exploration, without a bar.
+## The reviews of the page
+
+Three independent reviewers scored screenshots of every screen without knowing what the page was for: 5, then 6, then 6 out of 10. Their list of faults was fixed each time, but I stopped short of the 8 I was aiming for, because what is left is yours to decide:
+
+- **Crowds.** With 150 creatures in a tank, nobody can be told apart from the default distance. All three said so. Fewer or larger creatures, one tank at a time, or a camera that follows somebody would each help, and each changes what the page is.
+- **It looks like a dashboard.** Two fifths of the screen are figures. Hiding them until asked for would make it feel more like a game.
+- **Phones.** Creatures are still only a few pixels long. Showing one tank at a time would double them.
 
 ## Still weak
 
-- Muscle is rare without sand. Tails are rare in River, where I had hoped currents would favour them, and River varies widely from run to run.
-- Without a wall, populations do split into separate branches that live differently, but only in 7 to 14 of 20 runs. The bar was 15.
-- Fast-forward matches live well in settled populations, finding 0.95 to 1.04 times as much food. It is too generous in two artificial cases: crowds of identical creatures, by up to 43%, and grazers drawn fairly strongly to light, by 69%.
-- Fast-forward starves about 18% fewer creatures than live, and in Tidal pools hunters gain about a third too much. Births now match, at 0.94 to 1.09 of live.
+- Fast-forward makes land busier and deadlier than Live does: 1.25 times as many ashore, and nearly twice as many drying out.
+- Fast-forward still starves about a tenth fewer creatures than Live in Food web.
+- Shore fast-forwards at about two thirds of the speed of other tanks.
 
-## What went wrong on the way
+## Needs you
 
-- An early 20 out of 20 was worthless, because hunting was far gentler in fast-forward than in live. I threw it out and fixed the mismatch.
-- Fast-forward got feeding wrong three times. Each time I corrected it and repeated the main tests. Only darters stopped passing, because their earlier passes had relied on the first mistake.
-- Creatures sent across used to arrive in a bunch and lost a fifth of their share within minutes. They now arrive spread out.
-- Four reviews by fresh eyes found 38 faults. All are fixed.
+- Merge `species`, then `shore`, then `guide`, and publish with `pnpm build` and `wrangler deploy`.
+- Turn on automatic builds in Cloudflare, if you want merging to publish.
+- Try it on a real phone. I only had a phone-sized window.
 
-Every run, including the failures, is recorded in [design.md](design.md).
+Every run, including the failures, is in [design.md](design.md).

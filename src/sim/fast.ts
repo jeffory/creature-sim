@@ -10,7 +10,7 @@ import { fits, inWeed, towardsWeed, type Weed, weedVolume } from './weed.ts'
 
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
 const NEAREST = 0.554
-/** The same on the ground. It is more than the 0.5 that geometry gives, since a slow creature has just cleared the ground around it. Matched to live runs with `agree-crawl.ts`. */
+/** The same on the ground. It is more than the 0.5 that geometry gives, since a slow creature has just cleared the ground around it. Matched to live runs with `agree-shore.ts`. */
 const NEAREST_FLAT = 0.85
 /**
  * How much further creatures travel per meal because others chase the same food: nothing extra when alone, and more
