@@ -19,7 +19,7 @@ const CRASH_SECONDS = 120
 
 /** Core and flesh are too plain to be news. */
 const FEATURES: Partial<Record<Tissue, string>> = {
-  muscle: 'Muscles', flagellum: 'Flagella', mouth: 'Extra mouths', insulation: 'Insulation', leaf: 'Leaves', armour: 'Armour', spike: 'Spikes',
+  muscle: 'Muscles', flagellum: 'Flagella', mouth: 'Extra mouths', insulation: 'Insulation', leaf: 'Leaves', armour: 'Armour', spike: 'Spikes', eye: 'Eyes',
 }
 const LIVINGS: Record<Living, string> = { light: 'light', prey: 'each other', food: 'food and plants' }
 

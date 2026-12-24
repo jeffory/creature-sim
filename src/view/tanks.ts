@@ -13,7 +13,7 @@ import { Wardrobe } from './wardrobe.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
 export const TISSUE_COLOUR: Record<Tissue, string> = {
-  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#6cc936', armour: '#7a8691', spike: '#26313a',
+  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#6cc936', armour: '#7a8691', spike: '#26313a', eye: '#12a594',
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
 const KINDS = HUES.map(h => new THREE.Color(h))

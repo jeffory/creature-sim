@@ -3,7 +3,7 @@ import { grow, type Body, type Vec3 } from './growth.ts'
 import type { Creature } from './life.ts'
 import { physique } from './physique.ts'
 import { Rng } from './rng.ts'
-import { DT, newWorld, Swimmer } from './swim.ts'
+import { DT, layGround, newWorld, Swimmer } from './swim.ts'
 
 /** How close food must come to a mouth, or to an exposed core, to be eaten. */
 export const REACH = 1.5
@@ -39,23 +39,33 @@ export function aim(s: Swimmer, food: Vec3, out: Vec3): number {
   return best
 }
 
-/** Has a body chase one piece of food after another in open water, always over the same course. */
-export function runTrial(body: Body): Ability {
+/** Flat, dry ground, and seconds in which a body comes to rest on it before its trial. */
+const FLAT = { ground: () => 0, sea: -1000 }, LANDING = 1
+
+/** Has a body chase one piece of food after another, always over the same course: in open water, or over dry ground. */
+export function runTrial(body: Body, ashore = false): Ability {
   const form = physique(body)
   if (!form.mouths.length) return CANNOT
-  const world = newWorld(), rng = new Rng(1), s = new Swimmer(world, form, [0, 0, 0])
+  const world = newWorld(), rng = new Rng(1), shore = ashore ? FLAT : undefined
+  const s = new Swimmer(world, form, [0, ashore ? -Math.min(...body.cells.map(c => c.y)) : 0, 0], undefined, ashore)
   const want: Vec3 = [1, 0, 0], food: Vec3 = [0, 0, 0]
   let start = 0, distance = 0, covered = 0
   const place = () => {
     const from = s.position(), y = rng.range(-1, 1), a = rng.range(0, 2 * Math.PI), r = Math.sqrt(1 - y * y)
-    food[0] = from[0] + COURSE * r * Math.cos(a); food[1] = from[1] + COURSE * y; food[2] = from[2] + COURSE * r * Math.sin(a)
+    if (ashore) { food[0] = from[0] + COURSE * Math.cos(a); food[1] = 0; food[2] = from[2] + COURSE * Math.sin(a) }
+    else { food[0] = from[0] + COURSE * r * Math.cos(a); food[1] = from[1] + COURSE * y; food[2] = from[2] + COURSE * r * Math.sin(a) }
     start = distance = aim(s, food, want)
+  }
+  if (ashore) {
+    layGround(world, [[-200, 0], [200, 0]], -200, 200)
+    for (let i = 0; i < LANDING / DT; i++) { s.act(want, 0, 0, shore); world.step() }
+    s.audit()
   }
   place()
   const steps = SECONDS / DT
   let ok = true
   for (let i = 0; i < steps && ok; i++) {
-    s.act(want, 1, i * DT)
+    s.act(want, 1, i * DT, shore)
     world.step()
     if (i % 15 === 14) ok = s.audit()
     if (i % 4 === 3) {
@@ -77,33 +87,36 @@ export class AbilityCache {
   trials = 0
   private known = new Map<string, Ability>()
   private readonly newborn = runTrial(grow(ancestor()))
+  private walked = new Map<string, Ability>()
+  private toddler: Ability | null = null
 
-  of(genome: Genome, body: Body = grow(genome)): Ability {
-    const key = JSON.stringify(genome.genes)
-    let a = this.known.get(key)
+  of(genome: Genome, body: Body = grow(genome), ashore = false): Ability {
+    const key = JSON.stringify(genome.genes), known = ashore ? this.walked : this.known
+    let a = known.get(key)
     if (!a) {
-      a = runTrial(body)
+      a = runTrial(body, ashore)
       this.trials++
-      if (this.known.size > 50000) this.known.clear()
-      this.known.set(key, a)
+      if (known.size > 50000) known.clear()
+      known.set(key, a)
     }
     return a
   }
   /** Whether `now` can answer without a trial. */
   knows(c: Creature): boolean { return c.form.cells === 1 || this.known.has(JSON.stringify(c.genome.genes)) }
 
-  /** What a creature can do now, given how far it has grown and how warm it is. */
-  now(c: Creature): Ability {
-    const can = this.warm(c), v = Math.min(1, c.vigour)
+  /** What a creature can do now, in the water or on land, given how far it has grown and how warm it is. */
+  now(c: Creature, ashore = false): Ability {
+    const can = this.warm(c, ashore), v = Math.min(1, c.vigour)
     // Measured: with less effort, power falls nearly in step but speed falls more slowly.
     return v === 1 ? can : { sound: can.sound, speed: can.speed * v ** 0.6, thrustPower: can.thrustPower * v, musclePower: can.musclePower * v, power: can.power * v }
   }
 
-  private warm(c: Creature): Ability {
-    if (c.form.cells === 1) return this.newborn
-    const adult = this.of(c.genome, c.body)
+  private warm(c: Creature, ashore: boolean): Ability {
+    const newborn = ashore ? this.toddler ??= runTrial(grow(ancestor()), true) : this.newborn
+    if (c.form.cells === 1) return newborn
+    const adult = this.of(c.genome, c.body, ashore)
     if (c.adult) return adult
-    const t = (c.form.cells - 1) / (c.body.cells.length - 1), from = this.newborn
+    const t = (c.form.cells - 1) / (c.body.cells.length - 1), from = newborn
     return {
       sound: adult.sound,
       speed: mix(from.speed, adult.speed, t),
