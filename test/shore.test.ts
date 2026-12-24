@@ -10,6 +10,9 @@ import { Rng } from '../src/sim/rng.ts'
 import { pack, unpack } from '../src/sim/save.ts'
 import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache, runCrawl } from '../src/sim/trial.ts'
+import { Chronicle } from '../src/view/chronicle.ts'
+import { heightAt } from '../src/view/scenery.ts'
+import { Session } from '../src/view/session.ts'
 
 beforeAll(initPhysics)
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
@@ -169,4 +172,28 @@ test('eyes are counted only where they can see out, and see further', async () =
   expect(senses(one, false)).toBeGreaterThan(senses(blind, false))
   expect(senses(blind, true)).toBeLessThan(senses(blind, false))
   expect(senses(one, true)).toBeGreaterThan(1.5 * senses(blind, true))
+})
+
+test('the ground is drawn where the simulation has it', () => {
+  const h = beach({ land: 0.35 })
+  for (let x = -1; x <= 41; x += 0.5) expect(heightAt(h.corners(), x)).toBeCloseTo(h.ground(x))
+})
+
+test('a frame tells of the land and who lives there, and says nothing where there is none', () => {
+  expect(new Session(TANK, 1).frame().land).toBeNull()
+  const f = new Session({ ...TANK, land: 0.4 }, 1).frame()
+  expect(f.land).toMatchObject({ waterline: 24, dwellers: 0 })
+  expect(f.brim).toBe(12)
+})
+
+test('the story tells when life settles on land, takes to it, and leaves it, once each', () => {
+  const h = beach({ founders: 0 }), told = new Chronicle(), texts = () => told.entries.map(e => e.text).filter(t => /land/.test(t))
+  for (let i = 0; i < 20; i++) put(h, i + 1, [5, 5, i], [], { ashore: 0.5 })
+  const ashore = (n: number) => { h.creatures.forEach((c, i) => { c.pos = i < n ? [30, 14, i] : [5, 5, i] }); told.watch(h); told.watch(h) }
+  ashore(1); expect(texts()).toEqual([])
+  ashore(4); ashore(14); ashore(0)
+  expect(texts()).toEqual(['Life left the water and settled on land.', 'Most creatures now live on land.', 'Nobody lives on land any more.'])
+  // Those the tide has stranded do not live there.
+  for (const c of h.creatures) c.genome.instincts.ashore = 0
+  ashore(20); expect(texts()).toHaveLength(3)
 })

@@ -32,6 +32,11 @@ export function livings(h: Habitat): Record<Living, number> {
   return n
 }
 
+/** How many live on dry land, leaving out those the tide has stranded. */
+export const dwellers = (h: Habitat): number => (h.params.land ? h.creatures.filter(c => h.ashore(c.pos) && c.genome.instincts.ashore > 0.05).length : 0)
+/** Shares of a population ashore that are news. */
+const LANDED = 0.1, MOSTLY = 0.55
+
 /** Tells the story of one habitat: what evolved, what went wrong and what the player did. */
 export class Chronicle {
   entries: Entry[] = []
@@ -45,8 +50,10 @@ export class Chronicle {
   private slider = ''
   /** Whether a line of newcomers lives here, and whether it has taken over. */
   private newcomers: 'none' | 'here' | 'over' = 'none'
+  /** How far life has got ashore. */
+  private landed: 'none' | 'some' | 'most' = 'none'
 
-  save(): object { return structuredClone({ entries: this.entries, common: [...this.common], milestone: this.milestone, living: this.living, alive: this.alive, recent: this.recent, trial: this.trial, newcomers: this.newcomers }) }
+  save(): object { return structuredClone({ entries: this.entries, common: [...this.common], milestone: this.milestone, living: this.living, alive: this.alive, recent: this.recent, trial: this.trial, newcomers: this.newcomers, landed: this.landed }) }
   static resume(saved: any): Chronicle {
     const { common, ...rest } = structuredClone(saved)
     return Object.assign(new Chronicle(), rest, { common: new Set(common) })
@@ -60,14 +67,14 @@ export class Chronicle {
       this.newcomers = 'none'
       if (this.alive) this.add(h, 'The population died out.')
       this.alive = false
-      this.common.clear(); this.milestone = 0; this.living = 'food'; this.recent = []
+      this.common.clear(); this.milestone = 0; this.living = 'food'; this.landed = 'none'; this.recent = []
       return
     }
     if (!this.alive) { this.alive = true; this.add(h, 'Life returned from a spore.') }
     this.lineage(h, n)
     this.crash(h, n)
     this.features(h, n)
-    if (n >= CROWD) { this.size(h, n); this.ways(h) }
+    if (n >= CROWD) { this.size(h, n); this.ways(h); this.shore(h, n) }
   }
 
   changed(h: Habitat, name: string, value: string): void {
@@ -167,6 +174,13 @@ export class Chronicle {
     let passed = 0
     while (this.milestone < MILESTONES.length && cells >= MILESTONES[this.milestone]) passed = MILESTONES[this.milestone++]
     if (passed) this.add(h, `Bodies reached ${passed} cells on average.`)
+  }
+
+  private shore(h: Habitat, n: number): void {
+    const ashore = dwellers(h)
+    if (this.landed === 'none' && ashore >= LANDED * n) { this.landed = 'some'; this.add(h, 'Life left the water and settled on land.') }
+    else if (this.landed === 'some' && ashore > MOSTLY * n) { this.landed = 'most'; this.add(h, 'Most creatures now live on land.') }
+    else if (this.landed !== 'none' && !ashore) { this.landed = 'none'; this.add(h, 'Nobody lives on land any more.') }
   }
 
   private ways(h: Habitat): void {

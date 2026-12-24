@@ -16,7 +16,7 @@ import { AbilityCache } from '../sim/trial.ts'
 import { SPELL, type Upheaval } from '../sim/upheaval.ts'
 import { pack, packCreature, type SavedCreature, type SavedHabitat, unpack } from '../sim/save.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
-import { Chronicle, type Entry, livings } from './chronicle.ts'
+import { Chronicle, dwellers, type Entry, livings } from './chronicle.ts'
 import { Families, type Kind, type Pass, type SavedFamilies } from './families.ts'
 import { CONTROLS, read } from './settings.ts'
 import { leafShare, variety } from './variety.ts'
@@ -40,6 +40,8 @@ export interface Details {
   age: number; energy: number; store: number; temp: number
   cells: number; adultCells: number; tissues: Partial<Record<Tissue, number>>
   instincts: Genome['instincts']; pos: [number, number, number]
+  /** How much of its water it still holds, from 0 to 1. */
+  wet: number
   mood: number; warmth: number; hatch: number; invest: number; gape: number
   /** The most cells it can swallow at once, the toughest plant it can tear, and how deep it can dig. */
   swallows: number; tears: number; digs: number
@@ -69,6 +71,10 @@ export interface Frame {
   /** Position, top speed and heading of each darter. */
   darters: Float32Array
   weed: Weed[]; vents: readonly Vec3[]; upheaval: Upheaval | null; light: number; acid: number; current: number; seasonal: number; surface: number; wall: boolean; contrast: number; scars: Habitat['scars']
+  /** The corners of the ground, where it meets the water now, and how many creatures live ashore, if there is dry land. */
+  land: { corners: [number, number][]; waterline: number; dwellers: number } | null
+  /** Height of the water at high tide. */
+  brim: number
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
   story: readonly Entry[]
@@ -274,6 +280,7 @@ export class Session {
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
       kinds: this.families.list(h), hues, cells, owners, bodies: new Float32Array(bodies), fresh, food: new Float32Array(h.food.flat()),
       plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0 || h.plants.some(p => p.buried), buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
+      land: h.params.land ? { corners: h.corners(), waterline: h.waterline, dwellers: dwellers(h) } : null, brim: h.brim,
       water: h.waterAt(h.surface / 2), plenty: h.plenty(),
       story: this.chronicle.entries, history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
@@ -288,7 +295,7 @@ export class Session {
       species: kind && { name: kind.name, hue: kind.hue }, id: c.id, generation: c.generation, parent: c.parent, children: c.children, genome: c.genome, age: c.age,
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
-      mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
+      wet: c.wet, mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,
       swallows: Math.floor(largestPrey(c)), tears: pull(c), digs: dig(c), outruns: this.habitat.params.darters || this.habitat.darters.length ? MARGIN * this.abilities.now(c).speed : 0,
       nearby: nearby(this.habitat, c).length - 1,
     }
