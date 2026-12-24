@@ -71,7 +71,7 @@ Each bar was set before the test ran.
 | Does dropping darters breed tails? | **Failed**, 5 of 20; 15 needed |
 | Does bullying once a second change temperament? | **Passed**, 19 of 24; 18 needed. They become bolder, not more timid |
 | Does petting once a second? | **Failed**, 16 of 24; 18 needed |
-| Do darters in the water make swimming evolve? | **Failed**, 4 of 20; 15 needed. They help a little, but creatures already swim without them |
+| Do darters in the water make swimming evolve? | **Failed**, 5 of 20 when last repeated; 15 needed. They help a little, but creatures already swim without them, and tails can hardly get faster |
 
 Creatures also do better in the kind of water they evolved in: they beat outsiders in 60 of 96 match-ups and lost 11. That was an exploration, without a bar.
 
