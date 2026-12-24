@@ -17,12 +17,12 @@ const HUNTER = [gene({ tissue: 'mouth', size: [2, 1, 1] }), gene({ dir: 0, tissu
 const PATCH: Weed[] = [{ x: 10, z: 20, r: 8 }]
 
 /** Five five-celled hunters in open water just within sight, and forty prey that keep still at `x`. Returns how many were eaten. */
-function hunted(prey: Gene[], x: number, weed: Weed[]) {
-  const h = new Habitat({ ...TANK, swallowing: true, founders: 0, foodRate: 0, weed }, 1)
+function hunted(prey: Gene[], x: number, weed: Weed[], seed = 1) {
+  const h = new Habitat({ ...TANK, swallowing: true, founders: 0, foodRate: 0, weed }, seed)
   h.rules = { mortal: false, fertile: false }
   for (let i = 0; i < 45; i++) h.creatures.push(i < 5 ? grown(make(HUNTER, { hunt: 2 }), i + 1, x + 9) : grown(make(prey, { food: 0 }), i + 1, x))
   const f = new FastForward(h, new AbilityCache())
-  for (let t = 0; t < 30; t++) {
+  for (let t = 0; t < 120; t++) {
     for (const c of h.creatures) if (c.genome.instincts.food) { c.energy = 15; c.pos = [x + 9, 10, 20] } else c.pos = [x, 10, 20]
     f.step()
   }

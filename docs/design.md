@@ -638,3 +638,56 @@ The page follows who descends from whom and names a branch once it and the rest 
 | Divided | the same | 10 of 10 |
 
 This is a looser question than [Splitting without a wall](#splitting-without-a-wall) asks, so it does not overturn that failure: here a difference in build is enough, half the run is not required, and Divided keeps its wall. Following families takes about 3% of the time of fast-forward.
+
+## Land
+
+Two scenarios, Shore and Sandy coast, have ground rising out of the water on one side, and any habitat can be given some. It is one more set of conditions, not a goal: nothing rewards a creature for leaving the sea.
+
+- **Out of the water** a creature has weight, tails do nothing, and only crawling moves it. It dries out in 10 minutes for each bare face it has per cell, soaks again within seconds of returning, and gains a little moisture from food. How dry it gets before turning back is inherited.
+- **Crawling** pushes with muscle against the ground. It has its own trial, on a hill, in four directions.
+- **Eyes** are a new tissue. In water a creature notices things up to 12 away, and ashore only 6; the first eye adds 5 and further ones less.
+
+**What went wrong on the way.** Fast-forward first crawled 6.5 times as well as live. Bodies sunk in the ground were being thrown out, tired creatures could not overcome friction, bodies stuck diagonally, and the trial was on the flat while the land is a hill. Mending those let a bare cell crawl so well that muscle was useless, so crawling was slowed. Bred for crawling alone, muscle then won in 6 of 6 trials: 0.29 to 0.38 against 0.19 for a bare body.
+
+**Do the speeds agree ashore?** Exploration on Shore, seeds 81-94, 14 runs (`experiments/agree-shore.ts`), fast-forward as a share of live:
+
+| Measure | Share |
+|---|---|
+| Creatures alive | 1.08 |
+| Creatures ashore | 1.25 |
+| Food eaten in the water | 1.05 |
+| Food eaten on land | 1.47 |
+| Births | 0.97 |
+| Starved | 0.89 |
+| Eaten | 0.80 |
+| Dried out | 1.87 (56 deaths against 30) |
+
+So fast-forward makes land busier and more deadly than it is in live. This is a known fault, accepted for now.
+
+## A hunter's chase, counted twice
+
+Fast-forward starved too few creatures. Over 20 runs of Food web (seeds 9101-9120, `experiments/agree-starved.ts`) it starved 0.88 as many as live, and the gap lay in creatures that hunt: 0.78 per creature, against 1.01 for the rest. A hunter both closed in each second and might catch its prey from where it was, so its approach was counted twice. The chance is now halved.
+
+On fresh seeds, 9141-9160 in Food web and 9161-9180 in Tidal pools, energy from prey came to 0.91 and 1.17 of live, where Tidal pools had been at 1.34. Starvation came to 0.89 and 0.96, so that gap is only partly closed.
+
+## Field guide, fossils and time away
+
+The page keeps 19 discoveries and the fossils of species that lasted 15 minutes, across restarts and scenarios. Ten of a fossil can be brought back, as an introduction. A habitat left running offers to play out the time since, from 5 minutes to 8 hours, and stops before an extinction. Nothing in `src/sim` knows of any of it.
+
+A body feature first counted as discovered once five creatures had it. Mutation alone gave nearly every feature to five creatures within a minute, so now three tenths of the population must carry it.
+
+## Repeats after land and the hunting fix
+
+`experiments/again.sh`, first seed 9001, with the bars written in the script before the run.
+
+| Check | Result |
+|---|---|
+| Shore: at least a tenth live on land | **Passed**, 20 of 20 (15 needed); between 37% and 70% did |
+| Shore: those on land have 10 points more muscle than those in the water | **Failed**, 5 of 20 (15 needed) |
+| Shore: survives | **Passed**, 20 of 20 |
+| Tidal pools: a fifth more alive at low tide than at high | **Passed**, 9 of 10 (8 needed) |
+| Hot springs: two fifths live beside a vent | **Passed**, 8 of 10 (8 needed) |
+| Warm: bullied creatures end bolder than their untouched twins | **Passed**, 18 of 24 (18 needed) |
+| Every scenario for an hour, five seeds each | **Passed**, nothing died out in 100 runs |
+
+So life settles on land readily, but does not need muscle to do it. Muscle wins when creatures are bred for crawling alone, so it does help them move; on this shore enough food grows within reach that moving faster pays for itself only sometimes. No setting was changed. The script itself stopped before its verdict, because it took a line of type declaration for a scenario; the runs were complete, and were judged by the same code afterwards.

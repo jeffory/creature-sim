@@ -140,6 +140,18 @@ _Avoid_: Volcano, heater
 Glass that parts the two halves of a habitat, so that each half evolves alone until it is lifted.
 _Avoid_: Barrier, border
 
+**Land**:
+Ground that rises out of the water on one side of a habitat. Creatures weigh something there, and tails are no use.
+_Avoid_: Island, beach (which is only its gentle edge)
+
+**Drying**:
+The loss of moisture by a creature out of the water. One that dries out completely dies; going back into the water restores it.
+_Avoid_: Thirst, dehydration
+
+**Crawling**:
+Moving over ground by pushing with muscle. It is an ability of its own, measured by its own trial.
+_Avoid_: Walking, swimming
+
 **Contrast**:
 How much warmer one side of a habitat is than the other.
 _Avoid_: Gradient (which is from bottom to surface), season
@@ -178,7 +190,7 @@ Time passing far faster than live, with creatures relying on their measured abil
 _Avoid_: Skip, offline mode
 
 **Time Away**:
-The capped span of absence that is played out in fast-forward when the player returns. It pauses before any extinction.
+The capped span of absence that can be played out in fast-forward when the player returns. It is offered, never automatic, and pauses before any extinction.
 _Avoid_: Offline progress, idle time
 
 ### Player acts
@@ -205,11 +217,11 @@ _Avoid_: Temperament, which is inherited
 ### Progress
 
 **Discovery**:
-The first time any of the player's creatures achieves something notable, such as leaving the water. It unlocks new ways to shape habitats.
+The first time any of the player's creatures achieves something notable, such as leaving the water. It is recorded in the field guide.
 _Avoid_: Achievement, quest, level
 
 **Field Guide**:
-The player's collected record of discoveries and species.
+The player's collected record, across habitats, of discoveries and of the fossils of notable species.
 _Avoid_: Fossil Record (which holds ancestry), codex
 
 **Story**:
