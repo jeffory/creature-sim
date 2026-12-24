@@ -30,7 +30,7 @@ I made these without you. Each is easy to undo.
 | Time away is offered, not automatic | It keeps the processor busy for minutes | `homecoming.ts` |
 | Water at 18° is blue-green, not orange | Reviewers thought creatures hung in air | `waterColour` in `scenery.ts` |
 | Species no longer come in orange or bright blue | Those colours stand for the two habitats | `HUES` in `families.ts` |
-| The page still opens on Divided and Reef | You chose them; Shore would be a livelier first sight | `DEFAULT_PAIR` in `scenarios.ts` |
+| The page still opens on Divided and Reef | I left it as it was; Shore might be a livelier first sight | `DEFAULT_PAIR` in `scenarios.ts` |
 
 ## What the tests showed
 
@@ -50,7 +50,7 @@ Each bar was set before the run, on seeds not used before.
 
 - Fast-forward makes land busier and deadlier than Live does: 1.25 times as many ashore, and nearly twice as many drying out.
 - Fast-forward still starves about a tenth fewer creatures than Live in Food web.
-- Shore runs at about half the fast-forward speed of other tanks.
+- Shore fast-forwards at about two thirds of the speed of other tanks.
 
 ## Needs you
 
