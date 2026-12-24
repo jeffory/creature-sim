@@ -46,10 +46,12 @@ export class Trend {
     this.last = [series, trait, table]
     const { value, percent } = SHOWN[trait], show = (v: number) => percent ? `${v.toFixed(0)}%` : v.toFixed(1)
     const end = Math.max(60, ...series.map(s => s.points.at(-1)?.time ?? 0))
-    const nearest = (s: Series, t: number) => s.points.reduce<HistoryPoint | null>((b, p) => (!b || Math.abs(p.time - t) < Math.abs(b.time - t) ? p : b), null)
-    if (table) { this.table(series, end, (s, t) => { const p = nearest(s, t); return p ? show(value(p)) : '' }); return }
+    const spacing = (s: Series) => (s.points.at(-1)?.time ?? 0) / Math.max(1, s.points.length - 1)
+    // Nothing is known of a habitat after its own time ends.
+    const nearest = (s: Series, t: number) => t > (s.points.at(-1)?.time ?? 0) + Math.max(5, spacing(s)) ? null : s.points.reduce<HistoryPoint | null>((b, p) => (!b || Math.abs(p.time - t) < Math.abs(b.time - t) ? p : b), null)
+    if (table) { this.table(series, end, (s, t) => { const p = nearest(s, t); return p ? show(value(p)) : '–' }); return }
 
-    const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, label = (s: Series) => (w < 520 ? s.short : s.name)
+    const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, label = (s: Series) => (w < 520 && s.name.length > 12 ? s.short : s.name)
     const right = w - 72 - 7.2 * Math.max(...series.map(s => label(s).length)), marks = series.map(s => s.story.filter(e => e.cause && e.time <= end)), top = marks.some(m => m.length) ? 24 : 10, bottom = h - 22
     const peak = Math.max(percent ? 20 : 4, ...series.flatMap(s => s.points.map(value))) * 1.08
     const step = [1, 2, 5, 10, 20, 25, 50].find(s => peak / s <= 4) ?? 50
@@ -65,7 +67,10 @@ export class Trend {
     // What was done to each habitat, in a row of its own above the lines.
     marks.forEach((m, i) => m.forEach(e => {
       const to = x(e.time), from = Math.min(to - 3, x(e.since ?? e.time))
+      // A dotted line ties each to the lines below, and a flag shows whose it is.
+      add(svg, 'line', { x1: to, x2: to, y1: 10 + 9 * i, y2: bottom, stroke: series[i].colour, 'stroke-dasharray': '2 3', opacity: 0.6 })
       add(svg, 'rect', { x: Math.max(left, from), y: 4 + 9 * i, width: Math.max(3, to - Math.max(left, from)), height: 6, rx: 1.5, fill: series[i].colour })
+      add(svg, 'path', { d: `M${to} ${4 + 9 * i}h8l-2.5 3l2.5 3h-8z`, fill: series[i].colour })
     }))
     const ends = series.map(s => (s.points.length ? y(value(s.points.at(-1)!)) : bottom))
     // Keep the two end labels from overlapping.

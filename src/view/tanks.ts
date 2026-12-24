@@ -21,6 +21,18 @@ const KINDS = HUES.map(h => new THREE.Color(h))
 export type Dress = 'creatures' | 'cubes' | 'species'
 /** Room for 150 creatures of the largest size, 200 cells. */
 const MOST_CELLS = 30000, MOST_FOOD = 700, GAP = 9
+/** How far apart tanks stand when one is above the other, and how steeply they are then looked down on. */
+const STOREY = 45, TILT = 0.27
+/** Half the breadth and height that must stay in view, side by side and one above the other, and how far in front of the middle the nearest glass is. */
+const BREADTH = [50, 24], HEIGHT = [17.5, 38], FRONT = 22
+/** Pixels kept clear for the names above the tanks and the buttons below. */
+const CLEAR = { top: [58, 100], bottom: 72 }
+/** The least size on screen of the ring round the chosen creature, in pixels from its middle, and how quickly the view makes room for a card. */
+const LEAST_RING = 17, EASE = 0.2
+/** How far beyond the middle things fade out, which tells near creatures from far ones. */
+const HAZE = 105
+/** How long the mark of a tool flares after use. */
+const FLARE_MS = 700
 
 /** Sends the first `n` items to the graphics card, not room for the most. None are skipped, since sending nothing would send it all. */
 function send(a: THREE.InstancedBufferAttribute, n: number): void {
@@ -39,7 +51,8 @@ class Tank {
   owners: Int32Array = new Int32Array(0)
   watched = 0
   private food: THREE.InstancedMesh
-  private ring: THREE.Mesh
+  private ring = new THREE.Group()
+  private ringSize = 1
   private aim: THREE.Mesh
   private size: Vec3
   /** Height of the water. */
@@ -54,7 +67,10 @@ class Tank {
     this.bare = new THREE.InstancedMesh(this.cells.geometry, this.cells.material, MOST_CELLS)
     this.bare.setColorAt(0, COLOURS[0])
     this.food = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshLambertMaterial({ color: '#5a9a4a' }), MOST_FOOD)
-    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ color: '#17302f' }))
+    // The ring and the arrow over it show through everything, dark on pale so that they stand out from any colour.
+    const part = (g: THREE.BufferGeometry, color: string, order: number, y = 0) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, fog: false })); m.renderOrder = order; m.position.y = y; this.ring.add(m) }
+    part(new THREE.TorusGeometry(1, 0.15, 8, 48), '#ffffff', 2); part(new THREE.TorusGeometry(1, 0.07, 8, 48), '#17302f', 3)
+    part(new THREE.ConeGeometry(0.62, 0.95, 3).rotateX(Math.PI), '#ffffff', 2, 1.85); part(new THREE.ConeGeometry(0.4, 0.62, 3).rotateX(Math.PI), '#17302f', 3, 1.88)
     this.aim = new THREE.Mesh(new THREE.SphereGeometry(BLAST, 24, 16), new THREE.MeshBasicMaterial({ color: '#17302f', transparent: true, opacity: 0.12, depthWrite: false }))
     // The marker shows through plants and creatures, or it would be hard to find among them.
     const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), new THREE.MeshBasicMaterial({ color: '#17302f', transparent: true, depthTest: false }))
@@ -67,18 +83,19 @@ class Tank {
   }
 
   /** Shows a frame, with looks or as cubes. Returns whether somebody in it has never been described. */
-  show(f: Frame, camera: THREE.Camera, dress: Dress): boolean {
+  show(f: Frame, dress: Dress): boolean {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3()
     this.surface = f.surface
     this.scenery.settle(f)
-    const lifts = this.lifts(f)
+    const shifts = this.shifts(f)
     const n = Math.min(MOST_CELLS, f.owners.length)
     for (let i = 0, o = 0; i < n; i++, o += CELL_STRIDE) {
       p.fromArray(f.cells, o); q.fromArray(f.cells, o + 3)
       // A creature's first cell is its core.
       if (i === 0 || f.owners[i] !== f.owners[i - 1]) core.copy(p)
       p.sub(core).multiplyScalar(SIZE).add(core)
-      p.y += lifts.get(f.owners[i]) ?? 0
+      const by = shifts.get(f.owners[i])
+      if (by) { p.x += by[0]; p.y += by[1]; p.z += by[2] }
       this.cells.setMatrixAt(i, m.compose(p, q, one))
       this.cells.setColorAt(i, dress === 'species' ? KINDS[f.hues[i]] : COLOURS[f.cells[o + 7]])
     }
@@ -91,7 +108,7 @@ class Tank {
     this.cells.visible = !looks
     this.bare.visible = this.wardrobe.group.visible = looks
     if (f.mode !== 'fast') {
-      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, lifts)
+      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, shifts)
       unknown = missed
       let k = 0
       for (let i = 0; i < n; i++) if (bare.has(f.owners[i])) { this.cells.getMatrixAt(i, m); this.bare.setMatrixAt(k, m); this.bare.setColorAt(k++, COLOURS[f.cells[i * CELL_STRIDE + 7]]) }
@@ -105,12 +122,35 @@ class Tank {
     this.ring.visible = !!f.selected
     if (f.selected) {
       this.ring.position.fromArray(f.selected.pos)
-      this.ring.position.y += lifts.get(f.selected.id) ?? 0
-      this.ring.quaternion.copy(camera.quaternion)
-      this.ring.scale.setScalar(SIZE * (1.8 + Math.cbrt(f.selected.cells)))
+      this.ring.position.add(new THREE.Vector3(...shifts.get(f.selected.id) ?? [0, 0, 0]))
+      this.ringSize = SIZE * (1.8 + Math.cbrt(f.selected.cells))
     }
     this.watched = f.selected?.id ?? 0
     return unknown
+  }
+
+  /** Turns the ring to the viewer, and keeps it big enough to see. `pixel` is the size of one at a distance of 1. */
+  face(camera: THREE.Camera, pixel: number): void {
+    if (!this.ring.visible) return
+    this.ring.quaternion.copy(camera.quaternion)
+    this.ring.scale.setScalar(Math.max(this.ringSize, LEAST_RING * pixel * this.ring.getWorldPosition(new THREE.Vector3()).distanceTo(camera.position)))
+  }
+
+  /** How far to move each creature from where it is, so that nobody hovers over the ground or sticks out through the glass. */
+  private shifts(f: Frame): Map<number, Vec3> {
+    const shifts = new Map<number, Vec3>(), lifts = this.lifts(f), half = SIZE / 2
+    for (let i = 0; i < f.owners.length;) {
+      const id = f.owners[i], o = i * CELL_STRIDE, core = [f.cells[o], f.cells[o + 1], f.cells[o + 2]], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]
+      for (; i < f.owners.length && f.owners[i] === id; i++) for (let a = 0; a < 3; a++) {
+        const at = core[a] + SIZE * (f.cells[i * CELL_STRIDE + a] - core[a])
+        low[a] = Math.min(low[a], at - half); high[a] = Math.max(high[a], at + half)
+      }
+      const by = [0, 1, 2].map(a => Math.max(0, -low[a]) || Math.min(0, this.size[a] - high[a])) as Vec3
+      const lift = lifts.get(id)
+      if (lift !== undefined) by[1] = lift
+      if (by.some(Boolean)) shifts.set(id, by)
+    }
+    return shifts
   }
 
   /** How much higher to draw those on land. Drawn smaller about their cores, they would hover; in fast-forward, which does not know how they lie, they would sink in. */
@@ -158,6 +198,9 @@ class Tank {
     return water[water.length >> 1] ?? null
   }
 
+  /** Shows that a tool was just used: the ball flares, then fades. */
+  flare(share: number): void { (this.aim.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.45 * share }
+
   aimAt(pos: Vec3 | null, tool: Tool): void {
     this.aim.visible = !!pos
     if (pos) this.aim.position.set(...pos)
@@ -195,6 +238,11 @@ export class Tabletop {
   private size: Vec3
   private handlers: Handlers
   private away = 0
+  /** Whether the tanks stand one above the other, as they do where there is more height than breadth. */
+  private stacked: boolean | null = null
+  /** Pixels to the left and right that something covers, and how many the view has made room for so far. */
+  covered: [number, number] = [0, 0]
+  private room: [number, number] = [0, 0]
   dress: Dress = 'creatures'
   private tailor = new Worker(new URL('./tailor.ts', import.meta.url), { type: 'module' })
   private orders = 0
@@ -206,6 +254,7 @@ export class Tabletop {
   private describedAt = -Infinity
   private aiming: Tool | null = null
   private aim: Aim | null = null
+  private usedAt = -Infinity
   /** Where the pointer is, if it moved since the last drawing. */
   private pointer: [number, number] | null = null
 
@@ -215,10 +264,10 @@ export class Tabletop {
     this.handlers = handlers
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     this.scene.background = new THREE.Color('#dfe9ea')
+    this.scene.fog = new THREE.Fog('#dfe9ea')
     this.scene.add(...lights())
     this.tanks = edges.map((edge, i) => {
       const t = new Tank(size, edge)
-      t.group.position.set((i - edges.length / 2) * (size[0] + GAP) + GAP / 2, 0, -size[2] / 2)
       this.scene.add(t.group)
       return t
     })
@@ -227,7 +276,6 @@ export class Tabletop {
     this.controls.maxPolarAngle = Math.PI * 0.55
     this.controls.minDistance = 12
     this.controls.maxDistance = 500
-    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(0, 0.42, 1).normalize())
     this.tailor.onmessage = ({ data }: MessageEvent<FromTailor>) => { this.orders--; this.portrait.fit(data, data.parts) || this.tanks.some(t => t.wardrobe.fit(data, data.parts)); this.order() }
     // Without it creatures are still drawn, as cubes.
     this.tailor.onerror = e => { console.warn('Could not make a creature\'s looks', e.message); this.orders-- }
@@ -263,7 +311,7 @@ export class Tabletop {
   }
 
   private setAim(aim: Aim | null): void { this.aim = aim; this.tanks.forEach((t, i) => t.aimAt(aim?.tank === i ? aim.pos : null, this.aiming ?? 'strike')) }
-  private fire(): void { if (this.aim && this.aiming) this.handlers.used(this.aiming, this.aim.tank, this.aim.pos) }
+  private fire(): void { if (!this.aim || !this.aiming) return; this.usedAt = performance.now(); this.handlers.used(this.aiming, this.aim.tank, this.aim.pos) }
 
   /** Moves the aim by keyboard. Going off the side leads into the next tank. */
   private steer(key: string): boolean {
@@ -323,11 +371,36 @@ export class Tabletop {
     if (!w || !h) return
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     this.renderer.setSize(w, h, false)
+    this.arrange(h > w)
+    this.fit()
+  }
+
+  /** Stands the tanks side by side or one above the other, and goes back to looking at all of it. */
+  private arrange(stacked: boolean): void {
+    if (this.stacked === stacked) return
+    this.stacked = stacked
+    const [w, , d] = this.size, n = this.tanks.length
+    this.tanks.forEach((t, i) => stacked ? t.group.position.set(-w / 2, ((n - 1) / 2 - i) * STOREY, -d / 2) : t.group.position.set((i - n / 2) * (w + GAP) + GAP / 2, 0, -d / 2))
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(0, stacked ? TILT : 0.42, 1).normalize())
+    this.away = 0
+  }
+
+  /** Moves the camera so that as much of the tanks as before fits between whatever covers the edges. */
+  private fit(): void {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!, [left, right] = this.room, k = Number(this.stacked)
+    if (!w || !h) return
     this.camera.aspect = w / h
-    this.camera.updateProjectionMatrix()
-    const half = Math.tan(this.camera.fov * Math.PI / 360), away = Math.max(56 / (half * this.camera.aspect), 24 / half) + 22
+    this.camera.setViewOffset(w, h, (right - left) / 2, (CLEAR.bottom - CLEAR.top[k]) / 2, w, h)
+    const half = Math.tan(this.camera.fov * Math.PI / 360), away = Math.max(BREADTH[k] * h / (half * (w - left - right)), HEIGHT[k] * h / (half * Math.max(120, h - CLEAR.top[k] - CLEAR.bottom))) + FRONT
     this.camera.position.sub(this.controls.target).multiplyScalar(this.away ? away / this.away : away).add(this.controls.target)
     this.away = away
+  }
+
+  /** Eases towards the room that is to be left clear. */
+  private makeRoom(): void {
+    if (this.room.every((r, i) => r === this.covered[i])) return
+    this.room = this.room.map((r, i) => { const gap = this.covered[i] - r; return Math.abs(gap) < 1 || this.calm.matches ? this.covered[i] : r + EASE * gap }) as [number, number]
+    this.fit()
   }
 
   /** The tanks whose creatures now show their looks. */
@@ -353,7 +426,7 @@ export class Tabletop {
 
   /** Shows a tank's frame. Returns whether to ask for its creatures to be described again. */
   show(tank: number, f: Frame, light: number, acid: number, now: number): boolean {
-    const unknown = this.tanks[tank].show(f, this.camera, this.dress) && now - this.describedAt > 1000
+    const unknown = this.tanks[tank].show(f, this.dress) && now - this.describedAt > 1000
     if (unknown) this.describedAt = now
     this.order()
     // The aim follows a falling tide down.
@@ -366,8 +439,11 @@ export class Tabletop {
     // Slowness with nothing dressed says nothing about looks.
     if (this.showing.length) this.detail = this.pace.beat(now)
     if (this.aiming && this.pointer) { this.setAim(this.target(...this.pointer)); this.pointer = null }
+    this.makeRoom()
     this.controls.update()
-    for (const t of this.tanks) t.scenery.animate(performance.now())
+    const distance = this.camera.position.distanceTo(this.controls.target), fog = this.scene.fog as THREE.Fog, pixel = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.canvas.clientHeight
+    fog.near = Math.max(1, distance - FRONT); fog.far = distance + HAZE
+    for (const t of this.tanks) { t.scenery.animate(performance.now()); t.face(this.camera, pixel); t.flare(Math.max(0, 1 - (performance.now() - this.usedAt) / FLARE_MS)) }
     if (this.frame) this.portrait.draw(this.renderer, this.frame, now, this.calm.matches)
     this.renderer.render(this.scene, this.camera)
     this.tanks.forEach((t, i) => {

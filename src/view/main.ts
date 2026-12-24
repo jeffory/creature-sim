@@ -59,7 +59,7 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
   opener.setAttribute('aria-expanded', 'false')
   opener.setAttribute('aria-controls', `settings-${side}`)
   opener.setAttribute('aria-label', `Settings for the ${side} habitat`)
-  opener.onclick = () => { if (panel.open) panel.close(); else { panel.show(); opener.setAttribute('aria-expanded', 'true') } }
+  opener.onclick = () => { if (panel.open) panel.close(); else { panel.show(); opener.setAttribute('aria-expanded', 'true'); if (matchMedia('(max-width: 860px) and (orientation: portrait)').matches) scrollTo({ top: 0 }) } }
   // Delegated, because the report is rebuilt several times a second.
   report.onpointerdown = report.onclick = e => { if ((e.target as Element).closest('button')) start(t) }
   head.append(menu, opener)
@@ -175,6 +175,7 @@ function announce(text: string): void {
 const book = new Guidebook(guide, {
   portray: (s, canvas) => top.portray(s, canvas),
   revive: (f, side) => { tell(tanks[side], { type: 'revive', genome: f.genome, species: { uid: f.uid, name: f.name } }); announce(`Ten ${f.name} were brought back.`) },
+  living: uid => tanks.some(t => t.frame?.kinds.some(k => k.uid === uid && k.alive)),
   forget: f => { guide.fossils = guide.fossils.filter(o => o !== f); keepGuide() },
 })
 
@@ -203,14 +204,26 @@ function find(tank: number, kind: number): void {
   tanks.forEach((t, i) => tell(t, i === tank ? { type: 'find', kind } : { type: 'select', id: 0 }))
 }
 
+const keys = [...document.querySelectorAll<HTMLElement>('.key')]
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('#time button')]
 for (const b of buttons) b.onclick = () => {
   mode = b.dataset.mode as Mode
   if (mode === 'paused') tanks.forEach(t => tell(t, { type: 'save' }))
   tanks.forEach(t => tell(t, { type: 'mode', mode }))
   buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
+  greeted = true
+  greet()
   readyHands()
 }
+/** The welcome takes the place of the reports until time first passes. */
+let greeted = false
+function greet(): void {
+  const on = !greeted && tanks.every(t => !t.opening && !(t.frame?.time ?? 0))
+  if (get('welcome').hidden === !on) return
+  get('welcome').hidden = !on
+  if (!on) drawDock()
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-begin]')) b.onclick = () => { const to = buttons.find(o => o.dataset.mode === b.dataset.begin)!; to.click(); to.focus() }
 /** What each kind of food asks of a body. */
 const MEALS: Record<Meal, [string, string]> = {
   loose: ['Loose food', 'Anyone with a mouth can eat it.'],
@@ -234,11 +247,11 @@ function putDown(): void { const b = tools.find(b => b.getAttribute('aria-presse
 for (const id of ['bar', 'hand']) get(id).addEventListener('keydown', e => { if (e.key === 'Escape') putDown() })
 for (const b of tools) b.onclick = () => takeUp(b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.tool as Tool)
 
-for (const t of TISSUE_ORDER) {
+for (const key of keys) for (const t of TISSUE_ORDER) {
   const li = document.createElement('li'), i = document.createElement('i')
   i.style.background = TISSUE_COLOUR[t]
   li.append(i, cap(t))
-  get('key').append(li)
+  key.append(li)
 }
 
 /** How creatures are drawn. The browser remembers. */
@@ -248,7 +261,7 @@ function look(as: string): void {
   top.dress = lookers.some(b => b.dataset.looks === as) ? as as Dress : 'creatures'
   lookers.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.looks === top.dress)))
   // The colours mean species now, which the tags explain.
-  get('key').hidden = top.dress === 'species'
+  for (const key of keys) key.hidden = top.dress === 'species'
   if (ready) drawDock()
 }
 for (const b of lookers) b.onclick = () => { look(b.dataset.looks!); try { localStorage.setItem(LOOKS_KEPT, b.dataset.looks!) } catch { /* It just will not be remembered. */ } }
@@ -298,7 +311,7 @@ function drawStory(): void {
 /** The first four are always listed; the rest only when they happen. */
 const CAUSES: [Death, string][] = [
   ['starved', 'Starved'], ['froze', 'Froze'], ['overheated', 'Overheated'], ['old age', 'Old age'],
-  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['swept', 'Swept away'], ['dried', 'Dried out'], ['unsound', 'Unstable'],
+  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['swept', 'Swept away'], ['dried', 'Dried out'], ['unsound', 'Fell apart'],
 ]
 /** How the population makes its living, wherever there is more than one way to. */
 function livings({ livings: { light, prey, food } }: Frame): string {
@@ -310,15 +323,16 @@ function livings({ livings: { light, prey, food } }: Frame): string {
 
 function drawReport(t: TankState, f: Frame): void {
   const total = Object.values(f.recentDeaths).reduce((a, b) => a + b, 0)
+  const end = f.population ? undefined : f.story.findLast(e => e.text === 'The population died out.')?.time
   const row = ([cause, name]: [Death, string]) => {
     const n = f.recentDeaths[cause], share = total ? 100 * n / total : 0
     return `<div class="bar" title="${n} of ${total} deaths"><span>${name}</span><span><i style="width:${share}%"></i></span><b>${share > 0 && share < 0.5 ? '&lt;1' : share.toFixed(0)}%</b></div>`
   }
   const scroll = t.report.querySelector('.causes')?.scrollTop ?? 0
   t.report.innerHTML = `${f.population
-    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}${f.land ? `<p>Living on land ${Math.round(100 * f.land.dwellers / f.population)}%</p>` : ''}${f.newcomers ? `<p>Descended from newcomers ${Math.max(1, Math.round(100 * f.newcomers))}%</p>` : ''}`
-    : '<p><strong>Extinct</strong><button>Start again</button></p>'}
-    <h2>Causes of death, last 5 minutes</h2><div class="causes">${CAUSES.filter(([c], i) => i < 4 || f.recentDeaths[c]).map(row).join('')}</div>`
+    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}${f.land ? `<p>Living on land ${Math.round(100 * f.land.dwellers / f.population)}%</p>` : ''}${f.newcomers ? `<p>Descended from those you brought in ${Math.max(1, Math.round(100 * f.newcomers))}%</p>` : ''}`
+    : `<p><strong>Extinct</strong><button>Start again</button></p>${end === undefined ? '' : `<p>Everyone had died by ${clock(end)}</p>`}`}
+    <h2>${f.population ? 'Causes of death, last 5 minutes' : 'What killed the last of them'}</h2><div class="causes">${CAUSES.filter(([c], i) => i < 4 || f.recentDeaths[c]).map(row).join('')}</div>`
   t.report.querySelector('.causes')!.scrollTop = scroll
 }
 
@@ -327,6 +341,8 @@ const MOST_NAMED = 4
 /** How far the tide has gone out, from 0 to 1. */
 const fallen = (f: Frame, tide: number) => (1 - f.surface / f.brim) / tide
 function drawTag(t: TankState, f: Frame): void {
+  const chosen = t.menu.selectedOptions[0], full = `${t.scenario.name}${t.changed ? ', changed' : ''}`
+  if (chosen && chosen.text !== full) { for (const o of t.menu.options) o.text = scenario(o.value, o.value).name; chosen.text = full }
   const { season, tide } = t.params, notes = [`${clock(f.time)} passed`]
   if (f.upheaval) notes.push(f.upheaval)
   if (season && Math.abs(f.seasonal) > season / 2) notes.push(f.seasonal > 0 ? 'summer' : 'winter')
@@ -346,6 +362,8 @@ function drawTag(t: TankState, f: Frame): void {
   }), ...(more > 0 ? [Object.assign(document.createElement('small'), { textContent: `and ${more} more` })] : []))
 }
 
+/** Pixels that the card about a creature covers. */
+const CARD = 310
 const likeness = get<HTMLCanvasElement>('likeness')
 function drawCreature(d: Details | null, t?: TankState): void {
   const box = get('creature')
@@ -353,12 +371,15 @@ function drawCreature(d: Details | null, t?: TankState): void {
   if (!book.open) top.portray(d, likeness)
   // It opens over the other tank, not over the creature it describes.
   box.classList.toggle('aside', t?.side === 'right')
+  // On a wide page the tanks move over for it.
+  const wide = get('view').clientWidth >= 1000, side = t?.side === 'right' ? 0 : 1
+  top.covered = d && wide ? [side ? 0 : CARD, side ? CARD : 0] : [0, 0]
   if (!d || !t) return
   const { params } = t, cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`
   const body = Object.entries(d.tissues).map(([t, n]) => `${n} ${t}`).join(', ')
   const rows: [string, string][] = [
-    ...(d.species ? [['Species', d.species.name] as [string, string]] : []), ['Body', body], ['Grown', `${d.cells} of ${cells(d.adultCells)}`], ['Age', clock(d.age)], ['Energy', `${d.energy.toFixed(0)} of ${d.store.toFixed(0)}`],
-    ['Body heat', params.coldBlood ? `${d.temp.toFixed(0)}°, keeps ${d.warmth.toFixed(0)}°` : `${d.temp.toFixed(0)}°`],
+    ...(d.species ? [['Species', d.species.name] as [string, string]] : []), [d.cells < d.adultCells ? 'Will grow into' : 'Body', body], ['Grown', `${d.cells} of ${cells(d.adultCells)}`], ['Age', clock(d.age)], ['Energy', `${d.energy.toFixed(0)} of ${d.store.toFixed(0)}`],
+    ['Body heat', params.coldBlood ? `${d.temp.toFixed(0)}°, lets it fall to ${d.warmth.toFixed(0)}°` : `${d.temp.toFixed(0)}°`],
     ['Offspring', String(d.children)], ['Parent', d.parent ? `No. ${d.parent}` : 'None'],
     ['Young are born with', cells(Math.min(d.hatch, d.adultCells))], ['Energy given to young', d.invest.toFixed(0)],
     ['Drawn to food', d.instincts.food.toFixed(1)], ['Seeks comfort', d.instincts.comfort.toFixed(1)],
@@ -396,6 +417,8 @@ function drawDock(): void {
     if (t.failed) t.report.textContent = t.failed
     else if (t.frame) { drawReport(t, t.frame); drawTag(t, t.frame) }
   }
+  greet()
+  if (!get('welcome').hidden) return
   if (view === 'story') { drawStory(); return }
   if (view === 'species') { tanks.forEach((t, i) => trees[i].draw(t.frame?.kinds ?? [], t.frame?.time ?? 0)); return }
   const same = tanks[0].scenario === tanks[1].scenario

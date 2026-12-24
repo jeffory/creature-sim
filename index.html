@@ -38,15 +38,22 @@
         <button data-looks="species" aria-pressed="false" title="The same cells, in the colour of each creature's species.">Species</button>
       </div>
       <button id="open-guide" aria-haspopup="dialog">Field guide <span id="guide-count"></span></button>
-      <ul id="key" aria-label="Tissue colours"></ul>
+      <ul class="key" aria-label="What the colours of a body mean"></ul>
     </div>
     <aside id="creature" hidden><canvas id="likeness" role="img"></canvas><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
   </div>
   <aside id="settings-right" class="settings" aria-labelledby="settings-right-title" hidden></aside>
 </div>
 <main id="dock">
+  <ul class="key small" aria-label="What the colours of a body mean"></ul>
   <section id="panel-left" class="panel" aria-label="Left habitat"></section>
   <section id="trend">
+    <div id="welcome" hidden>
+      <h2>Two habitats, one ancestor</h2>
+      <p>Every creature here starts as the same single cell. Let time pass, and the water decides which bodies survive. Nobody designs them, and no two runs end the same way.</p>
+      <div><button data-begin="live" class="main">Watch it live</button><button data-begin="fast">Skip ahead in fast-forward</button></div>
+      <p>Then click a creature to read about it, drop in food, or change the water under Settings.</p>
+    </div>
     <header>
       <label id="which">How bodies changed <select id="trait"></select></label>
       <h2 id="story-title" hidden>What happened</h2>
@@ -76,12 +83,12 @@
   <div id="discoveries"></div>
   <div id="fossils" hidden>
     <p id="no-fossils">No fossils yet. Every species that lasts 15 minutes leaves one, and can be brought back later.</p>
-    <ol id="fossil-list" aria-label="Species of the past"></ol>
+    <ol id="fossil-list" aria-label="Species on record"></ol>
     <section id="fossil" aria-labelledby="fossil-name">
       <canvas id="fossil-likeness" role="img"></canvas>
       <h3 id="fossil-name"></h3>
       <dl id="fossil-facts"></dl>
-      <div class="revive"><span>Bring back ten</span><button data-side="0">In the left habitat</button><button data-side="1">In the right habitat</button></div>
+      <div class="revive"><span id="revive-what">Bring back ten</span><button data-side="0">In the left habitat</button><button data-side="1">In the right habitat</button></div>
       <button id="fossil-forget">Remove from the record</button>
     </section>
   </div>

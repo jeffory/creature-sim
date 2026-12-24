@@ -4,7 +4,8 @@ import type { Creature } from '../sim/life.ts'
 import { type Living, livingOf } from './chronicle.ts'
 
 /** Colours for species, told apart from each other and from the water. */
-export const HUES = ['#d1495b', '#2478b5', '#e5a11a', '#4f8f2c', '#8a46b0', '#1a9c8c', '#e06a1b', '#c04f9c', '#5d4a3a', '#4b57c4']
+/** Neither the orange nor the blue that stand for the two habitats. */
+export const HUES = ['#d1495b', '#1a9c8c', '#c9b21a', '#4f8f2c', '#8a46b0', '#8d9aa0', '#5d4a3a', '#d977b8', '#3b2a66', '#9fc24a']
 /** The share of the population that each side of a split must hold, and the fewest creatures. */
 const SHARE = 0.1, FEWEST = 5
 /** Seconds that both sides must have held it. */
@@ -18,7 +19,7 @@ const MOST = 30
 
 /** A species as the page shows it. `from` is the species it split from, or 0. */
 export interface Kind {
-  id: number; name: string; hue: number; from: number; at: number
+  id: number; /** The same wherever it is sent. */ uid: string; name: string; hue: number; from: number; at: number
   /** When its last member died, or was sent away. */
   gone?: number; left?: boolean
   alive: number; living: Living; cells: number
@@ -123,7 +124,7 @@ export class Families {
   /** The species of a creature, if it has been seen. */
   kindOf(id: number): Kind | undefined { return this.species.get(this.nodes.get(id)?.species ?? 0) }
   /** Every species remembered, with how many of each are alive now. */
-  list(h: Habitat): Kind[] { this.count(h); return [...this.species.values()].map(({ uid: _, faint: __, specimen: ___, most: ____, ...k }) => k) }
+  list(h: Habitat): Kind[] { this.count(h); return [...this.species.values()].map(({ faint: _, specimen: __, most: ___, ...k }) => k) }
 
   pass(id: number): Pass | undefined {
     const s = this.species.get(this.nodes.get(id)?.species ?? 0)

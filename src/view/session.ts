@@ -277,7 +277,8 @@ export class Session {
       this.finds.look(this.habitat, this.families.list(this.habitat))
     }
     const h = this.habitat, last = this.history.at(-1), toll = this.tolls.at(-1)
-    if (!toll || h.time - toll.time >= SAMPLE_SECONDS) {
+    // Once everyone has died the count stands, or it would soon say nothing of why.
+    if (h.creatures.length && (!toll || h.time - toll.time >= SAMPLE_SECONDS)) {
       this.tolls.push({ time: h.time, deaths: { ...h.deaths } })
       while (this.tolls.length > 1 && this.tolls[1].time < h.time - RECENT_SECONDS) this.tolls.shift()
     }

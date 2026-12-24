@@ -13,8 +13,9 @@ const TOLD = 5
 export function outcome({ away, population }: Pick<Gone, 'away' | 'population'>): string {
   if (!away) return ''
   const played = away.total - away.left, change = `${away.before} alive then, ${population} now.`
+  if (!away.done) return `You stopped it after ${clock(played)} of ${clock(away.total)}. ${change}`
   if (away.done === 'spared') return `Stopped after ${clock(played)}, just before everyone died. ${change}`
-  return `${clock(played)} went by. ${change}`
+  return `All ${clock(played)} went by. ${change}`
 }
 
 /** The window that offers to play out time away, shows it passing, and tells what happened. */
@@ -53,7 +54,7 @@ export class Homecoming {
     if (this.stage === 'playing' && gone.every(g => g.away?.done)) { this.stage = 'told'; this.dress(); get('away-close').focus() }
     const longest = Math.max(...gone.map(g => g.seconds))
     get('away-about').textContent = this.stage === 'asking'
-      ? `${clock(longest)} ${gone.length > 1 ? 'could have passed in your habitats' : `could have passed in ${gone[0].name}`}. Play it out now? It can take a while, but you can stop whenever you like, and it stops by itself before everyone dies out.`
+      ? `${clock(longest)} ${gone.length > 1 ? 'could have passed in your habitats' : `could have passed in ${gone[0].name}`}. Play it out now? An hour takes a few minutes. You can stop whenever you like, and it stops by itself before everyone dies out.`
       : this.stage === 'playing' ? 'You can stop at any moment and keep what has happened so far.' : 'The whole story is under Story.'
     get('away-each').hidden = this.stage === 'asking'
     if (this.stage === 'asking') return

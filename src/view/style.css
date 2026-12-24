@@ -17,13 +17,13 @@ button, select, input { font: inherit; color: inherit; }
 #scene { position: absolute; inset: 0 auto auto 0; z-index: -1; display: block; width: 100%; height: 100%; touch-action: none; }
 #bar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 8px; white-space: nowrap; }
 #time, #tools { display: flex; gap: 4px;  padding: 5px; background: var(--surface); border-radius: 12px; }
-#hand { position: absolute; left: 50%; bottom: 70px; translate: -50% 0; margin: 0; padding: 6px 14px; width: max-content; max-width: min(94%, 460px);
-  text-align: center; font-size: 14px; background: var(--surface); border-radius: 12px; pointer-events: none; }
-#hand p { margin: 0; } #meals { pointer-events: auto; } #hand #meal-does { color: var(--soft); margin-block: 2px 4px; }
+/* In the corner, clear of the tanks that are being aimed at. */
+#hand { position: absolute; left: 14px; bottom: 14px; margin: 0; padding: 10px 14px; width: 216px; font-size: 14px; background: var(--surface); border-radius: 12px; pointer-events: none; }
+#hand p { margin: 0; } #meals { pointer-events: auto; } #meal { display: block; width: 100%; margin-top: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; cursor: pointer; } #hand #meal-does { color: var(--soft); margin-block: 2px 4px; }
 #time button, #tools button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
 #time button:hover, #tools button:hover { background: var(--table); }
 #time button[aria-pressed="true"], #tools button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-.tag { position: absolute; translate: -50% -100%; text-align: center; line-height: 1.25; pointer-events: none; white-space: nowrap; }
+.tag { position: absolute; translate: -50% -100%; padding: 3px 12px 4px; border-radius: 10px; background: rgb(223 233 234 / 0.8); text-align: center; line-height: 1.25; pointer-events: none; white-space: nowrap; }
 .tag b { display: block; font-weight: 600; font-size: 17px; }
 .tag span { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
 /* The names of the species living there, while colours stand for species. */
@@ -36,14 +36,15 @@ button, select, input { font: inherit; color: inherit; }
 #looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 #open-guide { border: 0; background: var(--surface); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
 #open-guide:hover { background: #fff; } #open-guide span { color: var(--soft); margin-left: 4px; font-variant-numeric: tabular-nums; }
-#key { margin: 0; width: max-content; padding: 6px 12px 6px 10px; background: rgb(247 250 250 / 0.82); border-radius: 10px; list-style: none; color: var(--soft); font-size: 14px; }
-#key i, .bar i { display: inline-block; }
-#key i { width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
+.key { margin: 0; width: max-content; padding: 6px 12px 6px 10px; background: rgb(247 250 250 / 0.94); border-radius: 10px; list-style: none; color: var(--soft); font-size: 14px; }
+.key.small { display: none; }
+.key i, .bar i { display: inline-block; }
+.key i { box-shadow: 0 0 0 1px rgb(23 48 47 / 0.28); width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
 
 #creature { position: absolute; right: 18px; top: 14px; width: 290px; max-height: calc(100% - 28px); overflow: auto; padding: 14px 16px; background: var(--surface); border-radius: 12px; font-size: 14px; }
 /* Below the switch for looks, which must stay in reach. */
 #creature.aside { right: auto; left: 18px; top: 58px; max-height: calc(100% - 72px); }
-#view:has(#creature.aside:not([hidden])) #key { visibility: hidden; }
+#view:has(#creature.aside:not([hidden])) .key { visibility: hidden; }
 /* The portrait, name and buttons stay put while the facts scroll. */
 #creature:not([hidden]) { display: flex; flex-direction: column; }
 #creature > * { flex: none; }
@@ -56,11 +57,12 @@ button, select, input { font: inherit; color: inherit; }
 #creature .hand button:disabled { opacity: 0.45; cursor: default; }
 #creature .hand button, #creature .send button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
 #creature .hand button:not(:disabled):hover, #creature .send button:hover { background: var(--table); }
-#creature .close { position: absolute; top: 20px; right: 22px; border: 0; border-radius: 7px; background: var(--surface); padding: 4px 9px; cursor: pointer; color: var(--soft); }
+#creature .close { position: absolute; top: 20px; right: 22px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); padding: 4px 9px; cursor: pointer; color: var(--soft); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; }
 dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
-#dock { display: grid; grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 32px; padding: 16px 28px 20px; background: var(--surface); }
+/* Always as high, so that nothing above it moves when a report grows. */
+#dock { display: grid; height: 348px; grid-template-rows: minmax(0, 1fr); grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 32px; padding: 16px 28px 16px; background: var(--surface); }
 .settings { width: 290px; padding: 0 18px 20px; overflow-y: auto; scrollbar-width: thin; background: var(--surface); font-size: 14px; }
 .settings header { position: sticky; top: 0; padding: 14px 0 6px; background: var(--surface); display: flex; justify-content: space-between; align-items: center; }
 .settings h2 { margin: 0; font-size: 17px; }
@@ -86,7 +88,8 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
 .panel header { display: flex; gap: 8px; margin-bottom: 6px; }
 .panel select { flex: 1; min-width: 0; font-weight: 600; }
 .panel p button { margin-left: 8px; color: var(--ink); }
-.causes { height: 154px; overflow-y: auto; }
+.panel { display: flex; flex-direction: column; min-height: 0; } .panel > div { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.causes { flex: 1; min-height: 66px; overflow-y: auto; scrollbar-width: thin; }
 .panel p { margin: 0 0 4px; color: var(--soft); }
 .panel strong { color: var(--ink); font-size: 24px; font-weight: 600; margin-right: 4px; }
 .panel h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
@@ -96,7 +99,11 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
 #panel-left { --hue: var(--left); } #panel-right { --hue: var(--right); }
 
 /* What it shows fills whatever height the habitats beside it need. */
-#trend { container-type: inline-size; display: flex; flex-direction: column; } #plot, #story, #species { flex: 1 1 165px; min-height: 165px; }
+#trend { container-type: inline-size; min-height: 0; display: flex; flex-direction: column; } #plot, #story, #species { flex: 1 1 165px; min-height: 0; }
+#trend:has(#welcome:not([hidden])) > :not(#welcome) { display: none; }
+#welcome { margin: auto; max-width: 60ch; text-align: center; } #welcome h2 { margin: 0 0 6px; font-size: 22px; } #welcome p { margin: 0; color: var(--soft); text-wrap: balance; }
+#welcome div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0; } #welcome button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 18px; cursor: pointer; } #welcome button:hover { background: var(--table); }
+#welcome button.main { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 #trend header { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; }
 #views { display: flex; gap: 2px; }
 #views button { border: 0; background: none; border-radius: 8px; padding: 3px 11px; cursor: pointer; }
@@ -152,8 +159,8 @@ dialog button:hover { background: var(--table); } dialog button.main { backgroun
 #discoveries { overflow-y: auto; scrollbar-width: thin; }
 #discoveries section + section { margin-top: 18px; }
 #discoveries ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 24px; }
-#discoveries li { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; align-content: start; }
-#discoveries i { width: 14px; height: 14px; margin-top: 4px; border-radius: 3px; border: 1.5px dashed var(--soft); } #discoveries .seen i { border-style: none; box-shadow: 0 0 0 1px rgb(23 48 47 / 0.15); }
+#discoveries li { display: grid; grid-template-columns: 62px 1fr; column-gap: 12px; align-content: start; }
+#discoveries svg { grid-row: 1 / 3; width: 62px; height: 48px; padding: 5px; border-radius: 8px; border: 1px dashed var(--line); } #discoveries .seen svg { border-style: solid; background: #e9f1f2; }
 #discoveries b { font-weight: 400; color: var(--soft); } #discoveries .seen b { font-weight: 600; color: var(--ink); }
 #discoveries span { grid-column: 2; font-size: 14px; line-height: 1.35; color: var(--soft); }
 #fossils:not([hidden]) { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; min-height: 0; }
@@ -175,16 +182,19 @@ dialog button:hover { background: var(--table); } dialog button.main { backgroun
 @media (max-width: 1000px) { #dock { grid-template-columns: 230px minmax(0, 1fr) 230px; gap: 24px; padding-inline: 20px; } }
 /* Narrow windows, and phones held sideways. */
 @media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+  #dock { height: auto; grid-template-rows: none; } #plot, #story, #species { flex: none; height: 200px; } .causes { overflow: visible; }
+  .key.small { display: flex; flex-wrap: wrap; gap: 2px 14px; grid-column: 1 / -1; width: auto; padding: 0; } .key.small i { margin-right: 5px; }
+  #hand { left: 50%; bottom: 66px; translate: -50% 0; width: max-content; max-width: 94%; text-align: center; } #meal { display: inline-block; width: auto; margin: 0 0 0 4px; }
   body { height: auto; grid-template-rows: auto auto; }
-  #stage { display: flex; flex-direction: column; } #view { height: 62dvh; order: -1; }
+  #stage { display: flex; flex-direction: column; } #view { height: 72dvh; order: -1; }
   .settings { width: auto; max-height: 36dvh; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .settings p { min-height: 0; }
-  dialog { padding: 16px; } #guide header { flex-wrap: wrap; gap: 10px; }
+  dialog { padding: 16px; } #guide header { flex-wrap: wrap; gap: 10px; } #guide header .switch { order: 1; flex-basis: 100%; }
   #fossils:not([hidden]) { grid-template-columns: 1fr; grid-template-rows: minmax(90px, 30%) minmax(0, 1fr); gap: 14px; } #fossil-likeness { height: 170px; }
   #dock { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px 16px; }
-  #trend { grid-column: 1 / -1; order: -1; }
-  #key { display: none; }
-  #species { flex-basis: 220px; } #trend label { min-width: 0; } #trend select { margin-left: 0; max-width: 100%; }
+  #trend { grid-column: 1 / -1; order: 1; } #trend:has(#welcome:not([hidden])) { order: -1; }
+  #legend .key { display: none; }
+  #species { height: 220px; } #trend label { min-width: 0; } #trend select { margin-left: 0; max-width: 100%; }
   #time button, #tools button { padding: 7px 8px; }
   .bar { grid-template-columns: 74px 1fr 34px; }
 }
@@ -199,12 +209,15 @@ dialog button:hover { background: var(--table); } dialog button.main { backgroun
 }
 /* Held upright, the card is a sheet below the water, so that the creature it describes stays in view. */
 @media (max-width: 860px) and (orientation: portrait) {
+  #legend { display: flex; gap: 6px; } #open-guide { margin: 0 0 8px; } #guide-count { display: none; }
   #creature, #creature.aside { position: fixed; inset: auto 0 0; width: auto; max-height: 38dvh; border-radius: 0; border-top: 1px solid var(--line); }
   #view:has(#creature:not([hidden])) { z-index: 1; }
-  body:has(#creature:not([hidden])) { padding-bottom: 38dvh; }
+  body:has(#creature:not([hidden]), .settings:not([hidden])) { padding-bottom: 46dvh; }
+  /* So are the settings, so that their effect shows. */
+  .settings { position: fixed; inset: auto 0 0; z-index: 2; max-height: 46dvh; border-bottom: 0; }
 }
 @media (max-width: 960px) and (max-height: 500px) {
-  #view { height: 80dvh; } .settings { max-height: 80dvh; }
+  #view { height: 88dvh; } .settings { max-height: 80dvh; }
   #creature { width: 310px; right: 8px; top: 8px; max-height: calc(100% - 16px); }
   #creature.aside { left: 8px; top: 8px; max-height: calc(100% - 16px); }
 }
@@ -232,3 +245,8 @@ dialog button:hover { background: var(--table); } dialog button.main { backgroun
   .tag { white-space: normal; width: 44vw; }
   .bar { grid-template-columns: 72px 1fr 34px; gap: 5px; } #bar { gap: 5px; }
 }
+
+/* A finger leaves no pointer behind, so nothing stays lit once it lifts. */
+@media (hover: none) { #views button:not([aria-pressed="true"]):hover, #looks button:not([aria-pressed="true"]):hover, #time button:not([aria-pressed="true"]):hover, #tools button:not([aria-pressed="true"]):hover { background: none; } .panel button:hover, .settings button:hover, #creature .hand button:not(:disabled):hover, #creature .send button:hover { background: var(--surface); } }
+/* Lists that go on below fade out rather than stop in the middle of a line. */
+#creature dl, #discoveries, #fossil, #story ol { mask-image: linear-gradient(#000 calc(100% - 20px), transparent); padding-bottom: 20px; }

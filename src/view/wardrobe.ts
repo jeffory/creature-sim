@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Vec3 } from '../sim/growth.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { PartMesh } from './looks.ts'
 import type { Frame } from './session.ts'
@@ -44,8 +45,8 @@ export class Wardrobe {
   private strip(d: Dressed): void { for (const m of d.meshes) { m.geometry.dispose(); this.group.remove(m) } d.meshes = [] }
   private drop(id: number): void { const d = this.all.get(id); if (d) { this.strip(d); this.all.delete(id) } }
 
-  /** Moves everyone to where they are in a frame. Returns who has nothing to wear yet, and whether anyone is unheard of. `lifts` is how much higher some are drawn. */
-  pose(bodies: Float32Array, lifts: Map<number, number> = new Map()): { bare: Set<number>; unknown: boolean } {
+  /** Moves everyone to where they are in a frame. Returns who has nothing to wear yet, and whether anyone is unheard of. `shifts` is how far from there some are drawn. */
+  pose(bodies: Float32Array, shifts: Map<number, Vec3> = new Map()): { bare: Set<number>; unknown: boolean } {
     const here = new Set<number>(), bare = new Set<number>(), core = new THREE.Vector3()
     let unknown = false
     for (let o = 0; o < bodies.length;) {
@@ -53,13 +54,14 @@ export class Wardrobe {
       here.add(id)
       core.fromArray(bodies, o + 3)
       if (d) d.wanted = bodies[o + 1]; else unknown = true
+      const by = shifts.get(id), shift = by && new THREE.Vector3(...by)
       if (!d || d.bare) bare.add(id)
       else d.meshes.forEach((m, i) => {
         // Between losing a part and getting a new shape, the lost one is hidden.
         m.visible = i < parts
         if (!m.visible) return
         m.position.fromArray(bodies, o + 3 + 7 * i).sub(core).multiplyScalar(this.size).add(core)
-        m.position.y += lifts.get(id) ?? 0
+        if (shift) m.position.add(shift)
         m.quaternion.fromArray(bodies, o + 6 + 7 * i)
       })
       o += 3 + 7 * parts

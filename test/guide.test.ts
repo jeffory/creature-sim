@@ -6,6 +6,7 @@ import { initPhysics } from '../src/sim/swim.ts'
 import { DISCOVERIES, Finds } from '../src/view/discoveries.ts'
 import type { SavedFamilies } from '../src/view/families.ts'
 import { Guide, MOST_FOSSILS } from '../src/view/guide.ts'
+import { PICTURED } from '../src/view/icons.ts'
 import { outcome } from '../src/view/homecoming.ts'
 import { keep, timeAway } from '../src/view/keeping.ts'
 import { paramsOf, SCENARIOS } from '../src/view/scenarios.ts'
@@ -80,7 +81,7 @@ test('time away is played out in full and then waits, paused', () => {
   expect(f.away).toMatchObject({ left: 0, total: 200, from: 0, before: 20, done: 'played' })
   expect(f.time).toBe(200)
   expect(f.mode).toBe('paused')
-  expect(outcome(f)).toBe(`3 min went by. 20 alive then, ${f.population} now.`)
+  expect(outcome(f)).toBe(`All 3 min went by. 20 alive then, ${f.population} now.`)
 })
 
 test('time away stops before an extinction, with somebody left alive', () => {
@@ -114,3 +115,5 @@ test('time away counts only if time was passing, is long enough, and never excee
   const { at: _, ...old } = keep(t, saved, true)
   expect(timeAway(old, now + 1e9)).toBe(0)
 })
+
+test('every discovery has a picture', () => { expect([...PICTURED].sort()).toEqual(DISCOVERIES.map(d => d.id).sort()) })
