@@ -86,7 +86,7 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 ## Open risks
 
 - **Bodies stay tiny: solved in living water, not in plain water.** With cold blood, light, tough plants and biting, bodies reach about 12 cells (see [Living water](#living-water-passed)). In plain water they still settle at 2 to 4 cells.
-- **Populations split into kinds only when something keeps them apart.** In open water different ways of living coexist but lineages stay mixed. A glass wall between warm and cold water splits them reliably (see [Glass wall](#glass-wall)).
+- **Populations split into kinds dependably only when something keeps them apart.** In open water a third to two thirds of runs hold two old branches of family that live differently (see [Splitting without a wall](#splitting-without-a-wall)). A glass wall between warm and cold water splits them far more often (see [Glass wall](#glass-wall)).
 - **Muscle rarely evolves.** Muscle-driven swimming works and can be evolved when selected for directly, but flagella are an easier first step.
 - **Creatures pass through each other.** They did in the prototype. Live now has solid bodies; see "Solid bodies".
 
@@ -606,3 +606,19 @@ Swimming evolves without darters now, and little room is left above that. In the
 **Exploration**, seeds 2701-2708, eight runs each of 4,000 seconds at 9 pieces a second. Flagella made up 38% in plain water and 48% with half the food darting. Faster darters did not help: 50% with a top speed of 1.5, 46% with 2, which nothing tried here could catch. With four fifths of the food darting it was 52%.
 
 **Formal test of four fifths**, seeds 7821-7840, with the bar darters have always had. **Failed**, 11 of 20 (15 needed); none died out. The medians were 52% against 41%. No setting was changed. More darters push further the same way, but the ceiling on speed keeps the gain near the 10 points required, so passing would take faster bodies, not other darters.
+
+## Splitting without a wall
+
+It had been said here that lineages stay mixed in open water. Nobody had traced the families. Creatures do not mate, so a species can only be a branch of the family tree that lasts. `experiments/species.ts` follows every line of descent and finds the oldest split with at least a tenth of the living on either side. All of this is in fast-forward, with spores off, over 5,000 seconds.
+
+The bar, set before the formal runs: in 15 of 20, two such branches have been apart for at least half the run, and differ by at least 40 points in the share living on light or on prey.
+
+| Water, no wall | Seeds | Apart for half the run | And living differently |
+|---|---|---|---|
+| Food web | 8101-8120 | 14 of 20 | 7 of 20, **failed** |
+| Divided, warm to cold | 8301-8320 | 18 of 20 | 12 of 20, **failed** |
+| Divided, one temperature | 8301-8320 | 19 of 20 | 14 of 20, **failed** |
+
+So a split is common, though not dependable. Typically one branch lives on light near the surface, and another on prey or drifting food further down. Old branches alone mean little: in Warm, where there is only one way to live, 8 of 20 were as old (seeds 8101-8120).
+
+**What helps.** In exploration (seeds 8201-8210) a gradient from warm to cold gave 7 of 10, and water twice as deep 3 of 10. The formal test showed that the gradient was not the reason, since the same water at one temperature did no worse. That water is cooler than Food web and has more food, and which of these matters was not tested. No setting was changed.

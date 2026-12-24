@@ -78,7 +78,7 @@ Creatures also do better in the kind of water they evolved in: they beat outside
 ## Still weak
 
 - Muscle is rare without sand. Tails are rare in River, where I had hoped currents would favour them, and River varies widely from run to run.
-- Without a wall, populations rarely split into separate species.
+- Without a wall, populations do split into separate branches that live differently, but only in 7 to 14 of 20 runs. The bar was 15.
 - Fast-forward matches live well in settled populations, finding 0.95 to 1.04 times as much food. It is too generous in two artificial cases: crowds of identical creatures, by up to 43%, and grazers drawn fairly strongly to light, by 69%.
 - Fast-forward starves about 18% fewer creatures than live, and in Tidal pools hunters gain about a third too much. Births now match, at 0.94 to 1.09 of live.
 
