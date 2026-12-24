@@ -26,6 +26,9 @@ button, select, input { font: inherit; color: inherit; }
 .tag { position: absolute; translate: -50% -100%; text-align: center; line-height: 1.25; pointer-events: none; white-space: nowrap; }
 .tag b { display: block; font-weight: 600; font-size: 17px; }
 .tag span { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+/* The names of the species living there, while colours stand for species. */
+.tag p { margin: 1px 0 0; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; }
+.tag small { font-size: inherit; } .tag i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 #legend { position: absolute; left: 14px; top: 12px; }
 #looks { display: flex; gap: 2px; padding: 3px; margin-bottom: 8px; background: var(--surface); border-radius: 10px; font-size: 14px; }
 #looks button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; cursor: pointer; }
@@ -90,17 +93,39 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
 .bar b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
 #panel-left { --hue: var(--left); } #panel-right { --hue: var(--right); }
 
-#trend header { display: flex; justify-content: space-between; align-items: center; }
+#trend { container-type: inline-size; }
+#trend header { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; }
 #views { display: flex; gap: 2px; }
 #views button { border: 0; background: none; border-radius: 8px; padding: 3px 11px; cursor: pointer; }
 #views button:hover { background: var(--table); }
 #views button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-#story-title { margin: 0; font-size: 15px; font-weight: 400; }
+#story-title, #species-title { margin: 0; font-size: 15px; font-weight: 400; }
 #story { height: 165px; margin-top: 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 #story ol { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; font-size: 14px; }
 #story li { display: grid; grid-template-columns: 78px 1fr; gap: 10px; padding: 3px 0; }
 #story time { color: var(--soft); font-variant-numeric: tabular-nums; }
 #story .none { display: block; color: var(--soft); }
+#species { height: 165px; margin-top: 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+#species ol { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; font-size: 14px; }
+/* Each row is 26px high, which the lines between rows rely on. */
+#species button { display: grid; grid-template-columns: 62px minmax(30px, 1fr) 26px 136px; gap: 8px; align-items: center; width: 100%; height: 26px; min-height: 26px; padding: 0 6px 0 4px;
+  border: 0; border-radius: 6px; background: none; text-align: left; white-space: nowrap; }
+#species button:not(:disabled) { cursor: pointer; } #species button:not(:disabled):hover { background: var(--table); }
+#species button:focus-visible { outline-offset: -3px; }
+#species button:disabled, #species .how { color: var(--soft); }
+#species .rest { padding: 3px 4px; color: var(--soft); }
+#species b { font-weight: 600; } #species button:disabled b { font-weight: 400; }
+#species em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+#species .how { overflow: hidden; text-overflow: ellipsis; }
+#species .life { position: relative; height: 100%; pointer-events: none; }
+#species .line { position: absolute; top: 11px; height: 4px; border-radius: 2px; background: var(--hue); }
+#species .link { position: absolute; bottom: 13px; width: 2px; background: var(--hue); }
+#species button:disabled .line { opacity: 0.55; }
+/* Too narrow for two trees side by side. */
+@container (max-width: 660px) {
+  #species { display: block; overflow-y: auto; scrollbar-width: thin; } #species ol { overflow: visible; }
+  #species ol + ol { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+}
 #trend select { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 9px; margin-left: 6px; cursor: pointer; }
 #plot { position: relative; height: 165px; margin-top: 6px; overflow: auto; }
 #plot svg { display: block; width: 100%; height: 100%; }
@@ -112,6 +137,7 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
 #tip { position: absolute; top: 4px; padding: 5px 10px; background: var(--ink); color: var(--surface); border-radius: 8px; font-size: 13px; pointer-events: none; white-space: nowrap; }
 #tip span { display: block; } #tip p { margin: 3px 0 0; max-width: 250px; white-space: normal; line-height: 1.3; } #tip i { display: inline-block; width: 12px; height: 3px; margin-right: 7px; vertical-align: 3px; }
 
+@media (max-width: 1000px) { #dock { grid-template-columns: 230px minmax(0, 1fr) 230px; gap: 24px; padding-inline: 20px; } }
 /* Narrow windows, and phones held sideways. */
 @media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   body { height: auto; grid-template-rows: auto auto; }
@@ -121,7 +147,7 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
   #dock { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px 16px; }
   #trend { grid-column: 1 / -1; order: -1; }
   #key { display: none; }
-  #trend header { gap: 8px; } #trend label { min-width: 0; } #trend select { margin-left: 0; max-width: 100%; }
+  #species { height: 220px; } #trend label { min-width: 0; } #trend select { margin-left: 0; max-width: 100%; }
   #time button, #tools button { padding: 7px 8px; }
   .bar { grid-template-columns: 74px 1fr 34px; }
 }
@@ -151,6 +177,8 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
   #creature h2 { font-size: 16px; line-height: 1.25; margin-bottom: 4px; }
   #creature .hand { flex-wrap: nowrap; } #creature .hand span { line-height: 1.25; } #creature dl { margin-top: 8px; }
 }
+/* The names of species leave no room beside the switch for the time as well. */
+@media (min-width: 521px) and (max-width: 960px) { .tag:has(p:not([hidden])) span { display: none; } }
 @media (max-width: 340px) { #bar { font-size: 14px; } }
 .finger { display: none; }
 @media (hover: none) { .finger { display: inline; } .mouse { display: none; } }

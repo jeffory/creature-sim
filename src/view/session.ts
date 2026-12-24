@@ -17,6 +17,7 @@ import { SPELL, type Upheaval } from '../sim/upheaval.ts'
 import { pack, packCreature, type SavedCreature, type SavedHabitat, unpack } from '../sim/save.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
 import { Chronicle, type Entry, livings } from './chronicle.ts'
+import { Families, type Kind, type Pass, type SavedFamilies } from './families.ts'
 import { CONTROLS, read } from './settings.ts'
 import { leafShare, variety } from './variety.ts'
 
@@ -35,6 +36,7 @@ const MOST_HISTORY = 400
 export interface HistoryPoint extends Traits { time: number; leaf: number; variety: number }
 export interface Details {
   id: number; generation: number; parent: number; children: number; genome: Genome
+  species?: { name: string; hue: number }
   age: number; energy: number; store: number; temp: number
   cells: number; adultCells: number; tissues: Partial<Record<Tissue, number>>
   instincts: Genome['instincts']; pos: [number, number, number]
@@ -52,6 +54,8 @@ export interface Frame {
   /** Share of creatures descended from introductions. */
   newcomers: number
   time: number; mode: Mode; population: number; generation: number
+  /** Every species this habitat has had, and the colour of its species for each cell. */
+  kinds: Kind[]; hues: Uint8Array
   cells: Float32Array; owners: Int32Array; food: Float32Array
   /** For each creature: its id, cells and rigid parts, then the position and rotation of each part. Empty in fast-forward. */
   bodies: Float32Array
@@ -74,7 +78,9 @@ export interface Frame {
 const STILL = { x: 0, y: 0, z: 0, w: 1 }
 
 /** A session as plain data. */
-export interface SavedSession { habitat: SavedHabitat; seed: number; history: HistoryPoint[]; historyGap: number; tolls: Session['tolls']; story: object }
+export interface SavedSession { habitat: SavedHabitat; seed: number; history: HistoryPoint[]; historyGap: number; tolls: Session['tolls']; story: object; species?: SavedFamilies }
+/** A creature on its way to another habitat, with the name of its species. */
+export type Traveller = SavedCreature & { species?: Pass }
 
 /** One habitat being watched: moves its time on and describes it for drawing. */
 export class Session {
@@ -88,6 +94,7 @@ export class Session {
   /** Creatures already described to the page. */
   private met = new Set<number>()
   private chronicle = new Chronicle()
+  private families: Families
   private looked = -Infinity
   private history: HistoryPoint[] = []
   private historyGap = SAMPLE_SECONDS
@@ -100,17 +107,20 @@ export class Session {
     this.mostHistory = mostHistory
     this.seed = seed
     this.habitat = new Habitat(params, seed)
+    this.families = new Families(`${seed} ${JSON.stringify({ ...params, weed: 0 })}`)
     this.sample()
   }
 
   save(): SavedSession {
     this.live?.settle()
-    return { habitat: pack(this.habitat), ...structuredClone({ seed: this.seed, history: this.history, historyGap: this.historyGap, tolls: this.tolls }), story: this.chronicle.save() }
+    return { habitat: pack(this.habitat), ...structuredClone({ seed: this.seed, history: this.history, historyGap: this.historyGap, tolls: this.tolls }), story: this.chronicle.save(), species: this.families.save(this.habitat) }
   }
 
   /** Takes up a saved session, paused. Throws if it is not one. */
   static resume(saved: SavedSession): Session {
     const habitat = unpack(saved.habitat), s = new Session({ ...habitat.params, founders: 0 }, saved.seed), { history, historyGap, tolls } = structuredClone(saved)
+    // Saves from before species were followed have none; their tree begins now.
+    if (saved.species) s.families = Families.resume(saved.species, habitat); else { s.families.observe(habitat); s.families.look(habitat) }
     return Object.assign(s, { habitat, history, historyGap, tolls, chronicle: Chronicle.resume(saved.story), looked: habitat.time })
   }
 
@@ -123,6 +133,11 @@ export class Session {
   }
 
   select(id: number): void { this.watched = id }
+  /** Picks out the oldest of a species. */
+  selectKind(kind: number): void {
+    const its = this.habitat.creatures.filter(c => !this.habitat.doomed.has(c.id) && this.families.kindOf(c.id)?.id === kind)
+    this.watched = its.reduce<Creature | null>((a, c) => (!a || c.age > a.age ? c : a), null)?.id ?? 0
+  }
 
   /** Changes settings while time runs. Weed is planted afresh when its share of the floor is given. */
   change(params: Partial<HabitatParams>, weedShare?: number): void {
@@ -158,7 +173,7 @@ export class Session {
   }
 
   /** Takes a creature out to be introduced elsewhere, perhaps with its nearest relatives. */
-  send(id: number, relatives: boolean): SavedCreature[] {
+  send(id: number, relatives: boolean): Traveller[] {
     this.live?.settle()
     const here = this.habitat.creatures.filter(c => !this.habitat.doomed.has(c.id)), first = here.find(c => c.id === id)
     if (!first) return []
@@ -166,13 +181,15 @@ export class Session {
     const going = [first, ...kin.slice(0, PARTY - 1).map(k => k.c)]
     for (const c of going) this.habitat.doomed.add(c.id)
     this.chronicle.sent(this.habitat, going.length, here.filter(c => !going.includes(c)))
-    return going.map(packCreature)
+    this.families.left(this.habitat)
+    return going.map(c => ({ ...packCreature(c), species: this.families.pass(c.id) }))
   }
 
   /** Takes in creatures from elsewhere, and returns the number of the first. */
-  receive(creatures: readonly SavedCreature[]): number {
+  receive(creatures: readonly Traveller[]): number {
     const natives = this.habitat.creatures.filter(c => !this.habitat.doomed.has(c.id)).length, came = this.habitat.welcome(creatures)
     if (this.live) this.live.admit(came); else this.habitat.creatures = [...this.habitat.creatures, ...came]
+    this.families.admit(this.habitat, came, creatures.map(c => c.species))
     this.chronicle.arrived(this.habitat, came.length, natives)
     return came[0]?.id ?? 0
   }
@@ -192,7 +209,12 @@ export class Session {
   }
 
   private sample(): void {
-    if (this.habitat.time - this.looked >= WATCH_SECONDS) { this.looked = this.habitat.time; this.chronicle.watch(this.habitat) }
+    this.families.observe(this.habitat)
+    if (this.habitat.time - this.looked >= WATCH_SECONDS) { 
+      this.looked = this.habitat.time
+      this.chronicle.watch(this.habitat)
+      for (const news of this.families.look(this.habitat)) this.chronicle.tell(this.habitat, news)
+    }
     const h = this.habitat, last = this.history.at(-1), toll = this.tolls.at(-1)
     if (!toll || h.time - toll.time >= SAMPLE_SECONDS) {
       this.tolls.push({ time: h.time, deaths: { ...h.deaths } })
@@ -217,9 +239,10 @@ export class Session {
     // The struck vanish at once, even if time is paused and nothing has removed them yet.
     const views = all.filter(v => !h.doomed.has(v.creature.id))
     const total = views.reduce((n, v) => n + v.creature.form.cells, 0)
-    const cells = new Float32Array(total * CELL_STRIDE), owners = new Int32Array(total)
+    const cells = new Float32Array(total * CELL_STRIDE), owners = new Int32Array(total), hues = new Uint8Array(total)
     let n = 0
     for (const { creature: c, poses } of views) {
+      const hue = this.families.kindOf(c.id)?.hue ?? 0
       for (let i = 0; i < c.form.cells; i++, n++) {
         const cell = c.body.cells[i], pose = poses?.[cell.part], q = pose?.rot ?? STILL, p = pose?.pos ?? c.pos
         const { x, y, z } = cell, o = n * CELL_STRIDE
@@ -230,6 +253,7 @@ export class Session {
         cells[o + 3] = q.x; cells[o + 4] = q.y; cells[o + 5] = q.z; cells[o + 6] = q.w
         cells[o + 7] = TISSUE_ORDER.indexOf(cell.tissue)
         owners[n] = c.id
+        hues[n] = hue
       }
     }
     const bodies: number[] = [], fresh: Frame['fresh'] = []
@@ -248,7 +272,7 @@ export class Session {
     return {
       livings: livings(h), newcomers: views.filter(v => v.creature.line).length / Math.max(1, views.length), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
-      cells, owners, bodies: new Float32Array(bodies), fresh, food: new Float32Array(h.food.flat()),
+      kinds: this.families.list(h), hues, cells, owners, bodies: new Float32Array(bodies), fresh, food: new Float32Array(h.food.flat()),
       plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0 || h.plants.some(p => p.buried), buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       water: h.waterAt(h.surface / 2), plenty: h.plenty(),
       story: this.chronicle.entries, history: this.history, recentDeaths,
@@ -258,10 +282,10 @@ export class Session {
 
   private details(v?: { creature: Creature; poses: Pose[] | null }): Details | null {
     if (!v) return null
-    const c = v.creature, tissues: Details['tissues'] = {}
+    const c = v.creature, tissues: Details['tissues'] = {}, kind = this.families.kindOf(c.id)
     for (const cell of c.body.cells) tissues[cell.tissue] = (tissues[cell.tissue] ?? 0) + 1
     return {
-      id: c.id, generation: c.generation, parent: c.parent, children: c.children, genome: c.genome, age: c.age,
+      species: kind && { name: kind.name, hue: kind.hue }, id: c.id, generation: c.generation, parent: c.parent, children: c.children, genome: c.genome, age: c.age,
       energy: c.energy, store: c.form.store, temp: c.temp, cells: c.form.cells, adultCells: c.body.cells.length,
       tissues, instincts: c.genome.instincts, pos: v.poses?.[0].pos ?? c.pos,
       mood: c.mood, warmth: c.genome.warmth, hatch: c.genome.hatch, invest: c.genome.invest, gape: c.genome.gape,

@@ -13,7 +13,7 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 - Populations evolve; individual creatures do not.
 - We author tissues and their trade-offs. Adaptations are never scripted ([ADR 0002](adr/0002-never-script-adaptations.md)).
 - Reproduction is asexual: a creature with enough stored energy produces a mutated copy. Mating may later become an evolvable trait.
-- Species are detected from genome similarity and named. They enforce nothing.
+- Species are lasting branches of the family tree, found by descent and named (see [Species on the page](#species-on-the-page)). They enforce nothing.
 
 ## Bodies
 
@@ -622,3 +622,19 @@ The bar, set before the formal runs: in 15 of 20, two such branches have been ap
 So a split is common, though not dependable. Typically one branch lives on light near the surface, and another on prey or drifting food further down. Old branches alone mean little: in Warm, where there is only one way to live, 8 of 20 were as old (seeds 8101-8120).
 
 **What helps.** In exploration (seeds 8201-8210) a gradient from warm to cold gave 7 of 10, and water twice as deep 3 of 10. The formal test showed that the gradient was not the reason, since the same water at one temperature did no worse. That water is cooler than Food web and has more food, and which of these matters was not tested. No setting was changed.
+
+## Species on the page
+
+The page follows who descends from whom and names a branch once it and the rest of its species have each held a tenth of the population, and at least 5 creatures, for 15 minutes, and they differ: by 40 points in the share living on light or prey, by a doubling in size, or by 35 points in what their bodies are made of. The larger keeps the name. `src/view/families.ts` does this from outside; nothing in `src/sim` changed or knows of it, so habitats evolve as they did.
+
+**Exploration**, 5,000 seconds, seeds 8401-8405 in eight scenarios. Rich habitats mostly ended with 2 to 6 living species, but Warm named 2.4 per run, as one more cell on a body of two counted as another build. Bodies under 5 cells on average now count as alike in build. Lone creatures from spores also filled the story with returns and deaths, so a return is told only once 5 are alive.
+
+**Formal check**, 3,000 seconds, seeds 8501-8510 (`experiments/named.sh`), with the bar set before the run: 8 of 10 in each. **Passed.**
+
+| Habitat | Asked | Result |
+|---|---|---|
+| Warm | nothing named beyond the first species | 10 of 10 |
+| Food web | two species or more alive, each of at least 5 | 9 of 10 |
+| Divided | the same | 10 of 10 |
+
+This is a looser question than [Splitting without a wall](#splitting-without-a-wall) asks, so it does not overturn that failure: here a difference in build is enough, half the run is not required, and Divided keeps its wall. Following families takes about 3% of the time of fast-forward.

@@ -1,10 +1,9 @@
 import type { Upheaval } from '../sim/upheaval.ts'
 import type { Vec3 } from '../sim/growth.ts'
 import type { Touch } from '../sim/handling.ts'
-import type { SavedCreature } from '../sim/save.ts'
 import type { HabitatParams, Meal } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
-import { type Frame, type Mode, type SavedSession, Session } from './session.ts'
+import { type Frame, type Mode, type SavedSession, Session, type Traveller } from './session.ts'
 
 export type ToWorker =
   /** `run` comes back with every frame, so that late frames of an earlier start can be told apart. */
@@ -15,10 +14,12 @@ export type ToWorker =
   | { type: 'save' }
   /** Takes out a creature, perhaps with relatives, and hands them over; and lets them in at the other side. */
   | { type: 'send'; id: number; relatives: boolean }
-  | { type: 'receive'; creatures: SavedCreature[] }
+  | { type: 'receive'; creatures: Traveller[] }
   | { type: 'handle'; id: number; touch: Touch }
   | { type: 'mode'; mode: Mode }
   | { type: 'select'; id: number }
+  /** Picks out one of a species. */
+  | { type: 'find'; kind: number }
   | { type: 'change'; params: Partial<HabitatParams>; weed?: number }
   | { type: 'strike'; pos: Vec3 }
   | { type: 'feed'; pos: Vec3; meal: Meal }
@@ -31,7 +32,7 @@ const FRAME_MS = 33
 export type FromWorker =
   | { type: 'frame'; run: number; frame: Frame }
   | { type: 'saved'; run: number; saved: SavedSession }
-  | { type: 'sent'; run: number; creatures: SavedCreature[] }
+  | { type: 'sent'; run: number; creatures: Traveller[] }
   | { type: 'arrived'; run: number; id: number }
   | { type: 'resumed'; run: number; ok: boolean }
 let session: Session | null = null, run = 0
@@ -58,6 +59,7 @@ function handle(m: ToWorker): void {
     case 'handle': session?.handle(m.id, m.touch); break
     case 'mode': session?.setMode(m.mode); break
     case 'select': session?.select(m.id); break
+    case 'find': session?.selectKind(m.kind); break
     case 'change': session?.change(m.params, m.weed); break
     case 'describe': session?.describe(); break
     case 'upheave': session?.upheave(m.kind); break
@@ -79,7 +81,7 @@ function loop(): void {
   if (session) {
     session.tick(now - last)
     const f = session.frame()
-    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.bodies.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.buried.buffer, f.darters.buffer] })
+    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.hues.buffer, f.bodies.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.buried.buffer, f.darters.buffer] })
   }
   last = now
   setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - now)))
