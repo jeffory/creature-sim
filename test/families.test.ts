@@ -84,6 +84,10 @@ test('a species dies out, and returns from a spore as itself', () => {
   expect(pass(5)).toEqual([])
   for (let i = 0; i < 5; i++) birth(null, 'food', bs[4].genome)
   expect(pass(10)).toEqual([`${name} returned from a spore.`])
+  const { gaps, gone } = f.list(h).find(k => k.id === id)!
+  expect(gone).toBeUndefined()
+  expect(gaps!.length).toBe(2)
+  for (const [from, to] of gaps!) expect(to).toBeGreaterThan(from)
 })
 
 test('when everyone dies no species is told of, and life from a spore keeps its name', () => {

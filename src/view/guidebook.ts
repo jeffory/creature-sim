@@ -98,7 +98,7 @@ export class Guidebook {
     get('fossil-name').textContent = f.name
     get('fossil-facts').replaceChildren(...([
       ['Now', alive ? 'Still alive' : 'Died out'], [alive ? 'Lives in' : 'Lived in', placeOf(f.scenario)], [alive ? 'Has lasted' : 'Lasted', `${clock(f.until - f.from)}, from ${clock(f.from)}`], [alive ? 'Lives on' : 'Lived on', LIVES[f.living]],
-      ['Most alive at once', String(f.most)], ['Typical body', [...tissues].map(([t, n]) => `${n} ${t}`).join(', ')],
+      ['Most alive at once', String(f.most)], ['One of its bodies', [...tissues].map(([t, n]) => `${n} ${t}`).join(', ')],
     ] as const).flatMap(([k, v]) => [make('dt', { textContent: k }), make('dd', { textContent: v })]))
     for (const b of this.box.querySelectorAll<HTMLButtonElement>('[data-side]')) b.textContent = this.on.named(Number(b.dataset.side))
     get('revive-what').textContent = alive ? 'Add ten more' : 'Bring back ten'

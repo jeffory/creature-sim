@@ -9,6 +9,8 @@ import { type Living, livingOf } from './chronicle.ts'
 export const HUES = ['#d1495b', '#1a9c8c', '#c9b21a', '#4f8f2c', '#8a46b0', '#8d9aa0', '#5d4a3a', '#d977b8', '#3b2a66', '#9fc24a']
 /** The share of the population that each side of a split must hold, and the fewest creatures. */
 const SHARE = 0.1, FEWEST = 5
+/** The latest absences of a species that are remembered. */
+const MOST_GAPS = 20
 /** Seconds that both sides must have held it. */
 export const APART = 900
 /** How unlike two branches must be: in the share living on light or prey, in doublings of size, or in the share of the body that is of other tissues. */
@@ -23,6 +25,8 @@ export interface Kind {
   id: number; /** The same wherever it is sent. */ uid: string; name: string; hue: number; from: number; at: number
   /** When its last member died, or was sent away. */
   gone?: number; left?: boolean
+  /** Spells with nobody alive, from which it came back. */
+  gaps?: [number, number][]
   alive: number; living: Living; cells: number
 }
 /** What a creature sent elsewhere shows on arrival. */
@@ -101,7 +105,7 @@ export class Families {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)
       s.alive = members.length
       if (members.length) {
-        if (s.gone !== undefined) { delete s.gone; delete s.left; s.faint = true }
+        if (s.gone !== undefined) { s.gaps = [...s.gaps ?? [], [s.gone, h.time] as [number, number]].slice(-MOST_GAPS); delete s.gone; delete s.left; s.faint = true }
         if (s.faint && members.length >= FEWEST) { delete s.faint; news.push(`${s.name} returned from a spore.`) }
         const ways: Record<Living, number> = { light: 0, prey: 0, food: 0 }
         for (const c of members) if (c.eaten > 0) ways[livingOf(c)]++
@@ -136,6 +140,7 @@ export class Families {
     came.forEach((c, i) => {
       const pass = passes[i]
       const s = !pass ? this.add(0, h.time) : [...this.species.values()].find(s => s.uid === pass.uid) ?? this.add(0, h.time, pass)
+      if (s.gone !== undefined) s.gaps = [...s.gaps ?? [], [s.gone, h.time] as [number, number]].slice(-MOST_GAPS)
       delete s.gone; delete s.left; delete s.faint
       this.root ||= s.id
       this.nodes.set(c.id, { parent: 0, at: h.time, species: s.id })

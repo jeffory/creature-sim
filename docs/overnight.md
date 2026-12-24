@@ -46,6 +46,14 @@ Each bar was set before the run, on seeds not used before.
 | Do darters breed swimming? | **Failed** again, 12 of 20 |
 | Do species split without a wall? | **Failed** again, 13 and 6 of 20 |
 
+## The reviews of the page
+
+Three independent reviewers scored screenshots of every screen without knowing what the page was for: 5, then 6, then 6 out of 10. Their list of faults was fixed each time, but I stopped short of the 8 I was aiming for, because what is left is yours to decide:
+
+- **Crowds.** With 150 creatures in a tank, nobody can be told apart from the default distance. All three said so. Fewer or larger creatures, one tank at a time, or a camera that follows somebody would each help, and each changes what the page is.
+- **It looks like a dashboard.** Two fifths of the screen are figures. Hiding them until asked for would make it feel more like a game.
+- **Phones.** Creatures are still only a few pixels long. Showing one tank at a time would double them.
+
 ## Still weak
 
 - Fast-forward makes land busier and deadlier than Live does: 1.25 times as many ashore, and nearly twice as many drying out.

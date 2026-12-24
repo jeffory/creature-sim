@@ -71,6 +71,9 @@ export class Tree {
       name.textContent = k.name; count.textContent = k.alive ? String(k.alive) : ''; how.textContent = describe(k)
       line.style.left = link.style.left = across(k.at)
       line.style.width = `calc(${100 * Math.max(0, until - k.at) / end}% + 2px)`
+      // It breaks off wherever nobody was alive.
+      const lasted = Math.max(1, until - k.at), part = (t: number) => `${(100 * Math.min(1, Math.max(0, (t - k.at) / lasted))).toFixed(1)}%`
+      line.style.background = k.gaps?.length ? `linear-gradient(90deg, ${k.gaps.map(([a, b]) => `var(--hue) ${part(a)}, transparent ${part(a)} ${part(b)}, var(--hue) ${part(b)}`).join(', ')})` : ''
       link.style.height = `${up * ROW}px`
     })
     this.scale.innerHTML = kinds.length ? `<span></span><span class="ends"><span>0</span><span>${clock(end)}</span></span>` : ''
