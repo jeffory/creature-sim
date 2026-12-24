@@ -92,7 +92,7 @@ export class Families {
     for (const s of [...this.species.values()]) {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)
       const made = this.split(s, members, alive.length, h.time)
-      if (made) news.push(`${made.name} split off from ${s.name}.`)
+      if (made) news.push(`${made.name}, a branch of ${s.name}, is now a species of its own.`)
     }
     for (const s of this.species.values()) {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)
@@ -167,8 +167,9 @@ export class Families {
     let name = pass?.name ?? ''
     for (let i = 0; !name || names.has(name); i++) { const n = hash(`${this.key} ${id} ${at} ${i}`); name = HEAD[n % HEAD.length] + TAIL[Math.floor(n / HEAD.length) % TAIL.length] }
     // The colour fewest of the living have. The long dead do not hold on to theirs.
-    const used = HUES.map((_, i) => [...this.species.values()].filter(s => s.hue === i).reduce((n, s) => n + (s.gone === undefined ? 100 : 1), 0))
-    const s: Species = { id, uid: pass?.uid ?? hash(`${this.key} ${id} ${at}`).toString(36) + name, name, hue: used.indexOf(Math.min(...used)), from, at, alive: 0, living: 'food', cells: 1 }
+    // Each habitat begins with one of its own, since two habitats are seen side by side.
+    const first = hash(this.key) % HUES.length, used = HUES.map((_, i) => [...this.species.values()].filter(s => s.hue === i).reduce((n, s) => n + (s.gone === undefined ? 100 : 1), 0))
+    const s: Species = { id, uid: pass?.uid ?? hash(`${this.key} ${id} ${at}`).toString(36) + name, name, hue: used.map((n, i) => ({ n, i, after: (i - first + HUES.length) % HUES.length })).sort((a, b) => a.n - b.n || a.after - b.after)[0].i, from, at, alive: 0, living: 'food', cells: 1 }
     this.species.set(id, s)
     return s
   }

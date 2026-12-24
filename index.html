@@ -11,8 +11,8 @@
 <div id="stage">
   <aside id="settings-left" class="settings" aria-labelledby="settings-left-title" hidden></aside>
   <div id="view">
-    <div class="tag" id="tag-left"><b></b><span></span></div>
-    <div class="tag" id="tag-right"><b></b><span></span></div>
+    <div class="tag" id="tag-left"><b></b><span></span><p hidden></p></div>
+    <div class="tag" id="tag-right"><b></b><span></span><p hidden></p></div>
     <div id="bar">
       <div id="time" role="group" aria-label="Time">
         <button data-mode="paused" aria-pressed="true">Pause</button>
@@ -35,6 +35,7 @@
       <div id="looks" role="group" aria-label="Draw creatures as">
         <button data-looks="creatures" aria-pressed="true">Creatures</button>
         <button data-looks="cubes" aria-pressed="false" title="The exact cells each body is made of. Fast-forward always shows these.">Cubes</button>
+        <button data-looks="species" aria-pressed="false" title="The same cells, in the colour of each creature's species.">Species</button>
       </div>
       <ul id="key" aria-label="Tissue colours"></ul>
     </div>
@@ -48,14 +49,17 @@
     <header>
       <label id="which">How bodies changed <select id="trait"></select></label>
       <h2 id="story-title" hidden>What happened</h2>
+      <h2 id="species-title" hidden>Who split from whom</h2>
       <div id="views" role="group" aria-label="Show">
         <button data-view="chart" aria-pressed="true">Chart</button>
         <button data-view="table" aria-pressed="false">Table</button>
         <button data-view="story" aria-pressed="false">Story</button>
+        <button data-view="species" aria-pressed="false">Species</button>
       </div>
     </header>
     <div id="plot"></div>
     <div id="story" hidden></div>
+    <div id="species" hidden></div>
   </section>
   <section id="panel-right" class="panel" aria-label="Right habitat"></section>
 </main>
