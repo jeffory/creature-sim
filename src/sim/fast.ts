@@ -10,8 +10,8 @@ import { fits, inWeed, towardsWeed, type Weed, weedVolume } from './weed.ts'
 
 /** Average distance to the nearest of randomly scattered points, for a density of one. */
 const NEAREST = 0.554
-/** The same on the ground, where there is no up or down. */
-const NEAREST_FLAT = 0.5
+/** The same on the ground. It is more than the 0.5 that geometry gives, since a slow creature has just cleared the ground around it. Matched to live runs with `agree-crawl.ts`. */
+const NEAREST_FLAT = 0.85
 /**
  * How much further creatures travel per meal because others chase the same food: nothing extra when alone, and more
  * the more rivals there are for each piece. Matched to live runs with `agree-evolved.ts`, by the food left lying as well as
@@ -114,7 +114,7 @@ function feedingRate(speed: number, density: number, chew: number, rivals: numbe
   if (speed < 1e-3 || density <= 0) return 0
   if (dry) {
     const sensed = 1 - Math.exp(-density * Math.PI * sense ** 2)
-    const travel = Math.max(0.5, (1 + RIVALRY * rivals ** CROWDING) * NEAREST_FLAT * density ** -0.5 - REACH - STRETCH * out) / speed
+    const travel = Math.max(0.5, (1 + RIVALRY * rivals ** CROWDING) * NEAREST_FLAT * density ** -0.5 - REACH) / speed
     return 1 / ((travel + (1 - sensed) / (density * 2 * sense * speed)) ** OVERLAP + chew ** OVERLAP) ** (1 / OVERLAP)
   }
   const sensed = 1 - Math.exp(-density * (4 / 3) * Math.PI * sense ** 3)
@@ -197,7 +197,7 @@ export class FastForward {
           if ('plant' in m) { drop(plants, m.plant); drop(near.plants, m.plant); gained += plantEnergy(m.plant.tough); sip(c, plantEnergy(m.plant.tough)) }
           else if ('darter' in m) { drop(darters, m.darter); drop(near.darters, m.darter); gained += darterEnergy(m.darter.speed); h.caught++ }
           else { drop(food, m.crumb); drop(near.crumbs, m.crumb); gained += params.foodEnergy * foodShare(c.genome); sip(c, params.foodEnergy); h.eaten++ }
-          towards(c.pos, placeOf(m), LUNGE)
+          towards(c.pos, placeOf(m), p.zone.dry ? LUNGE / 2 : LUNGE)
         }
         const next = nearestOf(c.pos, near)
         goal = next && placeOf(next)

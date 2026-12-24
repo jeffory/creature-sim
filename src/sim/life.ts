@@ -102,7 +102,7 @@ export class Creature {
 export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
 
 /** Share of its moisture that a creature loses per second out of the water for each bare face it has per cell, how fast it soaks up again, and what each unit of food energy gives back, shared among its cells. */
-const DRYING = 1 / 300, SOAK = 0.2, SIP = 0.08
+const DRYING = 1 / 600, SOAK = 0.2, SIP = 0.08
 
 /** Food holds water, which is all that a creature on land can drink. */
 export const sip = (c: Creature, energy: number): void => { c.wet = Math.min(1, c.wet + SIP * energy / c.form.cells) }

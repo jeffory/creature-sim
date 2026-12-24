@@ -80,9 +80,16 @@ export class Live {
 
   private enter(creature: Creature, pose?: Pose): void {
     this.actors.push({
-      creature, swimmer: new Swimmer(this.world, creature.form, pose?.pos ?? creature.pos, pose?.rot, this.land > 0),
+      creature, swimmer: this.embody(creature, pose?.pos ?? creature.pos, pose?.rot),
       target: null, plant: null, darter: null, prey: null, zeal: 0, mood: null, threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
     })
+  }
+
+  /** Gives a creature a body, standing on the ground if there is any. */
+  private embody(c: Creature, pos: Vec3, rot?: Pose['rot']): Swimmer {
+    const s = new Swimmer(this.world, c.form, pos, rot, this.land > 0)
+    if (this.land) s.stand({ ground: x => this.habitat.ground(x) })
+    return s
   }
 
   private direction(): Vec3 {
@@ -204,7 +211,7 @@ export class Live {
     // Work done so far must still be paid for at the next reckoning.
     const { pos, rot } = a.swimmer.poses()[0], work = a.swimmer.work - a.work, muscle = a.swimmer.muscleWork - a.muscle
     a.swimmer.remove()
-    a.swimmer = new Swimmer(this.world, a.creature.form, pos, rot, this.land > 0)
+    a.swimmer = this.embody(a.creature, pos, rot)
     a.work = -work; a.muscle = -muscle
   }
 

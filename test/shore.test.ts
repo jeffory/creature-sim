@@ -9,7 +9,7 @@ import { physique } from '../src/sim/physique.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { pack, unpack } from '../src/sim/save.ts'
 import { initPhysics } from '../src/sim/swim.ts'
-import { AbilityCache, runTrial } from '../src/sim/trial.ts'
+import { AbilityCache, runCrawl } from '../src/sim/trial.ts'
 
 beforeAll(initPhysics)
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
@@ -46,7 +46,9 @@ test('the volume of water adds up, and shrinks as the tide goes out', () => {
   h.time = 200
   expect(h.surface).toBeCloseTo(6)
   expect(h.volume()).toBeCloseTo(sum(), -1)
-  expect(h.waterline).toBeLessThan(17)
+  expect(h.waterline).toBeLessThan(10)
+  h.time = 100
+  expect(h.ground(h.waterline)).toBeCloseTo(h.surface)
 })
 
 test('food falls on land and in water alike, and neither fills the other', () => {
@@ -74,7 +76,7 @@ describe('drying', () => {
   }
   test('bare cells dry fastest, big bodies slower, and armour holds water in', () => {
     const bare = dryFor([]), big = dryFor([gene({ size: [3, 3, 3] })]), shelled = dryFor([gene({ size: [3, 3, 3], tissue: 'armour' })])
-    expect(bare).toBeGreaterThan(30); expect(bare).toBeLessThan(80)
+    expect(bare).toBeGreaterThan(60); expect(bare).toBeLessThan(160)
     expect(big).toBeGreaterThan(2 * bare)
     expect(shelled).toBeGreaterThan(2 * big)
   })
@@ -127,13 +129,13 @@ for (const speed of ['live', 'fast'] as const) describe(speed, () => {
     h.plants = [{ pos: [28, h.ground(28), 20], tough: 5, buried: true }, { pos: [28, h.ground(28), 22], tough: 1.6 }]
     put(h, 1, [29, h.ground(29) + 1, 21], [legs, gene({ dir: 0, tissue: 'mouth' })], { food: 1, ashore: 1 }, 10)
     // Fast-forward goes by averages, so two lone plants take it longer.
-    run(h, speed, speed === 'live' ? 60 : 240, () => { h.creatures[0].energy = 6; h.creatures[0].wet = 1 })
+    run(h, speed, speed === 'live' ? 60 : 600, () => { h.creatures[0].energy = 6; h.creatures[0].wet = 1 })
     expect(h.plants).toHaveLength(0)
   })
 })
 
 test('muscle crawls faster than a bare cell, and a tail is no use on land', () => {
-  const speed = (genes: Gene[]) => runTrial(grow({ ...ancestor(), genes }), true).speed
+  const speed = (genes: Gene[]) => runCrawl(grow({ ...ancestor(), genes })).speed
   const bare = speed([]), muscled = speed([legs]), tailed = speed([gene({ tissue: 'flagellum' })])
   expect(bare).toBeGreaterThan(0.1)
   expect(muscled).toBeGreaterThan(1.3 * bare)

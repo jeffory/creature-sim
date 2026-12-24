@@ -5,6 +5,7 @@ import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Ru
 import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
 import { type SavedCreature, unpackCreature } from './save.ts'
+import { INLAND } from './swim.ts'
 import { CALM, effect, type Effect, SPELL, UPHEAVALS, type Upheaval } from './upheaval.ts'
 import { inWeed, outOfWeed, type Weed } from './weed.ts'
 
@@ -81,12 +82,11 @@ export const TANK: HabitatParams = {
   season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, tide: 0, tideLength: 900, upheavals: 0,
 }
 
-/**
- * The most land there can be, how high the water stands beside it as a share of the habitat's height, and how steeply the
- * ground climbs under the water and above it.
- */
+/** The most land there can be, and how high the water stands beside it, as a share of the habitat's height. */
 export const MOST_LAND = 0.6
-const SEA = 0.6, UNDERWATER = 0.8, INLAND = 0.2
+const SEA = 0.6
+/** A beach slopes gently down to this far below high water, so that bodies can climb it whatever the tide. Below it the floor drops away. */
+const BEACH = 3.6, STRAND = 0.3, DROP = 1
 /** How far a strike reaches. */
 export const BLAST = 10
 /** Depth over which light fades to about a third, and leaf cells per square of surface that halve each other's light. */
@@ -224,27 +224,38 @@ export class Habitat {
   ground(x: number): number {
     const { size, land } = this.params
     if (!land) return 0
-    const inland = x - size[0] * (1 - land)
-    return Math.max(0, this.brim + inland * (inland < 0 ? UNDERWATER : INLAND))
+    const inland = x - size[0] * (1 - land), wide = BEACH / STRAND
+    return Math.max(0, this.brim + (inland >= 0 ? inland * INLAND : inland > -wide ? inland * STRAND : (inland + wide) * DROP - BEACH))
   }
 
   /** The corners of the ground, from well before the habitat to well past it. */
   corners(): [number, number][] {
-    const { size, land } = this.params, shore = size[0] * (1 - land), end = size[0] + 40
-    return [[-40, 0], [shore - this.brim / UNDERWATER, 0], [shore, this.brim], [end, this.ground(end)]]
+    const { size, land } = this.params, shore = size[0] * (1 - land), edge = shore - BEACH / STRAND, foot = edge - (this.brim - BEACH) / DROP, end = size[0] + 40
+    return [[foot - 80, 0], [foot, 0], [edge, this.brim - BEACH], [shore, this.brim], [end, this.ground(end)]]
   }
 
   /** How far along the habitat the water reaches now. All beyond is dry, and without land there is no beyond. */
-  get waterline(): number { const { size, land } = this.params; return land ? size[0] * (1 - land) - (this.brim - this.surface) / UNDERWATER : Infinity }
+  get waterline(): number {
+    const { size, land } = this.params, out = this.brim - this.surface
+    return land ? size[0] * (1 - land) - Math.min(out, BEACH) / STRAND - Math.max(0, out - BEACH) / DROP : Infinity
+  }
   ashore(p: Vec3): boolean { return p[0] > this.waterline }
 
   /** Volume of water between two distances along the habitat. */
   volume(from = 0, to = this.params.size[0]): number {
     const { size, land } = this.params, top = this.surface
     if (!land) return (to - from) * top * size[2]
-    // How much water stands between the start of the habitat and a point: the whole depth, less the slope under it.
-    const foot = size[0] * (1 - land) - this.brim / UNDERWATER, edge = this.waterline
-    const upTo = (x: number) => { const s = Math.min(x, edge); return s * top - UNDERWATER * Math.max(0, s - foot) ** 2 / 2 }
+    // The whole depth between the start of the habitat and a point, less the ground that stands in it.
+    const edge = this.waterline, corners = this.corners()
+    const upTo = (x: number) => {
+      const end = Math.min(x, edge)
+      let sum = end * top
+      for (let i = 1; i < corners.length; i++) {
+        const a = Math.max(0, corners[i - 1][0]), b = Math.min(end, corners[i][0])
+        if (b > a) sum -= (b - a) * (this.ground(a) + this.ground(b)) / 2
+      }
+      return sum
+    }
     return Math.max(1e-6, upTo(to) - upTo(from)) * size[2]
   }
 

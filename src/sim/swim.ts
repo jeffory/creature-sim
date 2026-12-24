@@ -17,9 +17,12 @@ const TENDON = 0.8
 /** A joint without muscle is a weak spring. */
 const LIMP_STIFFNESS = 1, LIMP_DAMPING = 0.15
 /** Out of the water a body has weight, cells grip what they touch, and air hardly slows anything. */
-const WEIGHT = 3, GRIP = 0.9, AIR = 0.02
-/** A bare core can drag itself along the ground, though hardly more than its own weight, and only while it is as near the ground as this. */
-const CREEP_PUSH = 4, CREEP_SPEED = 1, CREEP_HEIGHT = 2
+const WEIGHT = 3, GRIP = 0.7, AIR = 0.02
+/** The solver grips harder along the diagonals, so creeping needs a good margin over friction, or bodies get stuck facing some ways.
+ * A bare core can drag itself along the ground, though hardly more than its own weight, and only while it is as near the ground as this. */
+const CREEP_PUSH = 4.5, CREEP_SPEED = 0.4, CREEP_HEIGHT = 2
+/** Room left between the ground and a body set down on it, since cells have corners and the ground slopes. */
+const CLEAR = 0.25
 /** Bodies faster than this have broken the solver. */
 const MAX_SPEED = 40
 
@@ -40,6 +43,9 @@ export function newWorld(): World {
 
 /** Where the ground lies, by distance along the habitat, and how high the water stands. */
 export interface Shore { ground: (x: number) => number; sea: number }
+
+/** How steeply dry land climbs. */
+export const INLAND = 0.2
 
 /** Which things may touch: bodies only the ground, and the ground only bodies. */
 const BODIES = 0x00010002, GROUND = 0x00020001
@@ -191,9 +197,10 @@ export class Swimmer {
     this.parts[0].translation(tmpV)
     if (tmpV.y - ground(tmpV.x) > CREEP_HEIGHT) return
     const n = Math.hypot(want[0], want[2])
-    if (n < 1e-6) return
+    if (n < 1e-6 || drive < 0.02) return
+    // The tired and the cold creep slower, but with force enough to move at all.
     const flat = rotate(s.q, [want[0] / n, 0, want[2] / n], true, [0, 0, 0]), up = rotate(s.q, [0, 1, 0], true, [0, 0, 0])
-    this.push(s, flat, [-p.com[0], -p.com[1], -p.com[2]], CREEP_PUSH * drive, CREEP_SPEED)
+    this.push(s, flat, [-p.com[0], -p.com[1], -p.com[2]], CREEP_PUSH, CREEP_SPEED * drive)
     // How far round it has to turn, about the vertical: the front crossed with where it wants to go.
     const round = -flat[2] * up[1] + flat[1] * up[2], way = Math.sign(round) || 1, wanted = flat[0] < 0 ? 1 : Math.min(1, 2 * Math.abs(round))
     const rate = way * (s.w[0] * up[0] + s.w[1] * up[1] + s.w[2] * up[2])
@@ -354,6 +361,14 @@ export class Swimmer {
   /** Shifts the whole body, keeping its motion. */
   shift(by: Vec3): void {
     for (const b of this.parts) { const t = b.translation(); b.setTranslation({ x: t.x + by[0], y: t.y + by[1], z: t.z + by[2] }, false) }
+  }
+
+  /** Raises a body that reaches into the ground until it stands on it. Left there, it would be thrown out. */
+  stand({ ground }: Pick<Shore, 'ground'>): void {
+    let sunk = 0
+    const p: Vec3 = [0, 0, 0]
+    this.body.parts.forEach((part, i) => { for (const c of part.shell) { this.point(i, c, p); sunk = Math.max(sunk, ground(p[0]) + CLEAR - p[1]) } })
+    if (sunk > CLEAR) this.shift([0, sunk, 0])
   }
 
   remove(): void { for (const b of this.parts) this.world.removeRigidBody(b) }

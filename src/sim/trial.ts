@@ -3,7 +3,7 @@ import { grow, type Body, type Vec3 } from './growth.ts'
 import type { Creature } from './life.ts'
 import { physique } from './physique.ts'
 import { Rng } from './rng.ts'
-import { DT, layGround, newWorld, Swimmer } from './swim.ts'
+import { DT, INLAND, layGround, newWorld, Swimmer } from './swim.ts'
 
 /** How close food must come to a mouth, or to an exposed core, to be eaten. */
 export const REACH = 1.5
@@ -39,33 +39,23 @@ export function aim(s: Swimmer, food: Vec3, out: Vec3): number {
   return best
 }
 
-/** Flat, dry ground, and seconds in which a body comes to rest on it before its trial. */
-const FLAT = { ground: () => 0, sea: -1000 }, LANDING = 1
-
-/** Has a body chase one piece of food after another, always over the same course: in open water, or over dry ground. */
-export function runTrial(body: Body, ashore = false): Ability {
+/** Has a body chase one piece of food after another in open water, always over the same course. */
+export function runTrial(body: Body): Ability {
   const form = physique(body)
   if (!form.mouths.length) return CANNOT
-  const world = newWorld(), rng = new Rng(1), shore = ashore ? FLAT : undefined
-  const s = new Swimmer(world, form, [0, ashore ? -Math.min(...body.cells.map(c => c.y)) : 0, 0], undefined, ashore)
+  const world = newWorld(), rng = new Rng(1), s = new Swimmer(world, form, [0, 0, 0])
   const want: Vec3 = [1, 0, 0], food: Vec3 = [0, 0, 0]
   let start = 0, distance = 0, covered = 0
   const place = () => {
     const from = s.position(), y = rng.range(-1, 1), a = rng.range(0, 2 * Math.PI), r = Math.sqrt(1 - y * y)
-    if (ashore) { food[0] = from[0] + COURSE * Math.cos(a); food[1] = 0; food[2] = from[2] + COURSE * Math.sin(a) }
-    else { food[0] = from[0] + COURSE * r * Math.cos(a); food[1] = from[1] + COURSE * y; food[2] = from[2] + COURSE * r * Math.sin(a) }
+    food[0] = from[0] + COURSE * r * Math.cos(a); food[1] = from[1] + COURSE * y; food[2] = from[2] + COURSE * r * Math.sin(a)
     start = distance = aim(s, food, want)
-  }
-  if (ashore) {
-    layGround(world, [[-200, 0], [200, 0]], -200, 200)
-    for (let i = 0; i < LANDING / DT; i++) { s.act(want, 0, 0, shore); world.step() }
-    s.audit()
   }
   place()
   const steps = SECONDS / DT
   let ok = true
   for (let i = 0; i < steps && ok; i++) {
-    s.act(want, 1, i * DT, shore)
+    s.act(want, 1, i * DT)
     world.step()
     if (i % 15 === 14) ok = s.audit()
     if (i % 4 === 3) {
@@ -75,9 +65,50 @@ export function runTrial(body: Body, ashore = false): Ability {
   }
   covered += Math.max(0, start - distance)
   world.free()
+  return ok ? found(s, covered, SECONDS) : { ...CANNOT, sound: false }
+}
+
+function found(s: Swimmer, covered: number, seconds: number): Ability {
+  const muscle = s.muscleWork / seconds, total = s.work / seconds
+  return { sound: true, speed: covered / seconds, thrustPower: total - muscle, musclePower: muscle, power: total }
+}
+
+/** Dry ground as steep as any inland, seconds in which a body comes to rest on it, and seconds of walking each way: a little off straight uphill, downhill and to either side. */
+const HILL = { ground: (x: number) => INLAND * x, sea: -1000 }, LANDING = 1, LEG = 8
+const WAYS = [0.3, 0.3 + Math.PI, 0.3 + Math.PI / 2, 0.3 - Math.PI / 2]
+
+/** Has a body crawl for food over dry ground, for as long uphill as down, or tumbling downhill would pass for walking. */
+export function runCrawl(body: Body): Ability {
+  const form = physique(body)
+  if (!form.mouths.length) return CANNOT
+  const world = newWorld(), s = new Swimmer(world, form, [0, 0, 0], undefined, true), want: Vec3 = [1, 0, 0], food: Vec3 = [0, 0, 0]
+  layGround(world, [-200, 200].map(x => [x, HILL.ground(x)] as const), -200, 200)
+  s.stand(HILL)
+  let ok = true, covered = 0, clock = 0
+  const move = (drive: number) => { s.act(want, drive, clock * DT, HILL); world.step(); if (++clock % 15 === 0) ok &&= s.audit() }
+  while (clock < LANDING / DT) move(0)
+  const work = s.work, muscle = s.muscleWork
+  for (const way of WAYS) {
+    let start = 0, distance = 0
+    const place = () => {
+      const from = s.position()
+      food[0] = from[0] + COURSE * Math.cos(way); food[2] = from[2] + COURSE * Math.sin(way); food[1] = HILL.ground(food[0])
+      start = distance = aim(s, food, want)
+    }
+    place()
+    for (let i = 0; i < LEG / DT && ok; i++) {
+      move(1)
+      if (i % 4 !== 3) continue
+      distance = aim(s, food, want)
+      if (distance < REACH) { covered += start - distance; place() }
+    }
+    covered += start - distance
+  }
+  world.free()
   if (!ok) return { ...CANNOT, sound: false }
-  const muscle = s.muscleWork / SECONDS, total = s.work / SECONDS
-  return { sound: true, speed: covered / SECONDS, thrustPower: total - muscle, musclePower: muscle, power: total }
+  const seconds = LEG * WAYS.length
+  s.work -= work; s.muscleWork -= muscle
+  return found(s, Math.max(0, covered), seconds)
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -94,7 +125,7 @@ export class AbilityCache {
     const key = JSON.stringify(genome.genes), known = ashore ? this.walked : this.known
     let a = known.get(key)
     if (!a) {
-      a = runTrial(body, ashore)
+      a = ashore ? runCrawl(body) : runTrial(body)
       this.trials++
       if (known.size > 50000) known.clear()
       known.set(key, a)
@@ -112,7 +143,7 @@ export class AbilityCache {
   }
 
   private warm(c: Creature, ashore: boolean): Ability {
-    const newborn = ashore ? this.toddler ??= runTrial(grow(ancestor()), true) : this.newborn
+    const newborn = ashore ? this.toddler ??= runCrawl(grow(ancestor())) : this.newborn
     if (c.form.cells === 1) return newborn
     const adult = this.of(c.genome, c.body, ashore)
     if (c.adult) return adult
