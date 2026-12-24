@@ -598,3 +598,11 @@ Standard errors are about 0.04 on each habitat's births, 0.02 on all together, a
 | Warm and cold water shape bodies differently | 7801-7840 | **Passed**, 20 of 20 and 19 of 20 |
 
 None of the 18 scenarios died out in five runs of an hour each (seeds 7901-7905). Vents, tides, handling and transplants were not repeated.
+
+## Why darters hardly matter to swimming
+
+Swimming evolves without darters now, and little room is left above that. In the trial a bare cell swims at 0.80, one flagellum behind it gives 1.16, two 1.31, three 1.35, and four only 1.28; wider tails are slower. Plain water already leads to about one flagellum per creature, some 40% of the body, so all that darters can add is the second or third.
+
+**Exploration**, seeds 2701-2708, eight runs each of 4,000 seconds at 9 pieces a second. Flagella made up 38% in plain water and 48% with half the food darting. Faster darters did not help: 50% with a top speed of 1.5, 46% with 2, which nothing tried here could catch. With four fifths of the food darting it was 52%.
+
+**Formal test of four fifths**, seeds 7821-7840, with the bar darters have always had. **Failed**, 11 of 20 (15 needed); none died out. The medians were 52% against 41%. No setting was changed. More darters push further the same way, but the ceiling on speed keeps the gain near the 10 points required, so passing would take faster bodies, not other darters.
