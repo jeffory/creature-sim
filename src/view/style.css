@@ -34,6 +34,8 @@ button, select, input { font: inherit; color: inherit; }
 #looks button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; cursor: pointer; }
 #looks button:hover { background: var(--table); }
 #looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#open-guide { border: 0; background: var(--surface); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
+#open-guide:hover { background: #fff; } #open-guide span { color: var(--soft); margin-left: 4px; font-variant-numeric: tabular-nums; }
 #key { margin: 0 0 0 4px; padding: 0; list-style: none; color: var(--soft); font-size: 14px; }
 #key i, .bar i { display: inline-block; }
 #key i { width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
@@ -137,6 +139,38 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
 #tip { position: absolute; top: 4px; padding: 5px 10px; background: var(--ink); color: var(--surface); border-radius: 8px; font-size: 13px; pointer-events: none; white-space: nowrap; }
 #tip span { display: block; } #tip p { margin: 3px 0 0; max-width: 250px; white-space: normal; line-height: 1.3; } #tip i { display: inline-block; width: 12px; height: 3px; margin-right: 7px; vertical-align: 3px; }
 
+dialog { border: 0; border-radius: 16px; padding: 20px 24px; color: inherit; background: var(--surface); box-shadow: 0 18px 60px rgb(23 48 47 / 0.28); }
+dialog::backdrop { background: rgb(23 48 47 / 0.35); }
+dialog h2 { margin: 0; font-size: 20px; } dialog h3 { margin: 0 0 8px; font-size: 15px; }
+dialog button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+dialog button:hover { background: var(--table); } dialog button.main { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+#guide { width: min(880px, 94vw); height: min(640px, 90dvh); overflow: hidden; }
+#guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
+#guide header { display: flex; align-items: center; gap: 20px; } #guide-close { margin-left: auto; }
+.switch { display: flex; gap: 2px; } .switch button { border: 0; padding: 4px 11px; } .switch button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#discoveries { overflow-y: auto; scrollbar-width: thin; }
+#discoveries section + section { margin-top: 18px; }
+#discoveries ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 24px; }
+#discoveries li { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; align-content: start; }
+#discoveries i { width: 14px; height: 14px; margin-top: 4px; border-radius: 3px; border: 1.5px dashed var(--soft); } #discoveries .seen i { border-style: none; box-shadow: 0 0 0 1px rgb(23 48 47 / 0.15); }
+#discoveries b { font-weight: 400; color: var(--soft); } #discoveries .seen b { font-weight: 600; color: var(--ink); }
+#discoveries span { grid-column: 2; font-size: 14px; line-height: 1.35; color: var(--soft); }
+#fossils:not([hidden]) { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; min-height: 0; }
+#no-fossils { grid-column: 1 / -1; color: var(--soft); max-width: 46ch; }
+#fossil-list { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; }
+#fossil-list button { display: grid; grid-template-columns: 12px auto 1fr; gap: 10px; align-items: center; width: 100%; border: 0; text-align: left; }
+#fossil-list button[aria-pressed="true"] { background: var(--table); }
+#fossil-list i { width: 12px; height: 12px; border-radius: 3px; } #fossil-list b { font-weight: 600; } #fossil-list span { color: var(--soft); font-size: 14px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fossil { overflow-y: auto; scrollbar-width: thin; } #fossil-likeness { display: block; width: 100%; height: 240px; border-radius: 10px; margin-bottom: 12px; background: var(--table); }
+#fossil h3 { font-size: 18px; } .revive { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 16px 0 10px; } #fossil-forget { border: 0; padding-inline: 0; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; background: none; }
+#away { width: min(620px, 94vw); max-height: 88dvh; } #away p { margin: 6px 0 0; color: var(--soft); }
+#away-each { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 28px; margin-top: 18px; }
+#away h3 { margin: 0; } #away progress { width: 100%; height: 10px; margin-top: 8px; accent-color: var(--ink); }
+#away ol { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; } #away li { padding: 3px 0; } #away time { display: block; color: var(--soft); font-size: 13px; }
+#away footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+#notice { position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: 3; margin: 0; padding: 8px 16px; max-width: 90vw; background: var(--ink); color: var(--surface); border-radius: 10px; pointer-events: none; }
+#notice:empty { display: none; }
+
 @media (max-width: 1000px) { #dock { grid-template-columns: 230px minmax(0, 1fr) 230px; gap: 24px; padding-inline: 20px; } }
 /* Narrow windows, and phones held sideways. */
 @media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
@@ -144,6 +178,8 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numer
   #stage { display: flex; flex-direction: column; } #view { height: 62dvh; order: -1; }
   .settings { width: auto; max-height: 36dvh; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .settings p { min-height: 0; }
+  dialog { padding: 16px; } #guide header { flex-wrap: wrap; gap: 10px; }
+  #fossils:not([hidden]) { grid-template-columns: 1fr; grid-template-rows: minmax(90px, 30%) minmax(0, 1fr); gap: 14px; } #fossil-likeness { height: 170px; }
   #dock { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px 16px; }
   #trend { grid-column: 1 / -1; order: -1; }
   #key { display: none; }

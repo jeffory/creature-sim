@@ -26,7 +26,8 @@ export interface Kind {
 /** What a creature sent elsewhere shows on arrival. */
 export interface Pass { uid: string; name: string }
 /** `faint` is one that came back from a spore, but has yet to gain a foothold. Its comings and goings are not news. */
-type Species = Kind & { uid: string; faint?: boolean }
+/** `specimen` is the genome of a typical member, and `most` is how many there were at its height. */
+type Species = Kind & { uid: string; faint?: boolean; specimen?: Genome; most?: number }
 /**
  * A creature that is alive, or left a spore, or from which living branches part. Those between are dropped, and `at` is
  * then when the first of them was born. `since` is when its branch and the rest of its species both became sizeable.
@@ -104,6 +105,10 @@ export class Families {
         for (const c of members) if (c.eaten > 0) ways[livingOf(c)]++
         s.living = (Object.keys(ways) as Living[]).reduce((a, b) => (ways[b] > ways[a] ? b : a), 'food')
         s.cells = members.reduce((n, c) => n + c.body.cells.length, 0) / members.length
+        s.most = Math.max(s.most ?? 0, members.length)
+        const off = (c: Creature) => Math.abs(c.body.cells.length - s.cells)
+        // Once only a few are left, they may no longer be typical.
+        if (!s.specimen || members.length >= FEWEST) s.specimen = members.reduce((a, b) => (off(b) < off(a) ? b : a)).genome
       } else if (s.gone === undefined) {
         s.gone = h.time
         // When everyone dies, that is told once.
@@ -118,7 +123,7 @@ export class Families {
   /** The species of a creature, if it has been seen. */
   kindOf(id: number): Kind | undefined { return this.species.get(this.nodes.get(id)?.species ?? 0) }
   /** Every species remembered, with how many of each are alive now. */
-  list(h: Habitat): Kind[] { this.count(h); return [...this.species.values()].map(({ uid: _, faint: __, ...k }) => k) }
+  list(h: Habitat): Kind[] { this.count(h); return [...this.species.values()].map(({ uid: _, faint: __, specimen: ___, most: ____, ...k }) => k) }
 
   pass(id: number): Pass | undefined {
     const s = this.species.get(this.nodes.get(id)?.species ?? 0)

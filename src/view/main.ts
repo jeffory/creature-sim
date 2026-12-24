@@ -1,7 +1,10 @@
 import type { Touch } from '../sim/handling.ts'
 import type { Death } from '../sim/life.ts'
 import { type Meal, TANK } from '../sim/habitat.ts'
-import { keep, type Kept, matches, readKept } from './keeping.ts'
+import { Guide } from './guide.ts'
+import { Guidebook } from './guidebook.ts'
+import { type Gone, Homecoming } from './homecoming.ts'
+import { keep, type Kept, matches, readKept, timeAway } from './keeping.ts'
 import { HUES } from './families.ts'
 import { SettingsPanel, type TankSettings } from './panel.ts'
 import { DEFAULT_PAIR, paramsOf, type Scenario, scenario, SCENARIOS } from './scenarios.ts'
@@ -69,9 +72,9 @@ const tanks: TankState[] = (['left', 'right'] as const).map((side, i) => {
     // Those sent have already left, so they must arrive whatever has become of the tank they came from.
     if (m.type === 'sent') { if (m.creatures.length) { tell(other(t), { type: 'receive', creatures: m.creatures }); keepSoon(t) } return }
     if (m.run !== t.run) return
-    if (m.type === 'frame') { top.tanks[tanks.indexOf(t)].wardrobe.meet(m.frame.fresh, m.frame.bodies); t.frame = m.frame; t.fresh = true }
+    if (m.type === 'frame') { top.tanks[tanks.indexOf(t)].wardrobe.meet(m.frame.fresh, m.frame.bodies); t.frame = m.frame; t.fresh = true; noteFinds(t, m.frame) }
     else if (m.type === 'arrived') { watch(tanks.indexOf(t), m.id); keepSoon(t) }
-    else if (m.type === 'saved') store(t, keep(t, m.saved))
+    else if (m.type === 'saved') store(t, keep(t, m.saved, mode !== 'paused'))
     else resumed(t, m.ok)
   }
   worker.onerror = e => { t.failed = `Stopped: ${e.message || 'something went wrong'}. Reload the page to restart.` }
@@ -105,6 +108,7 @@ function address(): void {
 const shelf = (t: TankState) => `sim-engine-${t.side}`
 /** Keeps a tank in the browser, or in a file if one was asked for. */
 function store(t: TankState, k: Kept): void {
+  if (guide.dig(k.session.species, k.scenario, k.session.habitat.time)) keepGuide()
   const text = JSON.stringify(k)
   if (t.toFile) {
     t.toFile = false
@@ -141,9 +145,48 @@ function resumed(t: TankState, ok: boolean): void {
   Object.assign(t, { scenario: scenario(kept.scenario, kept.scenario), seed: kept.seed, weed: kept.weed, changed: kept.changed, params: { ...TANK, ...kept.session.habitat.params } })
   t.menu.value = kept.scenario
   if (before) { t.panel.say('Opened.'); keepSoon(t) }
+  else { const seconds = timeAway(kept); if (seconds) { gone.set(t, seconds); home.ask(everyoneGone()) } }
   t.panel.update(t)
   address()
 }
+
+const GUIDE_KEPT = 'sim-engine-guide'
+const guide = Guide.read((() => { try { return localStorage.getItem(GUIDE_KEPT) } catch { return null } })())
+function keepGuide(): void { book.count(); try { localStorage.setItem(GUIDE_KEPT, guide.save()) } catch (e) { console.warn('Could not keep the field guide', e) } }
+/** How many finds of a run have been noted already, so that each frame need not be gone through. */
+const noted = new Map<TankState, string>()
+function noteFinds(t: TankState, f: Frame): void {
+  const key = `${t.run} ${f.found.length}`
+  if (noted.get(t) === key) return
+  noted.set(t, key)
+  const fresh = guide.note(f.found, t.scenario.id)
+  if (!fresh.length) return
+  keepGuide()
+  announce(`New in the field guide: ${fresh.join(', ').replace(/, ([A-Z])/g, (_, c) => `, ${c.toLowerCase()}`)}`)
+}
+const NOTICE_MS = 6000
+let noticeTimer = 0
+function announce(text: string): void {
+  const box = get('notice')
+  box.textContent = text
+  clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => { box.textContent = '' }, NOTICE_MS)
+}
+const book = new Guidebook(guide, {
+  portray: (s, canvas) => top.portray(s, canvas),
+  revive: (f, side) => { tell(tanks[side], { type: 'revive', genome: f.genome, species: { uid: f.uid, name: f.name } }); announce(`Ten ${f.name} were brought back.`) },
+  forget: f => { guide.fossils = guide.fossils.filter(o => o !== f); keepGuide() },
+})
+
+/** Tanks that were running when the page was closed, and for how many seconds. */
+const gone = new Map<TankState, number>()
+const everyoneGone = (): Gone[] => [...gone].sort(([a], [b]) => tanks.indexOf(a) - tanks.indexOf(b)).map(([t, seconds]) => ({ side: cap(t.side), name: t.scenario.name, seconds, away: t.frame?.away ?? wentBy.get(t) ?? null, population: t.frame?.population ?? 0, story: t.frame?.story ?? [] }))
+/** The last that was heard of time being played out, which a session forgets once it is stopped. */
+const wentBy = new Map<TankState, NonNullable<Frame['away']>>()
+const home = new Homecoming({
+  play: () => { for (const [t, seconds] of gone) tell(t, { type: 'away', seconds }) },
+  stop: () => { for (const t of gone.keys()) { tell(t, { type: 'mode', mode: 'paused' }); keepSoon(t) } },
+})
 
 const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
   picked: watch, used: (type, tank, pos) => { tell(tanks[tank], type === 'feed' ? { type, pos, meal: meal.value as Meal } : { type, pos }); keepSoon(tanks[tank]) },
@@ -307,7 +350,7 @@ const likeness = get<HTMLCanvasElement>('likeness')
 function drawCreature(d: Details | null, t?: TankState): void {
   const box = get('creature')
   box.hidden = !d
-  top.portray(d, likeness)
+  if (!book.open) top.portray(d, likeness)
   // It opens over the other tank, not over the creature it describes.
   box.classList.toggle('aside', t?.side === 'right')
   if (!d || !t) return
@@ -372,7 +415,8 @@ let dockAt = 0
 function loop(now: number): void {
   tanks.forEach((t, i) => { if (t.frame && t.fresh) { if (top.show(i, t.frame, t.frame.light, t.frame.acid, now)) tell(t, { type: 'describe' }); t.fresh = false } })
   top.draw(tanks.map(t => t.tag), now)
-  if (now - dockAt > 250) { dockAt = now; drawDock(); drawCreature(tanks[watching]?.frame?.selected ?? null, tanks[watching]) }
+  for (const t of tanks) if (t.frame?.away) { if (t.frame.away.done && !wentBy.get(t)?.done) keepSoon(t); wentBy.set(t, t.frame.away) }
+  if (now - dockAt > 250) { dockAt = now; if (home.open) home.draw(everyoneGone()); drawDock(); drawCreature(tanks[watching]?.frame?.selected ?? null, tanks[watching]) }
   requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

@@ -104,6 +104,13 @@ export class Chronicle {
     this.alive = true
   }
 
+  /** `n` of a species were brought back from the fossil record. */
+  returned(h: Habitat, n: number, name: string, natives: number): void {
+    this.cause(h, `${n} ${name} were brought back from the fossil record.`)
+    if (this.newcomers === 'none') this.newcomers = natives ? 'here' : 'over'
+    this.alive = true
+  }
+
   putBack(h: Habitat): void { this.cause(h, 'Settings put back.') }
 
   struck(h: Habitat, killed: number): void { this.cause(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }

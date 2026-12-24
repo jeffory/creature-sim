@@ -4,7 +4,7 @@ import type { Genome } from '../sim/genome.ts'
 import type { Vec3 } from '../sim/growth.ts'
 import { bully, nearby, pet, type Touch } from '../sim/handling.ts'
 import { Habitat, type HabitatParams, type Meal } from '../sim/habitat.ts'
-import type { Creature, Death } from '../sim/life.ts'
+import { born, type Creature, type Death } from '../sim/life.ts'
 import { largestPrey, relatedness } from '../sim/hunting.ts'
 import { Live } from '../sim/live.ts'
 import { dig, pull } from '../sim/plants.ts'
@@ -17,6 +17,7 @@ import { SPELL, type Upheaval } from '../sim/upheaval.ts'
 import { pack, packCreature, type SavedCreature, type SavedHabitat, unpack } from '../sim/save.ts'
 import { plantWeed, type Weed } from '../sim/weed.ts'
 import { Chronicle, dwellers, type Entry, livings } from './chronicle.ts'
+import { Finds } from './discoveries.ts'
 import { Families, type Kind, type Pass, type SavedFamilies } from './families.ts'
 import { CONTROLS, read } from './settings.ts'
 import { leafShare, variety } from './variety.ts'
@@ -78,8 +79,19 @@ export interface Frame {
   /** Temperature at mid-depth now, and how fast food arrives compared with its average. */
   water: number; plenty: number
   story: readonly Entry[]
+  /** What this habitat has done that belongs in the field guide, and when. */
+  found: readonly [string, number][]
+  /** How much of the time away is still to be played out, or null if none is. */
+  away: Away | null
   history: HistoryPoint[]; recentDeaths: Record<Death, number>; selected: Details | null
 }
+
+/** Time away being played out: seconds left of how many, and how it ended. */
+export interface Away { left: number; total: number; from: number; before: number; done?: 'played' | 'spared' }
+/** How often a copy is kept while time away is played out, in seconds of the habitat, and how long each go may take. */
+const COPY_SECONDS = 60, AWAY_MS = 90
+/** How many of a fossil are brought back. */
+const REVIVED = 10
 
 const STILL = { x: 0, y: 0, z: 0, w: 1 }
 
@@ -102,6 +114,9 @@ export class Session {
   private chronicle = new Chronicle()
   private families: Families
   private looked = -Infinity
+  private finds = new Finds()
+  private away: Away | null = null
+  private copy: SavedSession | null = null
   private history: HistoryPoint[] = []
   private historyGap = SAMPLE_SECONDS
   tolls: { time: number; deaths: Record<Death, number> }[] = []
@@ -131,6 +146,7 @@ export class Session {
   }
 
   setMode(mode: Mode): void {
+    this.away = null; this.copy = null
     // Pausing keeps the live world, so creatures resume mid-stroke.
     if (mode === 'fast') { this.live?.settle(); this.live?.dispose(); this.live = null; this.fast ??= new FastForward(this.habitat, this.abilities) }
     if (mode === 'live') this.live ??= new Live(this.habitat, this.abilities)
@@ -200,10 +216,48 @@ export class Session {
     return came[0]?.id ?? 0
   }
 
+  /** Brings back some of a species from the fossil record, and returns the number of the first. */
+  revive(genome: Genome, species: Pass): number {
+    const c = born(0, genome, 0, [0, 0, 0])
+    while (!c.adult) c.growCell()
+    c.energy = c.form.store / 2
+    const natives = this.habitat.creatures.filter(o => !this.habitat.doomed.has(o.id)).length, came = this.habitat.welcome(Array.from({ length: REVIVED }, () => packCreature(c)))
+    if (this.live) this.live.admit(came); else this.habitat.creatures = [...this.habitat.creatures, ...came]
+    this.families.admit(this.habitat, came, came.map(() => species))
+    this.chronicle.returned(this.habitat, came.length, species.name, natives)
+    return came[0].id
+  }
+
+  /** Begins to play out time during which nobody was watching. */
+  playOut(seconds: number): void {
+    this.setMode('fast')
+    const n = this.habitat.creatures.length
+    this.away = { left: n ? seconds : 0, total: seconds, from: this.habitat.time, before: n }
+    if (!n) this.away.done = 'played'
+  }
+
+  /** Moves time away on. Before everyone dies it stops, at the last copy. */
+  private catchUp(away: Away): void {
+    const until = performance.now() + AWAY_MS
+    while (away.left > 0 && performance.now() < until) {
+      if (!this.copy || (this.habitat.time - this.copy.habitat.time >= COPY_SECONDS)) this.copy = this.save()
+      this.fast!.step(); this.sample()
+      away.left--
+      if (this.habitat.creatures.length) continue
+      const back = Session.resume(this.copy)
+      Object.assign(this, { habitat: back.habitat, history: back.history, historyGap: back.historyGap, tolls: back.tolls, chronicle: back.chronicle, families: back.families, looked: back.looked, fast: null })
+      away.done = 'spared'
+      break
+    }
+    if (away.left <= 0) away.done ??= 'played'
+    if (away.done) { this.setMode('paused'); this.away = away }
+  }
+
   /** An upheaval at the player's bidding, in place of any under way. */
   upheave(kind: Upheaval): void { this.habitat.upheave(kind, (SPELL[0] + SPELL[1]) / 2) }
 
   tick(elapsedMs: number): void {
+    if (this.away && !this.away.done) { this.catchUp(this.away); return }
     const until = performance.now() + BUDGET_MS
     if (this.mode === 'live') {
       this.owed = Math.min(0.1, this.owed + elapsedMs / 1000)
@@ -220,6 +274,7 @@ export class Session {
       this.looked = this.habitat.time
       this.chronicle.watch(this.habitat)
       for (const news of this.families.look(this.habitat)) this.chronicle.tell(this.habitat, news)
+      this.finds.look(this.habitat, this.families.list(this.habitat))
     }
     const h = this.habitat, last = this.history.at(-1), toll = this.tolls.at(-1)
     if (!toll || h.time - toll.time >= SAMPLE_SECONDS) {
@@ -282,6 +337,7 @@ export class Session {
       plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0 || h.plants.some(p => p.buried), buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       land: h.params.land ? { corners: h.corners(), waterline: h.waterline, dwellers: dwellers(h) } : null, brim: h.brim,
       water: h.waterAt(h.surface / 2), plenty: h.plenty(),
+      found: this.finds.found, away: this.away && { ...this.away },
       story: this.chronicle.entries, history: this.history, recentDeaths,
       selected: this.details(views.find(v => v.creature.id === this.watched)),
     }

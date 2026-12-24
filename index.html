@@ -37,6 +37,7 @@
         <button data-looks="cubes" aria-pressed="false" title="The exact cells each body is made of. Fast-forward always shows these.">Cubes</button>
         <button data-looks="species" aria-pressed="false" title="The same cells, in the colour of each creature's species.">Species</button>
       </div>
+      <button id="open-guide" aria-haspopup="dialog">Field guide <span id="guide-count"></span></button>
       <ul id="key" aria-label="Tissue colours"></ul>
     </div>
     <aside id="creature" hidden><canvas id="likeness" role="img"></canvas><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
@@ -63,6 +64,35 @@
   </section>
   <section id="panel-right" class="panel" aria-label="Right habitat"></section>
 </main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <header>
+    <h2 id="guide-title">Field guide</h2>
+    <div class="switch" role="group" aria-label="Page">
+      <button data-page="discoveries" aria-pressed="true">Discoveries</button>
+      <button data-page="fossils" aria-pressed="false">Fossils</button>
+    </div>
+    <button id="guide-close">Close</button>
+  </header>
+  <div id="discoveries"></div>
+  <div id="fossils" hidden>
+    <p id="no-fossils">No fossils yet. Every species that lasts 15 minutes leaves one, and can be brought back later.</p>
+    <ol id="fossil-list" aria-label="Species of the past"></ol>
+    <section id="fossil" aria-labelledby="fossil-name">
+      <canvas id="fossil-likeness" role="img"></canvas>
+      <h3 id="fossil-name"></h3>
+      <dl id="fossil-facts"></dl>
+      <div class="revive"><span>Bring back ten</span><button data-side="0">In the left habitat</button><button data-side="1">In the right habitat</button></div>
+      <button id="fossil-forget">Remove from the record</button>
+    </section>
+  </div>
+</dialog>
+<dialog id="away" aria-labelledby="away-title" aria-describedby="away-about">
+  <h2 id="away-title"></h2>
+  <p id="away-about"></p>
+  <div id="away-each"></div>
+  <footer><button id="away-close"></button><button id="away-stop" hidden>Stop here</button><button id="away-play" class="main">Play it out</button></footer>
+</dialog>
+<p id="notice" role="status"></p>
 <script type="module" src="/src/view/main.ts"></script>
 </body>
 </html>
