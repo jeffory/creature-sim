@@ -75,6 +75,12 @@ function nearestOf(at: Vec3, { crumbs, plants, darters }: Forage): Morsel | null
 
 const drop = <T>(from: T[], x: T): void => { from.splice(from.indexOf(x), 1) }
 
+/**
+ * A hunter both draws nearer each second and may catch its prey from where it is. Either would do for a chase at the right pace;
+ * the two together would take half the time, so the chance is halved. Matched to live runs with `agree-starved.ts`.
+ */
+const PURSUIT = 0.5
+
 /** Bites a creature can take in one second. */
 const MOST_BITES = 8
 
@@ -150,7 +156,7 @@ export class FastForward {
       if (!p.prey || eaten.has(p.creature) || eaten.has(p.prey)) continue
       // It closes at its own speed towards the prey, less the prey's speed away; ambush is always possible.
       const pace = p.can.speed * p.hunt, closing = Math.max(0.05 * pace, pace - plans.get(p.prey)!.can.speed * plans.get(p.prey)!.flee)
-      if (!rng.chance(1 - Math.exp(-closing / p.distance))) continue
+      if (!rng.chance(1 - Math.exp(-PURSUIT * closing / p.distance))) continue
       if (!params.swallowing || !canSwallow(p.creature, p.prey)) {
         if (!params.biting) continue
         // Once it has hold, it goes on biting for as long as a second and its appetite allow.
