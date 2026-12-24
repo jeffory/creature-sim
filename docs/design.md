@@ -562,3 +562,39 @@ Bar, set before the runs: against solid bodies alone, food found and births each
 | **All** | 0.0% ±1.1 | +3.9% ±1.9 |
 
 Tough garden alone had more births than the bar allows overall. Fast-forward knows nothing of any of this.
+
+## Reach counted in fast-forward
+
+Compared over 40 evolved Food webs (seeds 7501-7540), fast-forward had 0.875 ±0.02 of live's births, and Tidal pools 0.96 ±0.04 rather than the 0.85 measured earlier. Total food matched; it went to the wrong creatures. Adults, which alone can breed, ate about 9% too little and newborns a little too much. Fast-forward measured every distance from the core, as if mouths and flesh did not stick out from it.
+
+**Tried** on saved Food webs, seeds 7541-7560. Births were 0.94 of live under the old rule.
+
+- Counting the bodies' whole reach in hunting alone: prey energy went from 0.85 to 1.18, births stayed at 0.94. So too little hunting was not what held births down.
+- Counting the mouths' whole reach in foraging, with none or half in hunting: births 0.95 and 0.96, but food left lying fell to 0.83.
+- Counting half in both: births 0.98, food lying 0.91. This was kept (`STRETCH`).
+
+**Confirmed on fresh seeds**, 7601-7616, against live with solid plants. The bar, set beforehand: in each habitat drifting food and numbers 0.85 to 1.18 and births at least 0.85, and births of all five together closer to live than before. **Passed.** Shares of live, old rule then new; the populations had evolved under the old one.
+
+| Habitat | Drifting food | Creatures | Births | Energy from prey |
+|---|---|---|---|---|
+| Food web | 1.02, 1.02 | 1.00, 1.00 | 0.90, 0.94 | 0.69, 0.90 |
+| Reef | 1.00, 1.01 | 0.98, 0.96 | 0.93, 1.02 | 0.93, 1.17 |
+| Tidal pools | 1.00, 1.00 | 0.98, 0.96 | 0.92, 0.96 | 1.06, **1.34** |
+| Warm | 1.00, 0.99 | 1.04, 1.04 | 0.98, 0.97 | none |
+| Tough garden | 1.01, 1.01 | 1.06, 1.06 | 1.06, 1.09 | none |
+| **All** | 1.00, 1.01 | 1.00, 0.99 | 0.95, **0.99** | 0.87, 1.11 |
+
+Standard errors are about 0.04 on each habitat's births, 0.02 on all together, and 0.05 to 0.12 on prey.
+
+**What got worse or stayed wrong.** Hunting in Tidal pools now pays too well. Fast-forward still starves only 0.82 as many creatures as live does; why is not known.
+
+**Repeated**, with the same criteria as before:
+
+| Experiment | Seeds | Result |
+|---|---|---|
+| Living water makes bodies grow | 7701-7720 | **Passed**, 20 of 20, none died out |
+| Sand makes muscle evolve | 7741-7760 | **Passed**, 20 of 20, none died out |
+| Darters make swimming evolve | 7761-7780 | **Failed**, 5 of 20 (15 needed), none died out |
+| Warm and cold water shape bodies differently | 7801-7840 | **Passed**, 20 of 20 and 19 of 20 |
+
+None of the 18 scenarios died out in five runs of an hour each (seeds 7901-7905). Vents, tides, handling and transplants were not repeated.

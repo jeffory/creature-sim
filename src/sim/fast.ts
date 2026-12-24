@@ -92,11 +92,22 @@ interface Plan {
   distance: number
 }
 
-/** Pieces of food reached per second at a given speed and food density, when each takes `chew` seconds to swallow. */
-function feedingRate(speed: number, density: number, chew: number, rivals: number): number {
+/**
+ * Share of a body's own reach that brings it closer to a meal. Its mouths and flesh stick out from the core, but not always
+ * towards what it is after. Matched to live runs with `agree-evolved.ts`; without it big bodies go short, and small ones find too much.
+ */
+const STRETCH = 0.5
+const spread = (points: readonly Vec3[]): number => points.reduce((sum, p) => sum + Math.hypot(...p), 0) / Math.max(1, points.length)
+/** How far, on average, a creature's mouths lie from its core. */
+export const mouthReach = (c: Creature): number => spread(c.form.mouths.map(m => m.pos))
+/** How far, on average, all its cells do. */
+export const bodyReach = (c: Creature): number => spread(c.body.cells.slice(0, c.form.cells).map(p => [p.x, p.y, p.z]))
+
+/** Pieces of food reached per second at a given speed and food density, when each takes `chew` seconds to swallow and the mouths lie `out` from the core. */
+function feedingRate(speed: number, density: number, chew: number, rivals: number, out: number): number {
   if (speed < 1e-3 || density <= 0) return 0
   const sensed = 1 - Math.exp(-density * (4 / 3) * Math.PI * SENSE ** 3)
-  const travel = Math.max(0.5, (1 + RIVALRY * rivals ** CROWDING) * NEAREST * density ** (-1 / 3) - REACH) / speed
+  const travel = Math.max(0.5, (1 + RIVALRY * rivals ** CROWDING) * NEAREST * density ** (-1 / 3) - REACH - STRETCH * out) / speed
   // With nothing in range, it wanders until something is.
   const search = 1 / (density * Math.PI * SENSE ** 2 * speed)
   return 1 / ((travel + (1 - sensed) * search) ** OVERLAP + chew ** OVERLAP) ** (1 / OVERLAP)
@@ -168,7 +179,7 @@ export class FastForward {
         const chew = c.chewTime() / c.vigour * (near.crumbs.length + richness / params.foodEnergy) / Math.max(1, n)
         // A darter has to be run down once it takes fright.
         const chase = near.darters.reduce((sum, d) => sum + (SHY - REACH) / Math.max(0.05, pace - d.speed), 0) / Math.max(1, n)
-        for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase, near.rivals))); bites > 0; bites--) {
+        for (let bites = Math.min(n, rng.poisson(feedingRate(pace, near.density, chew + chase, near.rivals, mouthReach(c)))); bites > 0; bites--) {
           const m = nearestOf(c.pos, near)
           // It sets its mind on the nearest piece, even one in water too hot for it, and then hovers at the edge.
           if (!m || (bearable < Infinity && h.heatAt(short(c.pos, placeOf(m), REACH + DASH * pace)) > bearable)) break
@@ -284,7 +295,7 @@ export class FastForward {
         p.prey = keeps ? held : seen.prey
         if (p.prey) {
           hunt = instincts.hunt
-          p.distance = Math.max(0.5, Math.sqrt(squared(c.pos, p.prey.pos)) - REACH)
+          p.distance = Math.max(0.5, Math.sqrt(squared(c.pos, p.prey.pos)) - REACH - STRETCH * (bodyReach(c) + bodyReach(p.prey)))
         }
       }
       const food = hungry && c.chewing <= 0 ? instincts.food : 0, comfort = hungry ? 3 * instincts.comfort * Math.abs(unease) : 0
