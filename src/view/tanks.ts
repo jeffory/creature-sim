@@ -7,6 +7,7 @@ import { FINE, Pace } from './pace.ts'
 import { lights, Portrait, type Sitter } from './portrait.ts'
 import { Scenery, SIZE } from './scenery.ts'
 import type { FromTailor } from './tailor.ts'
+import { nearestTo } from './tap.ts'
 import { Wardrobe } from './wardrobe.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
@@ -195,13 +196,15 @@ export class Tabletop {
     canvas.addEventListener('pointermove', e => { this.pointer = [e.clientX, e.clientY] })
     canvas.addEventListener('pointerleave', () => { if (document.activeElement !== canvas) { this.pointer = null; this.setAim(null) } })
     canvas.addEventListener('pointerup', e => {
-      if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return
+      const finger = e.pointerType === 'touch'
+      // A finger rolls a little as it taps.
+      if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (finger ? 10 : 5)) return
       if (this.aiming) {
         this.setAim(this.target(e.clientX, e.clientY))
         this.fire()
         return
       }
-      const hit = this.touched(this.sight(e.clientX, e.clientY))
+      const hit = this.touched(this.sight(e.clientX, e.clientY)) ?? (finger ? this.nearby(e.clientX, e.clientY) : null)
       handlers.picked(hit?.tank ?? -1, hit?.id ?? 0)
     })
     canvas.addEventListener('focus', () => { if (this.aiming && !this.aim) this.setAim({ tank: 0, pos: [size[0] / 2, this.tanks[0].surface / 2, size[2] / 2] }) })
@@ -246,6 +249,21 @@ export class Tabletop {
   private touched(ray: THREE.Raycaster): { tank: number; id: number; distance: number; point: THREE.Vector3 } | null {
     const hits = this.tanks.flatMap((t, tank) => ray.intersectObject(t.cells).map(h => ({ tank, distance: h.distance, point: h.point, id: t.owners[h.instanceId!] })))
     return hits.sort((a, b) => a.distance - b.distance)[0] ?? null
+  }
+
+  /** The creature drawn nearest a finger, since on a phone they are too small to hit exactly. */
+  private nearby(x: number, y: number): { tank: number; id: number } | null {
+    const r = this.canvas.getBoundingClientRect(), m = new THREE.Matrix4(), p = new THREE.Vector3(), spots: number[] = [], whose: { tank: number; id: number }[] = []
+    this.tanks.forEach((t, tank) => {
+      for (let i = 0; i < t.cells.count; i++) {
+        t.cells.getMatrixAt(i, m)
+        t.group.localToWorld(p.setFromMatrixPosition(m)).project(this.camera)
+        const seen = Math.abs(p.z) <= 1
+        spots.push(seen ? r.left + (p.x + 1) / 2 * r.width : NaN, seen ? r.top + (1 - p.y) / 2 * r.height : NaN)
+        whose.push({ tank, id: t.owners[i] })
+      }
+    })
+    return whose[nearestTo(x, y, spots)] ?? null
   }
 
   /** Where a tool would be used: on the creature pointed at, or midway through the water. */
