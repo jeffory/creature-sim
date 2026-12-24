@@ -22,9 +22,9 @@ export function outcome({ away, population }: Pick<Gone, 'away' | 'population'>)
 export class Homecoming {
   private box = get<HTMLDialogElement>('away')
   private stage: 'closed' | 'asking' | 'playing' | 'told' = 'closed'
-  private on: { play: () => void; stop: () => void }
+  private on: { play: () => void; stop: () => void; /** Discoveries made meanwhile. */ news: () => readonly string[] }
 
-  constructor(on: { play: () => void; stop: () => void }) {
+  constructor(on: Homecoming['on']) {
     this.on = on
     get('away-play').onclick = () => { this.stage = 'playing'; on.play(); this.dress() }
     get('away-stop').onclick = () => { on.stop(); this.stage = 'told'; this.dress() }
@@ -55,7 +55,7 @@ export class Homecoming {
     const longest = Math.max(...gone.map(g => g.seconds))
     get('away-about').textContent = this.stage === 'asking'
       ? `${clock(longest)} ${gone.length > 1 ? 'could have passed in your habitats' : `could have passed in ${gone[0].name}`}. Play it out now? An hour takes a few minutes. You can stop whenever you like, and it stops by itself before everyone dies out.`
-      : this.stage === 'playing' ? 'You can stop at any moment and keep what has happened so far.' : 'The whole story is under Story.'
+      : this.stage === 'playing' ? 'You can stop at any moment and keep what has happened so far.' : `${this.on.news().length ? `New in the field guide: ${this.on.news().join(', ')}. ` : ''}The whole story is under Story.`
     get('away-each').hidden = this.stage === 'asking'
     if (this.stage === 'asking') return
     get('away-each').replaceChildren(...gone.map(g => {

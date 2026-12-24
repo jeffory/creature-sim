@@ -36,7 +36,7 @@ test('a branch that lasts and lives differently becomes a species, and the large
   const { f, pass, as, bs } = forked(20, 10, 'light', 'food'), old = f.kindOf(as[0].id)!.name
   expect(pass(APART - 10)).toEqual([])
   const news = pass(30), made = f.kindOf(bs[3].id)!
-  expect(news).toEqual([`${made.name}, a branch of ${old}, is now a species of its own.`])
+  expect(news).toEqual([expect.stringMatching(new RegExp(`^${made.name}, which split from ${old} at .+, is now a species of its own.$`))])
   expect(f.kindOf(as[5].id)!.name).toBe(old)
   expect(made).toMatchObject({ from: f.kindOf(as[0].id)!.id, alive: 10, living: 'food' })
   expect(made.hue).not.toBe(f.kindOf(as[0].id)!.hue)

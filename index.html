@@ -29,6 +29,7 @@
       <p id="meal-does"></p>
       <p id="tool-help"><span class="mouse">Click</span><span class="finger">Tap</span> in a tank to <span id="tool-does">strike</span>.<span class="keys"> Or press Tab until you reach it, then use the arrow keys, Page up or down, and Enter. Escape puts it away.</span></p>
     </div>
+    <p id="notice" role="status"></p>
     <span id="feed-does" hidden>Drops food where you point.</span><span id="strike-does" hidden>Strikes where you point.</span>
     <canvas id="scene" tabindex="-1" aria-describedby="tool-help" aria-label="Two tanks holding evolving creatures"></canvas>
     <div id="legend">
@@ -40,7 +41,7 @@
       <button id="open-guide" aria-haspopup="dialog">Field guide <span id="guide-count"></span></button>
       <ul class="key" aria-label="What the colours of a body mean"></ul>
     </div>
-    <aside id="creature" hidden><canvas id="likeness" role="img"></canvas><h2></h2><dl></dl><div class="hand"><button data-touch="pet">Pet</button><button data-touch="bully">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
+    <aside id="creature" hidden><canvas id="likeness" role="img"></canvas><h2></h2><dl></dl><div class="hand"><button data-touch="pet" title="Calms it and everyone near it for a while">Pet</button><button data-touch="bully" title="Frightens it and everyone near it">Bully</button><span id="hand-help">Works in live</span></div><div class="send"><button data-relatives="" title="Moves it to the other habitat for good">Send across</button><button data-relatives="1" title="Up to nine of its nearest relatives go too">Send with relatives</button></div><button class="close">Close</button></aside>
   </div>
   <aside id="settings-right" class="settings" aria-labelledby="settings-right-title" hidden></aside>
 </div>
@@ -76,13 +77,13 @@
     <h2 id="guide-title">Field guide</h2>
     <div class="switch" role="group" aria-label="Page">
       <button data-page="discoveries" aria-pressed="true">Discoveries</button>
-      <button data-page="fossils" aria-pressed="false">Fossils</button>
+      <button data-page="fossils" aria-pressed="false">Species record</button>
     </div>
     <button id="guide-close">Close</button>
   </header>
   <div id="discoveries"></div>
   <div id="fossils" hidden>
-    <p id="no-fossils">No fossils yet. Every species that lasts 15 minutes leaves one, and can be brought back later.</p>
+    <p id="no-fossils">No species on record yet. Each that lasts 15 minutes goes in, and can be brought back even after it dies out.</p>
     <ol id="fossil-list" aria-label="Species on record"></ol>
     <section id="fossil" aria-labelledby="fossil-name">
       <canvas id="fossil-likeness" role="img"></canvas>
@@ -99,7 +100,6 @@
   <div id="away-each"></div>
   <footer><button id="away-close"></button><button id="away-stop" hidden>Stop here</button><button id="away-play" class="main">Play it out</button></footer>
 </dialog>
-<p id="notice" role="status"></p>
 <script type="module" src="/src/view/main.ts"></script>
 </body>
 </html>

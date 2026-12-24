@@ -36,7 +36,7 @@ export function icon(id: string, seen: boolean): SVGElement {
   PICTURES[id]?.split('|').forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === '.') return
     const r = document.createElementNS(NS, 'rect')
-    for (const [k, v] of Object.entries({ x: x + 0.04, y: y + 0.04, width: 0.92, height: 0.92, rx: 0.12, fill: seen ? OTHERS[ch] ?? TISSUE_COLOUR[LETTERS[ch]] : 'var(--line)' })) r.setAttribute(k, String(v))
+    for (const [k, v] of Object.entries({ x: x + 0.04, y: y + 0.04, width: 0.92, height: 0.92, rx: 0.12, fill: seen ? OTHERS[ch] ?? TISSUE_COLOUR[LETTERS[ch]] : '#b3c5c6' })) r.setAttribute(k, String(v))
     svg.append(r)
   }))
   return svg

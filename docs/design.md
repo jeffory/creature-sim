@@ -690,4 +690,18 @@ A body feature first counted as discovered once five creatures had it. Mutation 
 | Warm: bullied creatures end bolder than their untouched twins | **Passed**, 18 of 24 (18 needed) |
 | Every scenario for an hour, five seeds each | **Passed**, nothing died out in 100 runs |
 
+The main tests again, on fresh seeds and with their bars unchanged:
+
+| Test | First seed | Result |
+|---|---|---|
+| Living water makes bodies grow | 9401 | **Passed**, 20 of 20 |
+| Sand makes muscle evolve | 9421 | **Passed**, 20 of 20 |
+| Darters make swimming evolve | 9441 | **Failed**, 12 of 20 (15 needed), as before |
+| Warm and cold shape different bodies | 9501 | **Passed**, 20 of 20, and 20 of 20 for the reason expected |
+| Species are named where they should be | 9601 | **Passed**: Warm 10, Food web 8 and Divided 10 of 10 (8 needed) |
+| Splitting without a wall, warm to cold | 9621 | **Failed**, 13 of 20 (15 needed), as before |
+| Splitting without a wall, one temperature | 9621 | **Failed**, 6 of 20 (15 needed); it had been 14 |
+
+Creatures moved to other water (first seed 9701, an exploration without a bar): those that evolved in the same kind of water did better than outsiders in 50 of 96 comparisons, level in 36 and worse in 10.
+
 So life settles on land readily, but does not need muscle to do it. Muscle wins when creatures are bred for crawling alone, so it does help them move; on this shore enough food grows within reach that moving faster pays for itself only sometimes. No setting was changed. The script itself stopped before its verdict, because it took a line of type declaration for a scenario; the runs were complete, and were judged by the same code afterwards.

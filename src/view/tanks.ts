@@ -17,6 +17,10 @@ export const TISSUE_COLOUR: Record<Tissue, string> = {
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
 const KINDS = HUES.map(h => new THREE.Color(h))
+/** What cubes fade towards while another creature is watched, and how far. */
+const PALE = new THREE.Color('#cfdcdd'), FADE = 0.78
+/** How light a creature is among its species, so that neighbours of one colour can be told apart. */
+const shade = (id: number) => 0.72 + 0.56 * ((id * 0.618034) % 1)
 /** How creatures are drawn: with their looks, or as cubes coloured by tissue or by species. */
 export type Dress = 'creatures' | 'cubes' | 'species'
 /** Room for 150 creatures of the largest size, 200 cells. */
@@ -32,7 +36,9 @@ const LEAST_RING = 17, EASE = 0.2
 /** How far beyond the middle things fade out, which tells near creatures from far ones. */
 const HAZE = 105
 /** How long the mark of a tool flares after use. */
-const FLARE_MS = 700
+const FLARE_MS = 900
+/** Pixels at the top left that the switch for looks takes. */
+const SWITCH = 236
 
 /** Sends the first `n` items to the graphics card, not room for the most. None are skipped, since sending nothing would send it all. */
 function send(a: THREE.InstancedBufferAttribute, n: number): void {
@@ -84,7 +90,7 @@ class Tank {
 
   /** Shows a frame, with looks or as cubes. Returns whether somebody in it has never been described. */
   show(f: Frame, dress: Dress): boolean {
-    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3()
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3(), tint = new THREE.Color()
     this.surface = f.surface
     this.scenery.settle(f)
     const shifts = this.shifts(f)
@@ -97,7 +103,10 @@ class Tank {
       const by = shifts.get(f.owners[i])
       if (by) { p.x += by[0]; p.y += by[1]; p.z += by[2] }
       this.cells.setMatrixAt(i, m.compose(p, q, one))
-      this.cells.setColorAt(i, dress === 'species' ? KINDS[f.hues[i]] : COLOURS[f.cells[o + 7]])
+      tint.copy(dress === 'species' ? KINDS[f.hues[i]] : COLOURS[f.cells[o + 7]])
+      if (dress === 'species') tint.multiplyScalar(shade(f.owners[i]))
+      if (f.selected && f.owners[i] !== f.selected.id) tint.lerp(PALE, FADE)
+      this.cells.setColorAt(i, tint)
     }
     this.cells.count = n
     send(this.cells.instanceMatrix, n); send(this.cells.instanceColor!, n)
@@ -108,10 +117,10 @@ class Tank {
     this.cells.visible = !looks
     this.bare.visible = this.wardrobe.group.visible = looks
     if (f.mode !== 'fast') {
-      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, shifts)
+      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, shifts, f.selected?.id)
       unknown = missed
       let k = 0
-      for (let i = 0; i < n; i++) if (bare.has(f.owners[i])) { this.cells.getMatrixAt(i, m); this.bare.setMatrixAt(k, m); this.bare.setColorAt(k++, COLOURS[f.cells[i * CELL_STRIDE + 7]]) }
+      for (let i = 0; i < n; i++) if (bare.has(f.owners[i])) { this.cells.getMatrixAt(i, m); this.bare.setMatrixAt(k, m); this.cells.getColorAt(i, tint); this.bare.setColorAt(k++, tint) }
       this.bare.count = k
       send(this.bare.instanceMatrix, k); send(this.bare.instanceColor!, k)
     }
@@ -199,7 +208,7 @@ class Tank {
   }
 
   /** Shows that a tool was just used: the ball flares, then fades. */
-  flare(share: number): void { (this.aim.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.45 * share }
+  flare(share: number): void { (this.aim.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.5 * share; this.aim.children[0].scale.setScalar((1 + 2.5 * share) / this.aim.scale.x) }
 
   aimAt(pos: Vec3 | null, tool: Tool): void {
     this.aim.visible = !!pos
@@ -448,8 +457,11 @@ export class Tabletop {
     this.renderer.render(this.scene, this.camera)
     this.tanks.forEach((t, i) => {
       const p = t.crown().project(this.camera)
-      tags[i].style.left = `${(p.x + 1) / 2 * this.canvas.clientWidth}px`
-      tags[i].style.top = `${Math.max(46, (1 - p.y) / 2 * this.canvas.clientHeight)}px`
+      const y = (1 - p.y) / 2 * this.canvas.clientHeight, x = (p.x + 1) / 2 * this.canvas.clientWidth, half = tags[i].offsetWidth / 2
+      // Zoomed in, a name stops at the top, beside the switch for looks rather than under it.
+      const top = y < 58 && !this.stacked, from = top && this.canvas.clientWidth >= 700 ? SWITCH : 0
+      tags[i].style.left = `${Math.min(this.canvas.clientWidth - half, Math.max(from + half, x))}px`
+      tags[i].style.top = `${Math.max(this.stacked ? 92 : 58, y)}px`
     })
   }
 }

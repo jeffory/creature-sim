@@ -1,3 +1,4 @@
+import { clock } from './trend.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { Habitat } from '../sim/habitat.ts'
 import type { Creature } from '../sim/life.ts'
@@ -94,7 +95,7 @@ export class Families {
     for (const s of [...this.species.values()]) {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)
       const made = this.split(s, members, alive.length, h.time)
-      if (made) news.push(`${made.name}, a branch of ${s.name}, is now a species of its own.`)
+      if (made) news.push(`${made.name}, which split from ${s.name} at ${clock(made.at)}, is now a species of its own.`)
     }
     for (const s of this.species.values()) {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)

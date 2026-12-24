@@ -162,8 +162,11 @@ function noteFinds(t: TankState, f: Frame): void {
   const fresh = guide.note(f.found, t.scenario.id)
   if (!fresh.length) return
   keepGuide()
+  if (home.open) { news.push(...fresh); return }
   announce(`New in the field guide: ${fresh.join(', ').replace(/, ([A-Z])/g, (_, c) => `, ${c.toLowerCase()}`)}`)
 }
+/** Discoveries made while time away was played out, told at the end. */
+const news: string[] = []
 const NOTICE_MS = 6000
 let noticeTimer = 0
 function announce(text: string): void {
@@ -175,6 +178,7 @@ function announce(text: string): void {
 const book = new Guidebook(guide, {
   portray: (s, canvas) => top.portray(s, canvas),
   revive: (f, side) => { tell(tanks[side], { type: 'revive', genome: f.genome, species: { uid: f.uid, name: f.name } }); announce(`Ten ${f.name} were brought back.`) },
+  named: side => tanks[0].scenario === tanks[1].scenario ? `In the ${tanks[side].side} habitat` : `In ${tanks[side].scenario.name}`,
   living: uid => tanks.some(t => t.frame?.kinds.some(k => k.uid === uid && k.alive)),
   forget: f => { guide.fossils = guide.fossils.filter(o => o !== f); keepGuide() },
 })
@@ -185,12 +189,13 @@ const everyoneGone = (): Gone[] => [...gone].sort(([a], [b]) => tanks.indexOf(a)
 /** The last that was heard of time being played out, which a session forgets once it is stopped. */
 const wentBy = new Map<TankState, NonNullable<Frame['away']>>()
 const home = new Homecoming({
+  news: () => news,
   play: () => { for (const [t, seconds] of gone) tell(t, { type: 'away', seconds }) },
   stop: () => { for (const t of gone.keys()) { tell(t, { type: 'mode', mode: 'paused' }); keepSoon(t) } },
 })
 
 const top = new Tabletop(get('scene'), TANK.size, tanks.map(t => t.colour), {
-  picked: watch, used: (type, tank, pos) => { tell(tanks[tank], type === 'feed' ? { type, pos, meal: meal.value as Meal } : { type, pos }); keepSoon(tanks[tank]) },
+  picked: watch, used: (type, tank, pos) => { announce(type === 'feed' ? `${MEALS[meal.value as Meal][0]} dropped in ${tanks[tank].scenario.name}` : `Lightning struck ${tanks[tank].scenario.name}`); tell(tanks[tank], type === 'feed' ? { type, pos, meal: meal.value as Meal } : { type, pos }); keepSoon(tanks[tank]) },
   dropped: putDown,
 })
 function watch(tank: number, id: number): void {
@@ -251,6 +256,14 @@ for (const key of keys) for (const t of TISSUE_ORDER) {
   const li = document.createElement('li'), i = document.createElement('i')
   i.style.background = TISSUE_COLOUR[t]
   li.append(i, cap(t))
+  key.append(li)
+}
+/** What else is in the water, under the tissues. */
+for (const key of keys) for (const [name, colour] of [['Plant', '#41715b'], ['Loose food', '#5a9a4a']]) {
+  const li = document.createElement('li'), i = document.createElement('i')
+  li.className = 'thing'
+  i.style.background = colour
+  li.append(i, name)
   key.append(li)
 }
 
@@ -321,9 +334,11 @@ function livings({ livings: { light, prey, food } }: Frame): string {
   return `<p title="By where each creature got most of its energy">Living on light ${share(light)}, prey ${share(prey)}, food ${share(food)}</p>`
 }
 
+/** When the last of a population died. */
+const diedOut = (f: Frame) => f.story.findLast(e => e.text === 'The population died out.')?.time
 function drawReport(t: TankState, f: Frame): void {
   const total = Object.values(f.recentDeaths).reduce((a, b) => a + b, 0)
-  const end = f.population ? undefined : f.story.findLast(e => e.text === 'The population died out.')?.time
+  const end = f.population ? undefined : diedOut(f)
   const row = ([cause, name]: [Death, string]) => {
     const n = f.recentDeaths[cause], share = total ? 100 * n / total : 0
     return `<div class="bar" title="${n} of ${total} deaths"><span>${name}</span><span><i style="width:${share}%"></i></span><b>${share > 0 && share < 0.5 ? '&lt;1' : share.toFixed(0)}%</b></div>`
@@ -343,7 +358,7 @@ const fallen = (f: Frame, tide: number) => (1 - f.surface / f.brim) / tide
 function drawTag(t: TankState, f: Frame): void {
   const chosen = t.menu.selectedOptions[0], full = `${t.scenario.name}${t.changed ? ', changed' : ''}`
   if (chosen && chosen.text !== full) { for (const o of t.menu.options) o.text = scenario(o.value, o.value).name; chosen.text = full }
-  const { season, tide } = t.params, notes = [`${clock(f.time)} passed`]
+  const { season, tide } = t.params, end = f.population ? undefined : diedOut(f), notes = [end === undefined ? `${clock(f.time)} passed` : `everyone died by ${clock(end)}`]
   if (f.upheaval) notes.push(f.upheaval)
   if (season && Math.abs(f.seasonal) > season / 2) notes.push(f.seasonal > 0 ? 'summer' : 'winter')
   if (tide && Math.abs(fallen(f, tide) - 0.5) > 0.3) notes.push(fallen(f, tide) > 0.5 ? 'low tide' : 'high tide')
@@ -362,8 +377,8 @@ function drawTag(t: TankState, f: Frame): void {
   }), ...(more > 0 ? [Object.assign(document.createElement('small'), { textContent: `and ${more} more` })] : []))
 }
 
-/** Pixels that the card about a creature covers. */
-const CARD = 310
+/** Pixels that the card about a creature covers, and the key to colours. */
+const CARD = 310, LEGEND = 125
 const likeness = get<HTMLCanvasElement>('likeness')
 function drawCreature(d: Details | null, t?: TankState): void {
   const box = get('creature')
@@ -373,7 +388,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
   box.classList.toggle('aside', t?.side === 'right')
   // On a wide page the tanks move over for it.
   const wide = get('view').clientWidth >= 1000, side = t?.side === 'right' ? 0 : 1
-  top.covered = d && wide ? [side ? 0 : CARD, side ? CARD : 0] : [0, 0]
+  top.covered = wide ? [d && !side ? CARD : LEGEND, d && side ? CARD : 0] : [0, 0]
   if (!d || !t) return
   const { params } = t, cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`
   const body = Object.entries(d.tissues).map(([t, n]) => `${n} ${t}`).join(', ')
@@ -392,10 +407,12 @@ function drawCreature(d: Details | null, t?: TankState): void {
   if (params.sand || t.frame!.buried.length) rows.push(['Digs down to', d.digs ? `${d.digs.toFixed(0)} deep` : 'Cannot dig'])
   if (params.darters || t.frame!.darters.length) rows.push(['Can catch darters up to', `speed ${(100 * d.outruns).toFixed(0)}`])
   if (params.swallowing) rows.push(['Mouth opens', `${(100 * d.gape).toFixed(0)}%`], ['Can swallow', d.swallows ? `Up to ${cells(d.swallows)}` : 'Nothing'])
+  const [alone, along] = document.querySelectorAll<HTMLButtonElement>('#creature .send button'), there = tanks[0].scenario === tanks[1].scenario ? `the ${other(t).side}` : other(t).scenario.name
+  if (alone.textContent !== `Send to ${there}`) { alone.textContent = `Send to ${there}`; along.textContent = 'With its relatives' }
   // The button is never rebuilt, so a press cannot be lost between updates.
   likeness.setAttribute('aria-label', `Portrait of No. ${d.id}`)
   box.querySelector('h2')!.textContent = `No. ${d.id}, generation ${d.generation}`
-  if (mode === 'live') get('hand-help').textContent = d.nearby ? `Also reaches ${d.nearby} nearby` : 'Nobody else is near'
+  if (mode === 'live') get('hand-help').textContent = `Calm or frighten it${d.nearby ? ` and ${d.nearby} near it` : ''}`
   box.querySelector('dl')!.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
 }
 const hands = [...document.querySelectorAll<HTMLButtonElement>('#creature .hand button')]
@@ -420,7 +437,7 @@ function drawDock(): void {
   greet()
   if (!get('welcome').hidden) return
   if (view === 'story') { drawStory(); return }
-  if (view === 'species') { tanks.forEach((t, i) => trees[i].draw(t.frame?.kinds ?? [], t.frame?.time ?? 0)); return }
+  if (view === 'species') { tanks.forEach((t, i) => trees[i].draw(t.frame?.kinds ?? [], t.frame?.time ?? 0, Math.max(...tanks.map(o => o.frame?.time ?? 0)))); return }
   const same = tanks[0].scenario === tanks[1].scenario
   trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [], story: t.frame?.story ?? [] })), Number(trait.value), view === 'table')
 }

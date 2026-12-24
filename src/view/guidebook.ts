@@ -19,6 +19,8 @@ export interface BookHandlers {
   forget: (f: Fossil) => void
   /** Whether any of a species are alive now. */
   living: (uid: string) => boolean
+  /** What to call each habitat. */
+  named: (side: number) => string
 }
 
 /** The window that shows the field guide: what evolution has done so far, and the species of the past. */
@@ -65,10 +67,10 @@ export class Guidebook {
 
   private drawDiscoveries(): void {
     get('discoveries').replaceChildren(...[...new Set(DISCOVERIES.map(d => d.group))].map(group => make('section', {},
-      make('h3', { textContent: group }),
+      make('h3', { textContent: group }), ...(group === 'Bodies' ? [make('p', { textContent: 'A feature counts once three in ten creatures of a habitat carry it.' })] : []),
       make('ul', {}, ...DISCOVERIES.filter(d => d.group === group).map(d => {
         const seen = this.guide.seen.get(d.id)
-        const li = make('li', { className: seen ? 'seen' : '' }, icon(d.id, !!seen), make('b', { textContent: d.name }), make('span', { textContent: seen ? `First seen in ${placeOf(seen.scenario)}, ${clock(seen.time)} in` : d.hint }))
+        const li = make('li', { className: seen ? 'seen' : '' }, icon(d.id, !!seen), make('b', { textContent: d.name }), make('span', { textContent: seen ? `${d.tissue ? 'Common' : 'First seen'} in ${placeOf(seen.scenario)}, ${clock(seen.time)} in` : d.hint }))
         if (!seen) li.setAttribute('aria-label', `Not seen yet: ${d.name}. ${d.hint}`)
         return li
       })))))
@@ -96,8 +98,9 @@ export class Guidebook {
     get('fossil-name').textContent = f.name
     get('fossil-facts').replaceChildren(...([
       ['Now', alive ? 'Still alive' : 'Died out'], [alive ? 'Lives in' : 'Lived in', placeOf(f.scenario)], [alive ? 'Has lasted' : 'Lasted', `${clock(f.until - f.from)}, from ${clock(f.from)}`], [alive ? 'Lives on' : 'Lived on', LIVES[f.living]],
-      ['Most alive at once', String(f.most)], ['Body', [...tissues].map(([t, n]) => `${n} ${t}`).join(', ')],
+      ['Most alive at once', String(f.most)], ['Typical body', [...tissues].map(([t, n]) => `${n} ${t}`).join(', ')],
     ] as const).flatMap(([k, v]) => [make('dt', { textContent: k }), make('dd', { textContent: v })]))
+    for (const b of this.box.querySelectorAll<HTMLButtonElement>('[data-side]')) b.textContent = this.on.named(Number(b.dataset.side))
     get('revive-what').textContent = alive ? 'Add ten more' : 'Bring back ten'
     this.on.portray({ id: 1, genome: f.genome, cells: body.length }, this.canvas)
   }
