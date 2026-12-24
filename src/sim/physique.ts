@@ -4,6 +4,8 @@ import { TISSUES } from './tissue.ts'
 
 /** How much of a bare face's heat an insulated face lets through. */
 const INSULATED = 0.15
+/** How much of what a bare face loses in drying air gets out through armour and through insulation. */
+const SHELL = 0.1, COAT = 0.4
 /**
  * Turning inertia of the water carried along by every part. Without it, heavy limbs hinged on a
  * single light cell make the joint solver create energy from nothing.
@@ -29,6 +31,8 @@ export interface PartPhysique {
   /** Sum over exposed faces of squared distance from the centre of mass; resists turning. */
   spread: number
   thrusts: ThrustGroup[]
+  /** Where its outer cells are: what touches the ground. */
+  shell: Vec3[]
   muscle: number
 }
 
@@ -49,6 +53,10 @@ export interface Physique {
   armour: number
   spikes: number
   mouths: { part: number; pos: Vec3; core: boolean }[]
+  /** Eyes that can see out. */
+  eyes: number
+  /** Outer faces through which it dries, out of the water. Armour and insulation hold water in. */
+  skin: number
 }
 
 export function physique(body: Body, count = body.cells.length): Physique {
@@ -56,7 +64,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
   const at = new Map(cells.map((c, i) => [`${c.x},${c.y},${c.z}`, i]))
   const partCount = 1 + cells.reduce((m, c) => Math.max(m, c.part), 0)
   const parts: PartPhysique[] = body.parts.slice(0, partCount).map(p => ({
-    ...p, mass: 0, com: [0, 0, 0], inertia: [CARRIED_WATER, CARRIED_WATER, CARRIED_WATER], faces: [], spread: 0, thrusts: [], muscle: 0,
+    ...p, mass: 0, com: [0, 0, 0], inertia: [CARRIED_WATER, CARRIED_WATER, CARRIED_WATER], faces: [], spread: 0, thrusts: [], shell: [], muscle: 0,
   }))
   for (const c of cells) {
     const p = parts[c.part], m = TISSUES[c.tissue].mass
@@ -66,7 +74,7 @@ export function physique(body: Body, count = body.cells.length): Physique {
   }
   for (const p of parts) p.com = p.com.map(v => v / p.mass) as Vec3
 
-  const out: Physique = { cells: count, parts, conductance: 0, upkeep: 0, store: 0, build: 0, leaves: 0, armour: 0, spikes: 0, mouths: [] }
+  const out: Physique = { cells: count, parts, conductance: 0, upkeep: 0, store: 0, build: 0, leaves: 0, armour: 0, spikes: 0, mouths: [], eyes: 0, skin: 0 }
   let surface = 0
   for (const c of cells) {
     const p = parts[c.part], info = TISSUES[c.tissue]
@@ -96,7 +104,10 @@ export function physique(body: Body, count = body.cells.length): Physique {
     if (exposed && (c.tissue === 'mouth' || c.tissue === 'core')) {
       out.mouths.push({ part: c.part, pos: [c.x, c.y, c.z], core: c.tissue === 'core' })
     }
+    if (exposed) p.shell.push([c.x, c.y, c.z])
     surface += exposed
+    out.skin += exposed * (c.tissue === 'armour' ? SHELL : c.tissue === 'insulation' ? COAT : 1)
+    if (c.tissue === 'eye' && exposed) out.eyes++
     if (c.tissue === 'armour') out.armour += exposed
     if (c.tissue === 'spike') out.spikes += exposed
     if (c.tissue === 'leaf') out.leaves += exposed / 6

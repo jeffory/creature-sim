@@ -34,6 +34,17 @@ const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SHA
 /** A fixed pseudo-random number from 0 to 1 for a place, so that scenery holds still between frames. */
 const quirk = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
 
+/** Height of the ground at a distance along a tank, from its corners. */
+export function heightAt(corners: readonly [number, number][], x: number): number {
+  const i = Math.max(1, corners.findIndex(([at]) => at >= x)), [a, low] = corners[i - 1], [b, high] = corners[i]
+  return low + (high - low) * (x - a) / (b - a)
+}
+/** How much taller than the ground weed grows on land. */
+const GRASS = 2.4
+/** Beside sand, the orange of warm water would not look like water. */
+const SEA = new THREE.Color('#2f93bd'), BLUE = 0.8
+const SEABED = new THREE.Color('#c9b48d'), BEACH = new THREE.Color('#ead7ab'), SOIL = new THREE.Color('#b9a06f'), DEPTHS = new THREE.Color('#8f7a5c')
+
 /** A few cubes leaning out of one root. */
 function tuft(): THREE.BufferGeometry {
   const cubes = [[0, 0, 0, 0.8], [0, 0.75, 0, 0.6], [0.6, 0.45, 0.1, 0.5], [-0.55, 0.5, 0.25, 0.5], [0.05, 0.4, -0.6, 0.5], [0.95, 0.95, 0.15, 0.36], [-0.9, 1, 0.4, 0.36], [0, 1.3, 0.05, 0.4]]
@@ -52,10 +63,17 @@ export class Scenery {
   private wall: THREE.Group
   private top: THREE.Mesh
   private surface = Infinity
+  private brim = 0
   private glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private tufts = new THREE.InstancedMesh(tuft(), new THREE.MeshLambertMaterial(), MOST_PLANTS)
   private stalks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#4f7f68', transparent: true, opacity: 0.45 }), MOST_PLANTS)
   private bed: THREE.Mesh
+  private earth = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }))
+  /** The corners of the ground, or none if the floor is flat. */
+  private corners: [number, number][] = []
+  private shaped = ''
+  /** The near and far faces of water that lies against land. */
+  private sea = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SEA, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }))
   private mounds = new THREE.InstancedMesh(mergeGeometries([new THREE.BoxGeometry(1.5, 0.4, 1.5).translate(0, 0.2, 0), new THREE.BoxGeometry(0.8, 0.4, 0.8).translate(0.1, 0.6, 0)]), new THREE.MeshLambertMaterial(), MOST_BURIED)
   private darters = new THREE.InstancedMesh(fish(), new THREE.MeshLambertMaterial(), MOST_DARTERS)
   private weed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1, 0.34).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#93b04a', transparent: true, opacity: 0.38, depthWrite: false }), MOST_STEMS)
@@ -104,25 +122,47 @@ export class Scenery {
     this.mounds.setColorAt(0, SHALLOW)
     this.darters.setColorAt(0, SLOW)
     this.blast.visible = false
-    this.group.add(this.top, this.water, this.wall, this.glow, edges, base, this.bed, this.mounds, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
+    this.earth.visible = false
+    this.group.add(this.earth, this.sea, this.top, this.water, this.wall, this.glow, edges, base, this.bed, this.mounds, this.darters, this.tufts, this.stalks, this.weed, this.blast, this.bolt, this.rocks, this.motes, this.streaks)
   }
 
   /** Forgets which strikes were already shown, for a tank that starts over. */
   reset(): void { this.seen = null }
 
+  /** Height of whatever things stand on: the ground, or the glass below the water. */
+  floor(x: number): number { return this.corners.length ? heightAt(this.corners, x) : FLOOR }
+
+  /** Whether there is dry land. */
+  get landed(): boolean { return this.corners.length > 0 }
+
+  /** Shapes the ground, on which everything else is then placed. */
+  settle({ land, brim }: Frame): void {
+    const shaped = JSON.stringify(land?.corners ?? [])
+    if (shaped === this.shaped) return
+    this.shaped = shaped
+    this.raise(land?.corners ?? [], brim)
+    this.planted = ''; this.vents = []
+  }
+
   show(f: Frame, light: number, acid: number, now: number): void {
     this.wall.visible = f.wall
+    this.brim = f.brim
     const [w, h, d] = this.size
     for (const m of [this.water, this.glow]) { m.scale.y = f.surface / h; m.position.y = f.surface / 2 }
     if (f.surface !== this.surface) { this.surface = f.surface; if (this.calm.matches) { this.rise(0); this.flow(0) } }
     this.top.visible = f.surface < h - 0.05
     this.top.position.set(w / 2, f.surface, d / 2)
+    const top = this.top.material as THREE.MeshBasicMaterial
+    top.color.set(f.land ? SEA : '#ffffff'); top.opacity = f.land ? 0.42 : 0.2
+    this.sea.visible = !!f.land
+    if (f.land) this.fill(f)
     this.tint(f, acid)
-    this.glow.visible = light > 0
+    // Against land the glow would hide the water.
+    this.glow.visible = light > 0 && !f.land
     this.glow.material.opacity = Math.min(0.75, 0.2 + light * 1.8)
     this.plant(f.plants)
     this.shoal(f.darters)
-    this.bed.visible = f.sand
+    this.bed.visible = f.sand && !f.land
     this.heap(f.buried)
     const planted = JSON.stringify(f.weed)
     if (f.current !== this.current) { this.current = f.current; this.streaks.count = f.current ? STREAKS : 0; this.flow(0) }
@@ -133,15 +173,57 @@ export class Scenery {
     if (fresh >= 0 && now - this.flashAt > FLASH_GAP) { this.flashAt = now; this.strike(f.scars[fresh].pos) }
   }
 
+  /** Builds the ground: a block as deep as the tank with its corners for a skyline. Sand below the water, paler on the beach, soil inland. */
+  private raise(corners: [number, number][], brim: number): void {
+    this.corners = corners
+    this.earth.visible = corners.length > 0
+    if (!corners.length) return
+    // Just inside the glass, so that the two do not flicker.
+    const [w, , d] = this.size, from = FLOOR + 0.03, to = w - from, deep = d - 2 * from, xs = [from, ...Array.from({ length: w + 1 }, (_, i) => i), ...corners.map(c => c[0]), to].filter(x => x >= from && x <= to).sort((a, b) => a - b).filter((x, i, all) => !i || x - all[i - 1] > 1e-3)
+    const at: number[] = [], paint: number[] = [], c = new THREE.Color(), bottom = FLOOR + 0.03
+    const shade = (x: number) => { const up = heightAt(corners, x) - brim; return up < 0 ? c.lerpColors(BEACH, SEABED, Math.min(1, -up / 5)) : c.lerpColors(BEACH, SOIL, Math.min(1, up / 1.6)) }
+    const quad = (...p: [number, number, number, boolean][]) => { for (const k of [0, 1, 2, 0, 2, 3]) { const [x, y, z, low] = p[k]; at.push(x, y, z); if (low) c.copy(DEPTHS); else shade(x); paint.push(c.r, c.g, c.b) } }
+    for (let i = 1; i < xs.length; i++) {
+      const a = xs[i - 1], b = xs[i], ya = heightAt(corners, a), yb = heightAt(corners, b), z = from + deep
+      quad([a, ya, z, false], [b, yb, z, false], [b, yb, from, false], [a, ya, from, false])
+      quad([a, bottom, z, true], [b, bottom, z, true], [b, yb, z, false], [a, ya, z, false])
+      quad([b, bottom, from, true], [a, bottom, from, true], [a, ya, from, false], [b, yb, from, false])
+    }
+    const y = heightAt(corners, to)
+    quad([to, bottom, from + deep, true], [to, bottom, from, true], [to, y, from, false], [to, y, from + deep, false])
+    this.earth.geometry.dispose()
+    const g = this.earth.geometry = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3))
+    g.computeVertexNormals()
+  }
+
+  /** Fills the water in against the ground, up to where it reaches now. */
+  private fill({ land, surface }: Frame): void {
+    const from = FLOOR + 0.02, edge = Math.min(land!.waterline, this.size[0] - from), xs = [from, ...this.corners.map(c => c[0]).filter(x => x > from && x < edge), edge], at: number[] = []
+    for (const z of [this.size[2] - from, from]) for (let i = 1; i < xs.length; i++) {
+      const a = xs[i - 1], b = xs[i], ya = this.floor(a), yb = this.floor(b)
+      at.push(a, ya, z, b, yb, z, b, surface, z, a, ya, z, b, surface, z, a, surface, z)
+    }
+    const old = this.sea.geometry.getAttribute('position')
+    // The tide moves it many times a second, so the same memory is used again.
+    if (old?.count === at.length / 3) { (old.array as Float32Array).set(at); old.needsUpdate = true; return }
+    this.sea.geometry.dispose()
+    this.sea.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+    this.sea.frustumCulled = false
+  }
+
   private plant(plants: Float32Array): void {
     const n = this.tufts.count = this.stalks.count = Math.min(MOST_PLANTS, plants.length / 4)
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
       const [x, y, z, tough] = plants.subarray(4 * i, 4 * i + 4)
       q.setFromAxisAngle(up, quirk(x, z) * Math.PI * 2)
-      this.tufts.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(SIZE * (0.35 + 0.22 * Math.sqrt(tough)))))
+      // What grows on the ground stands on it.
+      const large = SIZE * (0.35 + 0.22 * Math.sqrt(tough)), floor = this.floor(x)
+      this.tufts.setMatrixAt(i, m.compose(p.set(x, Math.max(y, floor + 0.8 * large), z), q, s.setScalar(large)))
       this.tufts.setColorAt(i, c.lerpColors(SOFT, TOUGH, Math.min(1, Math.log(tough / 1.5) / Math.log(20))))
-      this.stalks.setMatrixAt(i, m.compose(p.set(x, FLOOR, z), q, s.set(SIZE, y - FLOOR, SIZE)))
+      this.stalks.setMatrixAt(i, m.compose(p.set(x, floor, z), q, s.set(SIZE, Math.max(0.01, y - floor), SIZE)))
     }
     this.tufts.instanceMatrix.needsUpdate = this.stalks.instanceMatrix.needsUpdate = this.tufts.instanceColor!.needsUpdate = true
   }
@@ -151,7 +233,7 @@ export class Scenery {
     const n = this.mounds.count = Math.min(MOST_BURIED, buried.length / 3), m = new THREE.Matrix4(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
       const [x, z, depth] = buried.subarray(3 * i, 3 * i + 3), s = SIZE * (0.5 + 0.18 * Math.sqrt(depth))
-      this.mounds.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, FLOOR + 0.45, z))
+      this.mounds.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, this.corners.length ? this.floor(x) - 0.05 : FLOOR + 0.45, z))
       this.mounds.setColorAt(i, c.lerpColors(SHALLOW, DEEP, Math.min(1, Math.log(depth / 1.5) / Math.log(20))))
     }
     this.mounds.instanceMatrix.needsUpdate = this.mounds.instanceColor!.needsUpdate = true
@@ -170,11 +252,11 @@ export class Scenery {
   }
 
   /** Colours the water by its temperature, from the warm side to the cold. */
-  private tint({ water, contrast, wall }: Frame, acid: number): void {
+  private tint({ water, contrast, wall, land }: Frame, acid: number): void {
     const at = this.water.geometry.getAttribute('position'), colour = this.water.geometry.getAttribute('color'), c = new THREE.Color()
     for (let i = 0; i < at.count; i++) {
       const x = at.getX(i), cold = wall ? Math.sign(x) : Math.tanh(x / 4)
-      waterColour(water - contrast / 2 * cold, c).lerp(SOUR, Math.min(0.6, acid * 20))
+      waterColour(water - contrast / 2 * cold, c).lerp(SEA, land ? BLUE : 0).lerp(SOUR, Math.min(0.6, acid * 20))
       colour.setXYZ(i, c.r, c.g, c.b)
     }
     colour.needsUpdate = true
@@ -189,7 +271,7 @@ export class Scenery {
       for (let i = 0; i < ROCKS; i++) {
         const a = i / ROCKS * 2 * Math.PI, k = quirk(x + i, z), tall = 1.2 + 1.8 * k
         q.setFromAxisAngle(up, a + k)
-        this.rocks.setMatrixAt(v * ROCKS + i, m.compose(new THREE.Vector3(x + 1.5 * Math.cos(a), FLOOR + tall / 2, z + 1.5 * Math.sin(a)), q, new THREE.Vector3(1.1, tall, 1.1)))
+        this.rocks.setMatrixAt(v * ROCKS + i, m.compose(new THREE.Vector3(x + 1.5 * Math.cos(a), this.floor(x) + tall / 2, z + 1.5 * Math.sin(a)), q, new THREE.Vector3(1.1, tall, 1.1)))
       }
     })
     this.rocks.instanceMatrix.needsUpdate = true
@@ -199,10 +281,10 @@ export class Scenery {
   /** Motes drift up each vent, spreading and shrinking as they go. */
   private rise(now: number): void {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion()
-    this.vents.forEach(([x, , z], v) => {
+    this.vents.forEach(([x, y, z], v) => {
       for (let i = 0; i < MOTES; i++) {
         const k = quirk(x + i, z), t = (i / MOTES + now / 9000) % 1, a = k * 2 * Math.PI + 2 * t, r = 0.5 + 2.6 * t * k
-        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), Math.min(PLUME_HEIGHT, this.surface) * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.65 * (1 - t) + 0.15)))
+        this.motes.setMatrixAt(v * MOTES + i, m.compose(new THREE.Vector3(x + r * Math.cos(a), y + Math.max(1, Math.min(PLUME_HEIGHT, this.surface - y)) * t, z + r * Math.sin(a)), q, new THREE.Vector3().setScalar(0.65 * (1 - t) + 0.15)))
       }
     })
     this.motes.instanceMatrix.needsUpdate = true
@@ -229,7 +311,8 @@ export class Scenery {
         // The golden angle spreads stems evenly over a disc.
         const r = w.r * Math.sqrt((i + 0.5) / stems), a = i * 2.39996, x = w.x + r * Math.cos(a), z = w.z + r * Math.sin(a), k = quirk(x, z)
         q.setFromAxisAngle(axis.set(Math.cos(a * 3), 0, Math.sin(a * 3)), 0.05 * k)
-        this.weed.setMatrixAt(n++, m.compose(p.set(x, FLOOR, z), q, s.set(1, (this.size[1] - FLOOR) * (0.82 + 0.18 * k), 1)))
+        const floor = this.floor(x), tall = Math.max(GRASS, this.brim - floor)
+        this.weed.setMatrixAt(n++, m.compose(p.set(x, floor, z), q, s.set(1, tall * (0.82 + 0.18 * k), 1)))
       }
     }
     this.weed.count = n

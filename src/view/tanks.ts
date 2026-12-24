@@ -13,7 +13,7 @@ import { Wardrobe } from './wardrobe.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
 export const TISSUE_COLOUR: Record<Tissue, string> = {
-  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#6cc936', armour: '#7a8691', spike: '#26313a',
+  core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#6cc936', armour: '#7a8691', spike: '#26313a', eye: '#12a594',
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
 const KINDS = HUES.map(h => new THREE.Color(h))
@@ -70,12 +70,15 @@ class Tank {
   show(f: Frame, camera: THREE.Camera, dress: Dress): boolean {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3()
     this.surface = f.surface
+    this.scenery.settle(f)
+    const lifts = this.lifts(f)
     const n = Math.min(MOST_CELLS, f.owners.length)
     for (let i = 0, o = 0; i < n; i++, o += CELL_STRIDE) {
       p.fromArray(f.cells, o); q.fromArray(f.cells, o + 3)
       // A creature's first cell is its core.
       if (i === 0 || f.owners[i] !== f.owners[i - 1]) core.copy(p)
       p.sub(core).multiplyScalar(SIZE).add(core)
+      p.y += lifts.get(f.owners[i]) ?? 0
       this.cells.setMatrixAt(i, m.compose(p, q, one))
       this.cells.setColorAt(i, dress === 'species' ? KINDS[f.hues[i]] : COLOURS[f.cells[o + 7]])
     }
@@ -88,7 +91,7 @@ class Tank {
     this.cells.visible = !looks
     this.bare.visible = this.wardrobe.group.visible = looks
     if (f.mode !== 'fast') {
-      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies)
+      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, lifts)
       unknown = missed
       let k = 0
       for (let i = 0; i < n; i++) if (bare.has(f.owners[i])) { this.cells.getMatrixAt(i, m); this.bare.setMatrixAt(k, m); this.bare.setColorAt(k++, COLOURS[f.cells[i * CELL_STRIDE + 7]]) }
@@ -97,11 +100,12 @@ class Tank {
     }
     this.owners = f.owners
     this.food.count = Math.min(MOST_FOOD, f.food.length / 3)
-    for (let i = 0; i < this.food.count; i++) this.food.setMatrixAt(i, m.makeScale(SIZE, SIZE, SIZE).setPosition(f.food[3 * i], f.food[3 * i + 1], f.food[3 * i + 2]))
+    for (let i = 0; i < this.food.count; i++) this.food.setMatrixAt(i, m.makeScale(SIZE, SIZE, SIZE).setPosition(f.food[3 * i], f.land ? Math.max(f.food[3 * i + 1], this.scenery.floor(f.food[3 * i]) + 0.2) : f.food[3 * i + 1], f.food[3 * i + 2]))
     this.food.instanceMatrix.needsUpdate = true
     this.ring.visible = !!f.selected
     if (f.selected) {
       this.ring.position.fromArray(f.selected.pos)
+      this.ring.position.y += lifts.get(f.selected.id) ?? 0
       this.ring.quaternion.copy(camera.quaternion)
       this.ring.scale.setScalar(SIZE * (1.8 + Math.cbrt(f.selected.cells)))
     }
@@ -109,13 +113,49 @@ class Tank {
     return unknown
   }
 
-  /** The middle of the water that a line of sight passes through, or null if it misses. */
+  /** How much higher to draw those on land. Drawn smaller about their cores, they would hover; in fast-forward, which does not know how they lie, they would sink in. */
+  private lifts(f: Frame): Map<number, number> {
+    const lifts = new Map<number, number>()
+    if (!f.land) return lifts
+    for (let i = 0; i < f.owners.length;) {
+      const id = f.owners[i], x = f.cells[i * CELL_STRIDE], y = f.cells[i * CELL_STRIDE + 1], near = Math.min(1, (x - f.land.waterline) / 2 + 1)
+      let gap = Infinity, drawn = Infinity
+      for (; i < f.owners.length && f.owners[i] === id; i++) {
+        const o = i * CELL_STRIDE, cx = f.cells[o], cy = f.cells[o + 1]
+        gap = Math.min(gap, cy - 0.5 - this.scenery.floor(cx))
+        drawn = Math.min(drawn, y + SIZE * (cy - 0.5 - y) - this.scenery.floor(x + SIZE * (cx - x)))
+      }
+      if (near > 0) lifts.set(id, near * (Math.max(0, gap) - drawn))
+    }
+    return lifts
+  }
+
+  /** Brings a point into the water, or onto the ground. */
+  reachable([x, y, z]: Vec3): Vec3 {
+    const floor = Math.max(0, this.scenery.floor(x))
+    return [x, Math.max(floor, Math.min(this.surface, y)), z]
+  }
+
+  /** The ground that a line of sight meets, or the middle of the water it passes through, or null if it misses both. */
   within(ray: THREE.Ray): Vec3 | null {
     const local = ray.clone().applyMatrix4(this.group.matrixWorld.clone().invert()), box = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(this.size[0], this.surface, this.size[2]))
+    if (this.scenery.landed) return this.overLand(local)
     const near = local.intersectBox(box, new THREE.Vector3())
     if (!near) return null
     const back = new THREE.Ray(local.at(1000, new THREE.Vector3()), local.direction.clone().negate()), far = back.intersectBox(box, new THREE.Vector3())
     return near.add(far ?? near).multiplyScalar(0.5).toArray() as Vec3
+  }
+
+  private overLand(ray: THREE.Ray): Vec3 | null {
+    const p = new THREE.Vector3(), [w, h, d] = this.size, water: Vec3[] = []
+    // Steps short enough that no ground is missed.
+    for (let t = 0; t < 600; t += 0.4) {
+      ray.at(t, p)
+      if (p.x < 0 || p.x > w || p.z < 0 || p.z > d || p.y > h) continue
+      if (p.y < this.scenery.floor(p.x)) { if (!water.length) return this.reachable(p.toArray() as Vec3); break }
+      if (p.y <= this.surface) water.push(p.toArray() as Vec3)
+    }
+    return water[water.length >> 1] ?? null
   }
 
   aimAt(pos: Vec3 | null, tool: Tool): void {
@@ -210,7 +250,7 @@ export class Tabletop {
       const hit = this.touched(this.sight(e.clientX, e.clientY)) ?? (finger ? this.nearby(e.clientX, e.clientY) : null)
       handlers.picked(hit?.tank ?? -1, hit?.id ?? 0)
     })
-    canvas.addEventListener('focus', () => { if (this.aiming && !this.aim) this.setAim({ tank: 0, pos: [size[0] / 2, this.tanks[0].surface / 2, size[2] / 2] }) })
+    canvas.addEventListener('focus', () => { if (this.aiming && !this.aim) this.setAim({ tank: 0, pos: this.tanks[0].reachable([size[0] / 2, this.tanks[0].surface / 2, size[2] / 2]) }) })
     canvas.addEventListener('keydown', e => { if (this.aiming && this.steer(e.key)) e.preventDefault() })
   }
 
@@ -237,8 +277,7 @@ export class Tabletop {
     if (axis === 0 && pos[0] < 0 && tank > 0) { tank--; pos[0] = this.size[0] }
     if (axis === 0 && pos[0] > this.size[0] && tank < this.tanks.length - 1) { tank++; pos[0] = 0 }
     pos[axis] = Math.min(this.size[axis], Math.max(0, pos[axis]))
-    pos[1] = Math.min(this.tanks[tank].surface, pos[1])
-    this.setAim({ tank, pos })
+    this.setAim({ tank, pos: this.tanks[tank].reachable(pos) })
     return true
   }
 
@@ -318,7 +357,7 @@ export class Tabletop {
     if (unknown) this.describedAt = now
     this.order()
     // The aim follows a falling tide down.
-    if (this.aim?.tank === tank && this.aim.pos[1] > f.surface) this.setAim({ tank, pos: [this.aim.pos[0], f.surface, this.aim.pos[2]] })
+    if (this.aim?.tank === tank) { const pos = this.tanks[tank].reachable(this.aim.pos); if (pos[1] !== this.aim.pos[1]) this.setAim({ tank, pos }) }
     this.tanks[tank].scenery.show(f, light, acid, performance.now())
     return unknown
   }

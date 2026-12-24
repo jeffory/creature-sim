@@ -44,8 +44,8 @@ export class Wardrobe {
   private strip(d: Dressed): void { for (const m of d.meshes) { m.geometry.dispose(); this.group.remove(m) } d.meshes = [] }
   private drop(id: number): void { const d = this.all.get(id); if (d) { this.strip(d); this.all.delete(id) } }
 
-  /** Moves everyone to where they are in a frame. Returns who has nothing to wear yet, and whether anyone is unheard of. */
-  pose(bodies: Float32Array): { bare: Set<number>; unknown: boolean } {
+  /** Moves everyone to where they are in a frame. Returns who has nothing to wear yet, and whether anyone is unheard of. `lifts` is how much higher some are drawn. */
+  pose(bodies: Float32Array, lifts: Map<number, number> = new Map()): { bare: Set<number>; unknown: boolean } {
     const here = new Set<number>(), bare = new Set<number>(), core = new THREE.Vector3()
     let unknown = false
     for (let o = 0; o < bodies.length;) {
@@ -59,6 +59,7 @@ export class Wardrobe {
         m.visible = i < parts
         if (!m.visible) return
         m.position.fromArray(bodies, o + 3 + 7 * i).sub(core).multiplyScalar(this.size).add(core)
+        m.position.y += lifts.get(id) ?? 0
         m.quaternion.fromArray(bodies, o + 6 + 7 * i)
       })
       o += 3 + 7 * parts

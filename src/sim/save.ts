@@ -8,7 +8,7 @@ import type { Upheaval } from './upheaval.ts'
 
 const VERSION = 1
 /** What a creature carries besides its genome, which its body regrows from. */
-const CARRIED = ['energy', 'temp', 'age', 'wear', 'generation', 'parent', 'children', 'line', 'eaten', 'spent', 'sunned', 'hunted', 'chill', 'chewing', 'hurt', 'mood', 'vigour'] as const
+const CARRIED = ['energy', 'temp', 'age', 'wear', 'generation', 'parent', 'children', 'line', 'eaten', 'spent', 'sunned', 'hunted', 'chill', 'chewing', 'hurt', 'mood', 'vigour', 'wet', 'homing'] as const
 
 export type SavedCreature = Record<typeof CARRIED[number], number> & { id: number; genome: Genome; cells: number; pos: Vec3 }
 /** A habitat as plain data. */

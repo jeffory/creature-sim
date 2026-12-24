@@ -16,6 +16,13 @@ const MUSCLE_TORQUE = 15, MUSCLE_STIFFNESS = 45, MUSCLE_DAMPING = 1.5
 const TENDON = 0.8
 /** A joint without muscle is a weak spring. */
 const LIMP_STIFFNESS = 1, LIMP_DAMPING = 0.15
+/** Out of the water a body has weight, cells grip what they touch, and air hardly slows anything. */
+const WEIGHT = 3, GRIP = 0.7, AIR = 0.02
+/** The solver grips harder along the diagonals, so creeping needs a good margin over friction, or bodies get stuck facing some ways.
+ * A bare core can drag itself along the ground, though hardly more than its own weight, and only while it is as near the ground as this. */
+const CREEP_PUSH = 4.5, CREEP_SPEED = 0.4, CREEP_HEIGHT = 2
+/** Room left between the ground and a body set down on it, since cells have corners and the ground slopes. */
+const CLEAR = 0.25
 /** Bodies faster than this have broken the solver. */
 const MAX_SPEED = 40
 
@@ -32,6 +39,26 @@ export function newWorld(): World {
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
   world.timestep = DT
   return world
+}
+
+/** Where the ground lies, by distance along the habitat, and how high the water stands. */
+export interface Shore { ground: (x: number) => number; sea: number }
+
+/** How steeply dry land climbs. */
+export const INLAND = 0.2
+
+/** Which things may touch: bodies only the ground, and the ground only bodies. */
+const BODIES = 0x00010002, GROUND = 0x00020001
+/** How thick the ground is, so that nothing falls through it. */
+const THICK = 20
+
+/** Solid ground along a line of corners, each given as a distance and a height, for cells whose middles rest at that height. */
+export function layGround(world: World, corners: readonly (readonly [number, number])[], from: number, to: number): RAPIER.Collider[] {
+  return corners.slice(1).map(([x1, y1], i) => {
+    const [x0, y0] = corners[i], points: number[] = []
+    for (const [x, y] of [[x0, y0 - 0.5], [x1, y1 - 0.5], [x0, y0 - THICK], [x1, y1 - THICK]]) points.push(x, y, from, x, y, to)
+    return world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(points))!.setFriction(GRIP).setCollisionGroups(GROUND))
+  })
 }
 
 type Q = { x: number; y: number; z: number; w: number }
@@ -65,6 +92,8 @@ export class Swimmer {
   private world: World
   private auditedMotion = 0
   private auditedWork = 0
+  /** Energy that weight has given or taken. */
+  private fallen = 0
   private parts: RAPIER.RigidBody[]
   private state: PartState[]
   private strength: number[]
@@ -73,7 +102,8 @@ export class Swimmer {
   private lastTorque: number[]
   private lastRate: number[]
 
-  constructor(world: World, body: Physique, pos: Vec3, rot: Q = { x: 0, y: 0, z: 0, w: 1 }) {
+  /** With `solid`, its cells rest on the ground. That takes time to work out, so only habitats with land ask for it. */
+  constructor(world: World, body: Physique, pos: Vec3, rot: Q = { x: 0, y: 0, z: 0, w: 1 }, solid = false) {
     this.world = world
     this.body = body
     this.parts = body.parts.map(p => world.createRigidBody(
@@ -94,6 +124,7 @@ export class Swimmer {
       world.createImpulseJoint(
         RAPIER.JointData.revolute(vec(p.anchor), vec(p.anchor), vec(p.axis)), this.parts[p.parent], this.parts[i], true)
     })
+    if (solid) body.parts.forEach((p, i) => { for (const [x, y, z] of p.shell) world.createCollider(RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5).setTranslation(x, y, z).setDensity(0).setFriction(GRIP).setCollisionGroups(BODIES), this.parts[i]) })
     this.state = body.parts.map(() => ({ q: { ...rot }, v: [0, 0, 0], w: [0, 0, 0], f: [0, 0, 0], t: [0, 0, 0] }))
     this.read()
   }
@@ -113,20 +144,23 @@ export class Swimmer {
    * Applies one step of water and effort; call before each world step.
    * `want` is the unit direction the creature wants to go, `drive` its effort from 0 to 1.
    */
-  act(want: Vec3, drive: number, time: number): void {
+  act(want: Vec3, drive: number, time: number, shore?: Shore): void {
     this.read()
     const { state, body } = this
     for (let i = 0; i < state.length; i++) {
       const s = state[i], p = body.parts[i]
       s.f.fill(0); s.t.fill(0)
-      this.drag(s, p)
+      const wet = shore ? this.submerged(i, shore) : 1
+      if (wet > 0) this.drag(s, p, wet)
+      if (wet < 1) this.weigh(s, p, 1 - wet)
       if (drive > 0) {
         const local = rotate(s.q, want, true, [0, 0, 0])
-        for (const g of p.thrusts) {
+        if (wet > 0) for (const g of p.thrusts) {
           const aim = g.push[0] * local[0] + g.push[1] * local[1] + g.push[2] * local[2]
-          if (aim > 0) this.push(s, g.push, g.centre, FLAGELLUM_PUSH * g.amount * aim * drive, FLAGELLUM_SPEED)
+          if (aim > 0) this.push(s, g.push, g.centre, FLAGELLUM_PUSH * g.amount * aim * drive * wet, FLAGELLUM_SPEED)
         }
-        if (i === 0) this.coreEffort(s, p, local, drive)
+        if (i === 0 && wet > 0) this.coreEffort(s, p, local, drive * wet)
+        if (i === 0 && wet < 1) this.creep(s, p, want, drive * (1 - wet), shore!)
       }
       if (p.parent >= 0) this.flex(i, drive, time)
     }
@@ -140,7 +174,42 @@ export class Swimmer {
     }
   }
 
-  private drag(s: PartState, p: PartPhysique): void {
+  /** Share of a part that is under water. */
+  private submerged(i: number, { sea }: Shore): number {
+    this.parts[i].translation(tmpV)
+    const [x, y, z] = this.body.parts[i].com, q = this.state[i].q
+    const up = tmpV.y + 2 * (q.x * q.y + q.w * q.z) * x + (1 - 2 * (q.x * q.x + q.z * q.z)) * y + 2 * (q.y * q.z - q.w * q.x) * z
+    return Math.min(1, Math.max(0, sea - up + 0.5))
+  }
+
+  /** Weight, and what little air slows. Falling is motion that nobody works for, so it counts as paid. */
+  private weigh(s: PartState, p: PartPhysique, dry: number): void {
+    const down = rotate(s.q, [0, -1, 0], true, [0, 0, 0]), j = WEIGHT * p.mass * dry * DT
+    for (let k = 0; k < 3; k++) {
+      s.f[k] += down[k] * j - AIR * dry * p.mass * s.v[k]
+      s.t[k] -= AIR * dry * p.inertia[k] * s.w[k]
+      this.fallen += down[k] * j * s.v[k]
+    }
+  }
+
+  /** The core drags itself along the ground and turns its front, +x, towards where it wants to go. */
+  private creep(s: PartState, p: PartPhysique, want: Vec3, drive: number, { ground }: Shore): void {
+    this.parts[0].translation(tmpV)
+    if (tmpV.y - ground(tmpV.x) > CREEP_HEIGHT) return
+    const n = Math.hypot(want[0], want[2])
+    if (n < 1e-6 || drive < 0.02) return
+    // The tired and the cold creep slower, but with force enough to move at all.
+    const flat = rotate(s.q, [want[0] / n, 0, want[2] / n], true, [0, 0, 0]), up = rotate(s.q, [0, 1, 0], true, [0, 0, 0])
+    this.push(s, flat, [-p.com[0], -p.com[1], -p.com[2]], CREEP_PUSH, CREEP_SPEED * drive)
+    // How far round it has to turn, about the vertical: the front crossed with where it wants to go.
+    const round = -flat[2] * up[1] + flat[1] * up[2], way = Math.sign(round) || 1, wanted = flat[0] < 0 ? 1 : Math.min(1, 2 * Math.abs(round))
+    const rate = way * (s.w[0] * up[0] + s.w[1] * up[1] + s.w[2] * up[2])
+    const j = CORE_TURN * drive * wanted * Math.min(1, Math.max(0, 1 - rate / CORE_SPIN)) * DT
+    for (let k = 0; k < 3; k++) s.t[k] += way * up[k] * j
+    this.work += j * CORE_SPIN
+  }
+
+  private drag(s: PartState, p: PartPhysique, wet: number): void {
     const { v, w, f, t } = s
     let area = 0
     for (const g of p.faces) {
@@ -151,15 +220,15 @@ export class Swimmer {
       if (vn <= 0) continue
       // Never take more than a quarter of the approach speed in one step, so drag cannot add motion.
       const give = 1 / p.mass + r[b] ** 2 / p.inertia[a] + r[a] ** 2 / p.inertia[b]
-      const j = -sign * Math.min(PRESSURE * g.area * vn * vn * DT, 0.25 * vn / give)
+      const j = -sign * Math.min(PRESSURE * wet * g.area * vn * vn * DT, 0.25 * vn / give)
       f[k] += j
       t[a] += r[b] * j
       t[b] -= r[a] * j
     }
-    const speed = Math.hypot(w[0], w[1], w[2]), slow = Math.min(SKIN * area * DT, 0.25 * p.mass)
+    const speed = Math.hypot(w[0], w[1], w[2]), slow = Math.min(SKIN * wet * area * DT, 0.25 * p.mass)
     for (let k = 0; k < 3; k++) {
       f[k] -= slow * v[k]
-      t[k] -= w[k] * Math.min(SPIN * p.spread * (0.3 + speed) * DT, 0.25 * p.inertia[k])
+      t[k] -= w[k] * Math.min(SPIN * wet * p.spread * (0.3 + speed) * DT, 0.25 * p.inertia[k])
     }
   }
 
@@ -282,16 +351,24 @@ export class Swimmer {
    * mostly with many limbs on one part, defeat the joint solver; evolution must never profit from them.
    */
   audit(): boolean {
-    const motion = this.motion(), paid = this.work - this.auditedWork
+    const motion = this.motion(), paid = this.work + this.fallen - this.auditedWork
     const honest = motion - this.auditedMotion <= paid * 1.05 + 0.5
     this.auditedMotion = motion
-    this.auditedWork = this.work
+    this.auditedWork = this.work + this.fallen
     return honest && this.stable()
   }
 
   /** Shifts the whole body, keeping its motion. */
   shift(by: Vec3): void {
     for (const b of this.parts) { const t = b.translation(); b.setTranslation({ x: t.x + by[0], y: t.y + by[1], z: t.z + by[2] }, false) }
+  }
+
+  /** Raises a body that reaches into the ground until it stands on it. Left there, it would be thrown out. */
+  stand({ ground }: Pick<Shore, 'ground'>): void {
+    let sunk = 0
+    const p: Vec3 = [0, 0, 0]
+    this.body.parts.forEach((part, i) => { for (const c of part.shell) { this.point(i, c, p); sunk = Math.max(sunk, ground(p[0]) + CLEAR - p[1]) } })
+    if (sunk > CLEAR) this.shift([0, sunk, 0])
   }
 
   remove(): void { for (const b of this.parts) this.world.removeRigidBody(b) }
