@@ -9,7 +9,7 @@ import { Scenery, SIZE } from './scenery.ts'
 import { HUES } from './families.ts'
 import type { FromTailor } from './tailor.ts'
 import { nearestTo } from './tap.ts'
-import { type Place, Shoals } from './shoals.ts'
+import { type Place, type Seen, Shoals } from './shoals.ts'
 import { HIDDEN, Wardrobe } from './wardrobe.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
@@ -34,6 +34,8 @@ const BREADTH = [50, 24], HEIGHT = [17.5, 38], FRONT = 22
 const CLEAR = { top: [58, 100], bottom: 72 }
 /** The least size on screen of the ring round the chosen creature, in pixels from its middle, and how quickly the view makes room for a card. */
 const LEAST_RING = 17, EASE = 0.2
+/** Pixels that the count of a shoal takes and that its picture does, how many rows it may move up out of the way of another, and the fewest worth counting. */
+const COUNT = [30, 15], PICTURE = [40, 20], ROWS = [0, 1], FEW = 3
 /** How far beyond the middle things fade out, which tells near creatures from far ones. */
 const HAZE = 105
 /** How long the mark of a tool flares after use. */
@@ -106,12 +108,13 @@ class Tank {
   }
 
   /** Shows a frame, with looks or as cubes. Returns whether somebody in it has never been described. */
-  show(f: Frame, dress: Dress, eye: Vec3 | null, now: number, calm: boolean): boolean {
+  show(f: Frame, dress: Dress, now: number, view: Pick<Seen, 'eye' | 'calm' | 'apart'> | null): boolean {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3(), tint = new THREE.Color()
     this.surface = f.surface
     this.scenery.settle(f)
-    if (!eye) this.shoals.clear()
-    const places = eye ? this.shoals.update(f.kin, now, eye, f.selected?.id ?? 0, calm, f.mode === 'fast') : new Map<number, Place>(), sizes = new Map([...places].map(([id, p]) => [id, p.scale]))
+    if (!view) this.shoals.clear()
+    const zone = (p: Vec3) => Number(!!f.land && p[0] > f.land.waterline) + 2 * Number(f.wall && p[0] > this.size[0] / 2)
+    const places = view ? this.shoals.update(f.kin, now, { ...view, selected: f.selected?.id ?? 0, quick: f.mode === 'fast', zone }) : new Map<number, Place>(), sizes = new Map([...places].map(([id, p]) => [id, p.scale]))
     const { shifts, tops } = this.shifts(f, places)
     const n = Math.min(MOST_CELLS, f.owners.length), owners = new Int32Array(n)
     let k = 0, scale = 1
@@ -148,7 +151,7 @@ class Tank {
       send(this.bare.instanceMatrix, k); send(this.bare.instanceColor!, k)
     }
     this.owners = owners
-    this.count(tops)
+    this.count(tops, !!f.selected)
     this.food.count = Math.min(MOST_FOOD, f.food.length / 3)
     for (let i = 0; i < this.food.count; i++) this.food.setMatrixAt(i, m.makeScale(SIZE, SIZE, SIZE).setPosition(f.food[3 * i], f.land ? Math.max(f.food[3 * i + 1], this.scenery.floor(f.food[3 * i]) + 0.2) : f.food[3 * i + 1], f.food[3 * i + 2]))
     this.food.instanceMatrix.needsUpdate = true
@@ -163,19 +166,37 @@ class Tank {
   }
 
   /** Writes over each shoal how many it stands for. */
-  private count(tops: Map<number, Vec3>): void {
-    const shown = this.shoals.shown
+  private count(tops: Map<number, Vec3>, watching: boolean): void {
+    const shown = this.shoals.shown.filter(s => s.count >= FEW)
     while (this.counts.length < shown.length) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, sizeAttenuation: false, fog: false })); s.renderOrder = 4; this.counts.push(s); this.group.add(s) }
     this.counts.forEach((s, i) => {
       const at = shown[i] && tops.get(shown[i].leader)
-      s.visible = !!at
-      if (at) { s.position.set(...at); s.material.map = numeral(shown[i].count); s.material.needsUpdate = true }
+      s.userData.shown = !!at
+      s.material.opacity = watching ? 0.35 : 1
+      if (at) { s.position.set(...at); const map = numeral(shown[i].count); if (s.material.map !== map) { s.material.map = map; s.material.needsUpdate = true } }
     })
   }
 
+  /** Keeps the counts from covering each other: one in the way of a larger shoal's moves up, or goes if there is no room. */
+  private spread(camera: THREE.Camera, pixel: number, aspect: number): void {
+    const taken: [number, number][] = [], p = new THREE.Vector3(), [w, h] = COUNT, tall = 2 * Math.tan((camera as THREE.PerspectiveCamera).fov * Math.PI / 360) / pixel
+    for (const s of this.counts) {
+      s.visible = false
+      if (!s.userData.shown) continue
+      this.group.localToWorld(p.copy(s.position)).project(camera)
+      const x = p.x / 2 * tall * aspect, y = p.y / 2 * tall
+      const row = ROWS.find(r => taken.every(([tx, ty]) => Math.abs(tx - x) >= w || Math.abs(ty - y - r * h) >= h))
+      if (row === undefined) continue
+      taken.push([x, y + row * h])
+      s.visible = true
+      s.center.set(0.5, 0.5 - row * h / PICTURE[1])
+      s.scale.set(PICTURE[0] * pixel, PICTURE[1] * pixel, 1)
+    }
+  }
+
   /** Turns the ring to the viewer, and keeps it big enough to see. `pixel` is the size of one at a distance of 1. */
-  face(camera: THREE.Camera, pixel: number): void {
-    for (const s of this.counts) s.scale.set(40 * pixel, 20 * pixel, 1)
+  face(camera: THREE.Camera, pixel: number, aspect: number): void {
+    this.spread(camera, pixel, aspect)
     if (!this.ring.visible) return
     this.ring.quaternion.copy(camera.quaternion)
     this.ring.scale.setScalar(Math.max(this.ringSize, LEAST_RING * pixel * this.ring.getWorldPosition(new THREE.Vector3()).distanceTo(camera.position)))
@@ -291,7 +312,7 @@ export class Tabletop {
   private room: [number, number] = [0, 0]
   dress: Dress = 'creatures'
   /** Whether creatures that are alike and close together are drawn as one. */
-  grouped = false
+  grouped = true
   private tailor = new Worker(new URL('./tailor.ts', import.meta.url), { type: 'module' })
   private orders = 0
   private detail = FINE
@@ -474,10 +495,8 @@ export class Tabletop {
 
   /** Shows a tank's frame. Returns whether to ask for its creatures to be described again. */
   show(tank: number, f: Frame, light: number, acid: number, now: number): boolean {
-    const unknown = this.tanks[tank].show(f, this.dress, this.grouped ? this.tanks[tank].group.worldToLocal(this.camera.position.clone()).toArray() as Vec3 : null, now, this.calm.matches) && now - this.describedAt > 1000
+    const unknown = this.tanks[tank].show(f, this.dress, now, this.grouped ? { eye: this.tanks[tank].group.worldToLocal(this.camera.position.clone()).toArray() as Vec3, calm: this.calm.matches, apart: !!this.aiming } : null) && now - this.describedAt > 1000
     if (unknown) this.describedAt = now
-    const s = this.tanks[tank].shoals
-    this.canvas.dataset[`shoals${tank}`] = JSON.stringify({ alive: f.population, bodies: s.bodies, sizes: s.shown.map(x => x.count).sort((a, b) => b - a), joined: s.joined, parted: s.parted })
     this.order()
     // The aim follows a falling tide down.
     if (this.aim?.tank === tank) { const pos = this.tanks[tank].reachable(this.aim.pos); if (pos[1] !== this.aim.pos[1]) this.setAim({ tank, pos }) }
@@ -493,7 +512,7 @@ export class Tabletop {
     this.controls.update()
     const distance = this.camera.position.distanceTo(this.controls.target), fog = this.scene.fog as THREE.Fog, pixel = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.canvas.clientHeight
     fog.near = Math.max(1, distance - FRONT); fog.far = distance + HAZE
-    for (const t of this.tanks) { t.scenery.animate(performance.now()); t.face(this.camera, pixel); t.flare(Math.max(0, 1 - (performance.now() - this.usedAt) / FLARE_MS)) }
+    for (const t of this.tanks) { t.scenery.animate(performance.now()); t.face(this.camera, pixel, this.camera.aspect); t.flare(Math.max(0, 1 - (performance.now() - this.usedAt) / FLARE_MS)) }
     if (this.frame) this.portrait.draw(this.renderer, this.frame, now, this.calm.matches)
     this.renderer.render(this.scene, this.camera)
     this.tanks.forEach((t, i) => {

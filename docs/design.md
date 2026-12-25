@@ -79,6 +79,7 @@ A browser evolution sandbox and idle game. The player starts with one single-cel
 ## Presentation and technology
 
 - Creatures are drawn as features, such as jaws, leaves and limbs, worked out from their cells; see the [design of creature looks](superpowers/specs/2026-12-23-creature-looks-design.md). Plain cubes remain as a choice and in fast-forward. Each tissue has a distinct look, in a bright tabletop setting. Eyes appear only once evolved.
+- Creatures that are alike and close together are drawn as one larger body, a [shoal](superpowers/specs/2026-12-25-shoals-design.md), unless the player switches that off. The simulation knows nothing of shoals.
 - TypeScript, with Rapier physics in background threads and Three.js on WebGL 2. WebGPU can be revisited later.
 - The simulation is a standalone module that runs without a browser and knows nothing about rendering.
 - Saves stay in the browser, with file export and import. No accounts or server.

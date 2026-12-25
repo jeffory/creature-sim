@@ -280,10 +280,11 @@ function look(as: string): void {
 for (const b of lookers) b.onclick = () => { look(b.dataset.looks!); try { localStorage.setItem(LOOKS_KEPT, b.dataset.looks!) } catch { /* It just will not be remembered. */ } }
 try { look(localStorage.getItem(LOOKS_KEPT) ?? 'creatures') } catch { look('creatures') }
 
+/** Whether creatures that are alike are drawn as one. The browser remembers. */
 const GROUP_KEPT = 'sim-engine-group', grouper = get<HTMLButtonElement>('group')
 function group(on: boolean): void { top.grouped = on; grouper.setAttribute('aria-pressed', String(on)) }
 grouper.onclick = () => { group(!top.grouped); try { localStorage.setItem(GROUP_KEPT, String(top.grouped)) } catch { /* It just will not be remembered. */ } }
-try { group(localStorage.getItem(GROUP_KEPT) === 'true') } catch { group(false) }
+try { group(localStorage.getItem(GROUP_KEPT) !== 'false') } catch { group(true) }
 
 const trait = get<HTMLSelectElement>('trait'), trend = new Trend(get('plot'))
 SHOWN.forEach((s, i) => trait.add(new Option(s.name, String(i))))
