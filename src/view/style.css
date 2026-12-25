@@ -33,7 +33,8 @@ button, select, input { font: inherit; color: inherit; }
 #looks { display: flex; gap: 2px; padding: 3px; margin-bottom: 8px; background: var(--surface); border-radius: 10px; font-size: 14px; }
 #looks button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; cursor: pointer; }
 #looks button:hover { background: var(--table); }
-#looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#group { border: 0; padding: 7px 10px; margin-bottom: 8px; border-radius: 10px; background: var(--surface); font-size: 14px; cursor: pointer; }
+#group[aria-pressed="true"], #looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 #open-guide { border: 0; background: var(--surface); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
 #open-guide:hover { background: #fff; } #open-guide span { color: var(--soft); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .key { margin: 0; width: max-content; padding: 6px 12px 6px 10px; background: rgb(247 250 250 / 0.94); border-radius: 10px; list-style: none; color: var(--soft); font-size: 14px; }

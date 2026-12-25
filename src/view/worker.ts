@@ -89,7 +89,7 @@ function loop(): void {
   if (session) {
     session.tick(now - last)
     const f = session.frame()
-    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.hues.buffer, f.bodies.buffer, f.owners.buffer, f.food.buffer, f.plants.buffer, f.buried.buffer, f.darters.buffer] })
+    postMessage({ type: 'frame', run, frame: f } satisfies FromWorker, { transfer: [f.cells.buffer, f.hues.buffer, f.bodies.buffer, f.owners.buffer, f.kin.buffer, f.food.buffer, f.plants.buffer, f.buried.buffer, f.darters.buffer] })
   }
   last = now
   setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - now)))
