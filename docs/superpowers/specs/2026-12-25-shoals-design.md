@@ -29,5 +29,6 @@ With 150 creatures in a tank, nobody can be told apart from the default distance
 
 ## Limits
 
-- A shoal is drawn at the average place of its members, which may be empty water.
+- A shoal is drawn at the average place of its members, which may be empty water, and up to 6 units from there to keep clear of another.
 - In fast-forward shoals regroup all the time.
+- A fresh reviewer scored eight screens 5 out of 10, before the last fixes: counts sat away from their bodies, large shoals ran through each other, and nothing explained the counts. Those were mended, and not reviewed again. The reviewer also found that a shoal can be taken for one giant creature, which the key now explains but the picture does not.

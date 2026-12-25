@@ -34,7 +34,7 @@ button, select, input { font: inherit; color: inherit; }
 #looks button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; cursor: pointer; }
 #looks button:hover { background: var(--table); }
 #group { border: 0; padding: 7px 10px; margin-bottom: 8px; border-radius: 10px; background: var(--surface); font-size: 14px; cursor: pointer; }
-#group[aria-pressed="true"], #looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#group[aria-pressed="true"]:not(:disabled), #looks button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 #open-guide { border: 0; background: var(--surface); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
 #open-guide:hover { background: #fff; } #open-guide span { color: var(--soft); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .key { margin: 0; width: max-content; padding: 6px 12px 6px 10px; background: rgb(247 250 250 / 0.94); border-radius: 10px; list-style: none; color: var(--soft); font-size: 14px; }
@@ -261,5 +261,7 @@ dialog button:hover { background: var(--table); } dialog button.main { backgroun
 .key .thing i { border-radius: 50%; }
 #species .scale { display: grid; grid-template-columns: 62px minmax(30px, 1fr) 26px 136px; gap: 8px; padding: 0 6px 0 4px; font-size: 12px; color: var(--soft); }
 #species .ends { display: flex; justify-content: space-between; border-top: 1px solid var(--line); }
+#group:disabled { color: var(--soft); opacity: 0.6; cursor: default; }
+.key .alike { display: none; } .key.grouped .alike { display: list-item; list-style: none; } .key .alike b { margin-right: 6px; color: var(--ink); font-size: 13px; }
 /* The key makes way for the food panel below it. */
 @media (min-width: 861px) { #view:has(#hand:not([hidden])) .key { visibility: hidden; } }

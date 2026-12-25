@@ -63,3 +63,11 @@ test('everyone is where they really are while the player aims, and in fast-forwa
   watch(s, kin([...five, { id: 6, x: 3 }]), 6066, 0.3, { quick: true })
   expect(sizes(s)).toEqual([6])
 })
+
+test('large shoals in the same place are drawn beside each other, but not across the waterline', () => {
+  const many = (from: number, leaf: number) => Array.from({ length: 27 }, (_, i) => ({ id: from + i, x: 5, leaf })), both = kin([...many(1, 0), ...many(101, 9)])
+  const apart = (over: Partial<Seen>) => { const s = new Shoals(), places = watch(s, both, 0, 4, over), [a, b] = s.shown.map(x => places.get(x.leader)!.by); return { gap: Math.hypot(...a.map((x, i) => x - b[i])), a, b } }
+  expect(apart({}).gap).toBeGreaterThan(4)
+  const wet = apart({ zone: p => Number(p[0] > 5.5) })
+  expect(Math.max(wet.a[0], wet.b[0])).toBeLessThanOrEqual(0.5)
+})

@@ -16,6 +16,8 @@ const JOIN_MS = 1500, PART_MS = 3000
 const LOOK_MS = 200, EASE_MS = 250, MOST_SCALE = 3
 /** Long bodies are not enlarged beyond this reach, or they would lie across everything. */
 const REACH = 4.5
+/** How much of its reach a body needs to itself, how far a shoal may be moved to give it that, and how often that is tried. */
+const ROOM = 0.6, MOST_MOVE = 6, TRIES = 6
 /** How close the viewer must come for a shoal to open, and go for it to close. */
 const OPEN = 45, SHUT = 52
 /** Smaller bodies are too simple to tell apart. */
@@ -54,6 +56,9 @@ function unlike(a: Form, b: Form): number {
   return Math.max(Math.abs(a.size - b.size), a.mix.reduce((s, x, i) => s + Math.abs(x - b.mix[i]), 0) / 2 / 0.35)
 }
 
+/** How many times its size a creature is drawn when it stands for this many. */
+const enlarged = (count: number, reach: number) => Math.min(MOST_SCALE, Math.cbrt(count), Math.max(1, REACH / (SIZE * reach)))
+
 export class Shoals {
   private all = new Map<number, Shoal>()
   private of = new Map<number, number>()
@@ -87,13 +92,14 @@ export class Shoals {
     const k = first || calm ? 1 : 1 - Math.exp((this.last - now) / EASE_MS)
     this.last = now
     const places = new Map<number, Place>()
+    for (const s of this.all.values()) s.open = apart || s.members.has(selected) || far(s.centre, eye) < (s.open ? SHUT : OPEN)
+    const goals = this.spread(ones, zone)
     for (const s of this.all.values()) {
-      const d = far(s.centre, eye)
-      s.open = apart || s.members.has(selected) || d < (s.open ? SHUT : OPEN)
-      s.drawn = s.drawn.map((x, a) => x + k * (s.centre[a] - x)) as Vec3
+      const goal = goals.get(s) ?? s.centre
+      s.drawn = s.drawn.map((x, a) => x + k * (goal[a] - x)) as Vec3
       for (const id of s.members) {
         const l = this.looks.get(id)!, whole = s.open || s.members.size === 1, { pos: own, reach } = ones.get(id)!
-        l.scale += k * ((whole ? 1 : id === s.leader ? Math.min(MOST_SCALE, Math.cbrt(s.members.size), Math.max(1, REACH / (SIZE * reach))) : 0) - l.scale)
+        l.scale += k * ((whole ? 1 : id === s.leader ? enlarged(s.members.size, reach) : 0) - l.scale)
         l.pull += k * (Number(!whole) - l.pull)
         // One that left still sets out from where its shoal was.
         if (!whole) l.to = s.drawn
@@ -101,6 +107,24 @@ export class Shoals {
       }
     }
     return places
+  }
+
+  /** Where to draw each shoal so that large ones do not run through each other: as near to its middle as leaves room. */
+  private spread(ones: Map<number, One>, zone: Seen['zone']): Map<Shoal, Vec3> {
+    const list = [...this.all.values()].filter(s => !s.open && s.members.size > 1), at = list.map(s => [...s.centre] as Vec3)
+    const room = list.map(s => { const { reach } = ones.get(s.leader)!; return ROOM * SIZE * reach * enlarged(s.members.size, reach) })
+    const move = (i: number, by: Vec3) => {
+      const to = at[i].map((x, a) => x + by[a]) as Vec3
+      if (far(to, list[i].centre) <= MOST_MOVE && zone(to) === list[i].zone) at[i] = to
+    }
+    for (let t = 0; t < TRIES; t++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const d = far(at[i], at[j]), short = room[i] + room[j] - d
+      if (short <= 0) continue
+      const way = (d > 0.01 ? at[i].map((x, a) => (x - at[j][a]) / d) : [1, 0, 0]) as Vec3, n = list[i].members.size, m = list[j].members.size
+      // The larger one, which stands for more, moves less.
+      move(i, way.map(x => x * short * m / (n + m)) as Vec3); move(j, way.map(x => -x * short * n / (n + m)) as Vec3)
+    }
+    return new Map(list.map((s, i) => [s, at[i]]))
   }
 
   /** Lets go of the dead, takes in the newly born and finds where each shoal is now. */

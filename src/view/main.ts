@@ -247,6 +247,8 @@ function takeUp(tool: Tool | null): void {
   get('meals').hidden = get('meal-does').hidden = tool !== 'feed'
   get('tool-does').textContent = tool === 'feed' ? 'drop in food' : 'strike'
   top.setAiming(tool)
+  // Everyone is drawn where they are while a tool is in hand, so the switch does nothing.
+  get<HTMLButtonElement>('group').disabled = !!tool
 }
 function putDown(): void { const b = tools.find(b => b.getAttribute('aria-pressed') === 'true'); takeUp(null); b?.focus() }
 for (const id of ['bar', 'hand']) get(id).addEventListener('keydown', e => { if (e.key === 'Escape') putDown() })
@@ -267,6 +269,14 @@ for (const key of keys) for (const [name, colour] of [['Plant', '#41715b'], ['Lo
   key.append(li)
 }
 
+for (const key of keys) {
+  const li = document.createElement('li'), b = document.createElement('b')
+  li.className = 'alike'
+  b.textContent = '×9'
+  li.append(b, '9 alike, as one')
+  key.append(li)
+}
+
 /** How creatures are drawn. The browser remembers. */
 let ready = false
 const LOOKS_KEPT = 'sim-engine-looks', lookers = [...document.querySelectorAll<HTMLButtonElement>('#looks button')]
@@ -282,7 +292,7 @@ try { look(localStorage.getItem(LOOKS_KEPT) ?? 'creatures') } catch { look('crea
 
 /** Whether creatures that are alike are drawn as one. The browser remembers. */
 const GROUP_KEPT = 'sim-engine-group', grouper = get<HTMLButtonElement>('group')
-function group(on: boolean): void { top.grouped = on; grouper.setAttribute('aria-pressed', String(on)) }
+function group(on: boolean): void { top.grouped = on; for (const key of keys) key.classList.toggle('grouped', on); grouper.setAttribute('aria-pressed', String(on)) }
 grouper.onclick = () => { group(!top.grouped); try { localStorage.setItem(GROUP_KEPT, String(top.grouped)) } catch { /* It just will not be remembered. */ } }
 try { group(localStorage.getItem(GROUP_KEPT) !== 'false') } catch { group(true) }
 

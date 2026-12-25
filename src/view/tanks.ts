@@ -36,6 +36,8 @@ const CLEAR = { top: [58, 100], bottom: 72 }
 const LEAST_RING = 17, EASE = 0.2
 /** Pixels that the count of a shoal takes and that its picture does, how many rows it may move up out of the way of another, and the fewest worth counting. */
 const COUNT = [30, 15], PICTURE = [40, 20], ROWS = [0, 1], FEW = 3
+/** On screens narrower than this they are drawn smaller, by this much. */
+const NARROW = 860, SMALLER = 0.75
 /** How far beyond the middle things fade out, which tells near creatures from far ones. */
 const HAZE = 105
 /** How long the mark of a tool flares after use. */
@@ -179,18 +181,22 @@ class Tank {
 
   /** Keeps the counts from covering each other: one in the way of a larger shoal's moves up, or goes if there is no room. */
   private spread(camera: THREE.Camera, pixel: number, aspect: number): void {
-    const taken: [number, number][] = [], p = new THREE.Vector3(), [w, h] = COUNT, tall = 2 * Math.tan((camera as THREE.PerspectiveCamera).fov * Math.PI / 360) / pixel
+    const taken: [number, number][] = [], p = new THREE.Vector3(), tall = 2 * Math.tan((camera as THREE.PerspectiveCamera).fov * Math.PI / 360) / pixel
+    const less = tall * aspect < NARROW ? SMALLER : 1, [w, h] = COUNT.map(x => x * less), [wide, high] = PICTURE.map(x => x * less)
+    const spot = (o: THREE.Object3D): [number, number] => { this.group.localToWorld(p.copy(o.position)).project(camera); return [p.x / 2 * tall * aspect, p.y / 2 * tall] }
+    // A count within the ring would seem to be about the one chosen.
+    const chosen = this.ring.visible ? spot(this.ring) : null
     for (const s of this.counts) {
       s.visible = false
       if (!s.userData.shown) continue
-      this.group.localToWorld(p.copy(s.position)).project(camera)
-      const x = p.x / 2 * tall * aspect, y = p.y / 2 * tall
+      const [x, y] = spot(s)
+      if (chosen && Math.hypot(x - chosen[0], y - chosen[1]) < 3 * LEAST_RING) continue
       const row = ROWS.find(r => taken.every(([tx, ty]) => Math.abs(tx - x) >= w || Math.abs(ty - y - r * h) >= h))
       if (row === undefined) continue
       taken.push([x, y + row * h])
       s.visible = true
-      s.center.set(0.5, 0.5 - row * h / PICTURE[1])
-      s.scale.set(PICTURE[0] * pixel, PICTURE[1] * pixel, 1)
+      s.center.set(0.5, 0.5 - row * h / high)
+      s.scale.set(wide * pixel, high * pixel, 1)
     }
   }
 
@@ -215,7 +221,7 @@ class Tank {
       const lift = lifts.get(id)
       if (lift !== undefined) by[1] = moved[1] + lift
       if (by.some(Boolean)) shifts.set(id, by)
-      tops.set(id, [core[0] + by[0], high[1] - moved[1] + by[1] + 0.8, core[2] + by[2]])
+      tops.set(id, [core[0] + by[0], core[1] + by[1] + size * 1.4, core[2] + by[2]])
     }
     return { shifts, tops }
   }
