@@ -51,7 +51,8 @@ test('newcomers all arrive on the same side of any glass', () => {
   const a = begin(1, 'paused'), h = inside(a)
   for (const c of h.creatures) Object.assign(c, { genome: { ...c.genome, scent: [0, 0, 0] } })
   const sent = a.send(h.creatures[0].id, true), sides = new Set<boolean>()
-  for (const seed of [2, 3, 4, 5, 6, 7]) {
+  // The side is a toss that depends on how fast the computer is, so there are enough to see both.
+  for (const seed of Array.from({ length: 14 }, (_, i) => i + 2)) {
     const b = begin(seed, 'paused', { wall: true })
     b.receive(sent)
     const came = inside(b).creatures.slice(-10).map(c => inside(b).rightOf(c.pos))

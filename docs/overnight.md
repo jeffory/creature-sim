@@ -50,7 +50,7 @@ Each bar was set before the run, on seeds not used before.
 
 Three independent reviewers scored screenshots of every screen without knowing what the page was for: 5, then 6, then 6 out of 10. Their list of faults was fixed each time, but I stopped short of the 8 I was aiming for, because what is left is yours to decide:
 
-- **Crowds.** With 150 creatures in a tank, nobody can be told apart from the default distance. All three said so. Fewer or larger creatures, one tank at a time, or a camera that follows somebody would each help, and each changes what the page is.
+- **Crowds.** With 150 creatures in a tank, nobody can be told apart from the default distance. All three said so. Fewer or larger creatures, one tank at a time, or a camera that follows somebody would each help, and each changes what the page is. *Since then:* creatures that are alike are drawn as one; see the [design of shoals](superpowers/specs/2026-12-25-shoals-design.md).
 - **It looks like a dashboard.** Two fifths of the screen are figures. Hiding them until asked for would make it feel more like a game.
 - **Phones.** Creatures are still only a few pixels long. Showing one tank at a time would double them.
 

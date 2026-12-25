@@ -12,6 +12,8 @@ interface Dressed { token: number; genome: Genome; wanted: number; bare: boolean
 const SKIN = new THREE.MeshLambertMaterial({ vertexColors: true })
 /** What everyone else wears while one creature is watched. */
 const FAINT = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false })
+/** Those drawn smaller than this are not drawn. */
+export const HIDDEN = 0.03
 let tokens = 0
 
 /** The looks of the creatures in one tank: which are needed, and where each part of each creature is. */
@@ -48,7 +50,7 @@ export class Wardrobe {
   private drop(id: number): void { const d = this.all.get(id); if (d) { this.strip(d); this.all.delete(id) } }
 
   /** Moves everyone to where they are in a frame. Returns who has nothing to wear yet, and whether anyone is unheard of. `shifts` is how far from there some are drawn. While one is `watched`, the rest fade. */
-  pose(bodies: Float32Array, shifts: Map<number, Vec3> = new Map(), watched = 0): { bare: Set<number>; unknown: boolean } {
+  pose(bodies: Float32Array, shifts: Map<number, Vec3> = new Map(), watched = 0, sizes: Map<number, number> = new Map()): { bare: Set<number>; unknown: boolean } {
     const here = new Set<number>(), bare = new Set<number>(), core = new THREE.Vector3()
     let unknown = false
     for (let o = 0; o < bodies.length;) {
@@ -56,14 +58,15 @@ export class Wardrobe {
       here.add(id)
       core.fromArray(bodies, o + 3)
       if (d) d.wanted = bodies[o + 1]; else unknown = true
-      const by = shifts.get(id), shift = by && new THREE.Vector3(...by)
+      const by = shifts.get(id), shift = by && new THREE.Vector3(...by), scale = sizes.get(id) ?? 1
       if (!d || d.bare) bare.add(id)
       else d.meshes.forEach((m, i) => {
         // Between losing a part and getting a new shape, the lost one is hidden.
-        m.visible = i < parts
+        m.visible = i < parts && scale > HIDDEN
         if (!m.visible) return
-        m.position.fromArray(bodies, o + 3 + 7 * i).sub(core).multiplyScalar(this.size).add(core)
+        m.position.fromArray(bodies, o + 3 + 7 * i).sub(core).multiplyScalar(this.size * scale).add(core)
         if (shift) m.position.add(shift)
+        m.scale.setScalar(this.size * scale)
         m.material = watched && id !== watched ? FAINT : SKIN
         m.quaternion.fromArray(bodies, o + 6 + 7 * i)
       })

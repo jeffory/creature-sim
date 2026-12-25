@@ -110,6 +110,10 @@ _Avoid_: Mouth size, bite, jaw
 Informal names for creatures with a wide or narrow gape. They describe what a creature mostly eats and are never assigned.
 _Avoid_: Predator class, herbivore, carnivore
 
+**Shoal**:
+Creatures that are alike and close together, drawn as one larger body. It exists only in the picture; its members live, feed and breed on their own.
+_Avoid_: Colony, herd, group of cells, species (which may have many shoals)
+
 ### World
 
 **Habitat**:
