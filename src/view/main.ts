@@ -255,7 +255,7 @@ function drawStory(): void {
 /** The first four are always listed; the rest only when they happen. */
 const CAUSES: [Death, string][] = [
   ['starved', 'Starved'], ['froze', 'Froze'], ['overheated', 'Overheated'], ['old age', 'Old age'],
-  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['swept', 'Swept away'], ['unsound', 'Unstable'],
+  ['eaten', 'Eaten'], ['struck', 'Struck'], ['dissolved', 'Dissolved'], ['swept', 'Swept away'], ['dried', 'Dried out'], ['unsound', 'Unstable'],
 ]
 /** How the population makes its living, wherever there is more than one way to. */
 function livings({ livings: { light, prey, food } }: Frame): string {
@@ -273,7 +273,7 @@ function drawReport(t: TankState, f: Frame): void {
   }
   const scroll = t.report.querySelector('.causes')?.scrollTop ?? 0
   t.report.innerHTML = `${f.population
-    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}${f.newcomers ? `<p>Descended from newcomers ${Math.max(1, Math.round(100 * f.newcomers))}%</p>` : ''}`
+    ? `<p><strong>${f.population}</strong>alive, up to generation ${f.generation}</p>${livings(f)}${f.land ? `<p>Living on land ${Math.round(100 * f.land.dwellers / f.population)}%</p>` : ''}${f.newcomers ? `<p>Descended from newcomers ${Math.max(1, Math.round(100 * f.newcomers))}%</p>` : ''}`
     : '<p><strong>Extinct</strong><button>Start again</button></p>'}
     <h2>Causes of death, last 5 minutes</h2><div class="causes">${CAUSES.filter(([c], i) => i < 4 || f.recentDeaths[c]).map(row).join('')}</div>`
   t.report.querySelector('.causes')!.scrollTop = scroll
@@ -282,7 +282,7 @@ function drawReport(t: TankState, f: Frame): void {
 /** The most species named above a habitat. */
 const MOST_NAMED = 4
 /** How far the tide has gone out, from 0 to 1. */
-const fallen = (f: Frame, tide: number) => (1 - f.surface / TANK.size[1]) / tide
+const fallen = (f: Frame, tide: number) => (1 - f.surface / f.brim) / tide
 function drawTag(t: TankState, f: Frame): void {
   const { season, tide } = t.params, notes = [`${clock(f.time)} passed`]
   if (f.upheaval) notes.push(f.upheaval)
@@ -321,6 +321,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
     ['Drawn to food', d.instincts.food.toFixed(1)], ['Seeks comfort', d.instincts.comfort.toFixed(1)],
     ['Temperament', d.instincts.flee < 0.15 ? 'Bold' : d.instincts.flee < 0.5 ? 'Wary' : 'Timid, dislikes petting'], ['Mood', d.mood > 0.6 ? 'Very calm' : d.mood > 0.15 ? 'Calm' : d.mood < -0.6 ? 'Very stressed' : d.mood < -0.15 ? 'Stressed' : 'At ease'],
   ]
+  if (params.land) rows.push(['Ventures ashore', d.instincts.ashore < 0.05 ? 'Never' : d.instincts.ashore < 0.35 ? 'Briefly' : d.instincts.ashore < 0.7 ? 'For a while' : 'Until almost dry'], ['Moisture', `${(100 * d.wet).toFixed(0)}%`])
   if (params.light) rows.push(['Drawn to light', d.instincts.light.toFixed(1)])
   if (params.current) rows.push(['Swims upstream', d.instincts.upstream.toFixed(1)])
   if (params.plants || t.frame!.plants.length) rows.push(['Tears plants up to', d.tears ? `${d.tears.toFixed(0)} tough` : 'None'])

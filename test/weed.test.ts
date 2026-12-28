@@ -11,18 +11,18 @@ import { inWeed, plantWeed, type Weed } from '../src/sim/weed.ts'
 beforeAll(initPhysics)
 
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
-const make = (genes: Gene[], instincts: Partial<Genome['instincts']>): Genome => ({ ...ancestor(), gape: 1, genes, instincts: { food: 1, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0, ...instincts } })
+const make = (genes: Gene[], instincts: Partial<Genome['instincts']>): Genome => ({ ...ancestor(), gape: 1, genes, instincts: { food: 1, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0, ashore: 0, ...instincts } })
 const grown = (g: Genome, id: number, x: number) => { const c = born(id, g, 15, [x, 10, 20]); while (!c.adult) c.growCell(); return c }
 const HUNTER = [gene({ tissue: 'mouth', size: [2, 1, 1] }), gene({ dir: 0, tissue: 'flesh', size: [2, 1, 1] })]
 const PATCH: Weed[] = [{ x: 10, z: 20, r: 8 }]
 
 /** Five five-celled hunters in open water just within sight, and forty prey that keep still at `x`. Returns how many were eaten. */
-function hunted(prey: Gene[], x: number, weed: Weed[]) {
-  const h = new Habitat({ ...TANK, swallowing: true, founders: 0, foodRate: 0, weed }, 1)
+function hunted(prey: Gene[], x: number, weed: Weed[], seed = 1) {
+  const h = new Habitat({ ...TANK, swallowing: true, founders: 0, foodRate: 0, weed }, seed)
   h.rules = { mortal: false, fertile: false }
   for (let i = 0; i < 45; i++) h.creatures.push(i < 5 ? grown(make(HUNTER, { hunt: 2 }), i + 1, x + 9) : grown(make(prey, { food: 0 }), i + 1, x))
   const f = new FastForward(h, new AbilityCache())
-  for (let t = 0; t < 30; t++) {
+  for (let t = 0; t < 120; t++) {
     for (const c of h.creatures) if (c.genome.instincts.food) { c.energy = 15; c.pos = [x + 9, 10, 20] } else c.pos = [x, 10, 20]
     f.step()
   }

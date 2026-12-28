@@ -9,7 +9,7 @@ import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
 
 beforeAll(initPhysics)
-const still = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0 }
+const still = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0, ashore: 0 }
 
 /** Twelve creatures that only do what is asked of them, after some seconds in a current. */
 function drift(live: boolean, y: number, upstream: number, seconds: number, p: Partial<HabitatParams> = {}, energy = 8) {

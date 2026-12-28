@@ -1,11 +1,12 @@
 import { bump } from './bump.ts'
 import { type Darter, darterEnergy, MARGIN } from './darters.ts'
 import type { Vec3 } from './growth.ts'
-import { type Habitat, SENSE } from './habitat.ts'
+import type { Habitat } from './habitat.ts'
 import { ALARM, bite, canSwallow, foodShare, largestPrey, meal, chewing, willingness } from './hunting.ts'
-import { type Creature, live } from './life.ts'
+import { type Creature, live, sip } from './life.ts'
 import { type Plant, dig, plantEnergy, pull } from './plants.ts'
-import { DT, newWorld, type Pose, Swimmer, type World } from './swim.ts'
+import { sight, senses } from './senses.ts'
+import { DT, layGround, newWorld, type Pose, type Shore, Swimmer, type World } from './swim.ts'
 import { AbilityCache, aim, REACH } from './trial.ts'
 import { fits, inWeed, towardsWeed } from './weed.ts'
 
@@ -51,18 +52,44 @@ export class Live {
   private nextTrial = 0
 
   private abilities: AbilityCache
+  /** The land the ground was last laid for, and what it is made of. */
+  private land = 0
+  private bed: ReturnType<typeof layGround> = []
 
   constructor(habitat: Habitat, abilities = new AbilityCache()) {
     this.habitat = habitat
     this.abilities = abilities
+    this.settleLand()
     for (const c of habitat.creatures) this.enter(c)
+  }
+
+  /** Lays the ground afresh if the share of land has changed. Without land there is none, since nothing sinks. */
+  private settleLand(): void {
+    const h = this.habitat, { land, size } = h.params
+    if (land === this.land) return
+    this.land = land
+    for (const c of this.bed) this.world.removeCollider(c, false)
+    this.bed = land ? layGround(this.world, h.corners(), -40, size[2] + 40) : []
+    for (const a of this.actors) {
+      const p = a.swimmer.position(), to = [...p] as Vec3
+      h.keepInside(to)
+      a.swimmer.shift([0, to[1] - p[1], 0])
+      this.reshape(a)
+    }
   }
 
   private enter(creature: Creature, pose?: Pose): void {
     this.actors.push({
-      creature, swimmer: new Swimmer(this.world, creature.form, pose?.pos ?? creature.pos, pose?.rot),
+      creature, swimmer: this.embody(creature, pose?.pos ?? creature.pos, pose?.rot),
       target: null, plant: null, darter: null, prey: null, zeal: 0, mood: null, threat: null, gone: false, wander: this.direction(), want: [1, 0, 0], drive: 0, eaten: 0, work: 0, muscle: 0,
     })
+  }
+
+  /** Gives a creature a body, standing on the ground if there is any. */
+  private embody(c: Creature, pos: Vec3, rot?: Pose['rot']): Swimmer {
+    const s = new Swimmer(this.world, c.form, pos, rot, this.land > 0)
+    if (this.land) s.stand({ ground: x => this.habitat.ground(x) })
+    return s
   }
 
   private direction(): Vec3 {
@@ -75,10 +102,12 @@ export class Live {
   step(): void {
     const h = this.habitat, n = this.ticks++
     if (h.doomed.size) this.clear(h.doomed)
+    if (h.params.land !== this.land) this.settleLand()
+    const shore: Shore | undefined = this.land ? { ground: x => h.ground(x), sea: h.surface } : undefined
     this.actors.forEach((a, i) => {
       if ((n + i) % CHOOSE_STEPS === 0) this.choose(a)
       if ((n + i) % LOOK_STEPS === 0) this.look(a)
-      a.swimmer.act(a.want, a.drive * Math.min(1, a.creature.vigour), h.time + a.creature.id)
+      a.swimmer.act(a.want, a.drive * Math.min(1, a.creature.vigour), h.time + a.creature.id, shore)
     })
     if (h.flowing && n % LOOK_STEPS === 0) {
       h.carry(LOOK_STEPS * DT)
@@ -95,17 +124,19 @@ export class Live {
   private choose(a: Actor): void {
     const h = this.habitat, p = a.swimmer.position()
     if (h.rng.chance(0.05)) a.wander = this.direction()
-    let best = SENSE ** 2
+    // What lies beyond the water's edge is only for those willing to go there.
+    const edge = h.waterline, reach = senses(a.creature, p[0] > edge), far = a.creature.willing() ? Infinity : edge
+    let best = reach ** 2
     a.target = a.plant = a.darter = null
     const { weed } = h.params, hidden = weed.length > 0 && this.hidden(a), out = weed.length > 0 && !fits(a.creature)
     for (const f of h.food) {
-      if ((out && inWeed(f, weed)) || h.parted(a.creature.pos, f)) continue
+      if (f[0] > far || (out && inWeed(f, weed)) || h.parted(a.creature.pos, f)) continue
       const d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f }
     }
     const strength = pull(a.creature), depth = h.plants.length ? dig(a.creature) : 0
     for (const plant of h.plants) {
-      if (plant.tough > (plant.buried ? depth : strength) || (out && inWeed(plant.pos, weed)) || h.dry(plant.pos) || h.parted(a.creature.pos, plant.pos)) continue
+      if (plant.pos[0] > far || plant.tough > (plant.buried ? depth : strength) || (out && inWeed(plant.pos, weed)) || h.dry(plant.pos) || h.parted(a.creature.pos, plant.pos)) continue
       const f = plant.pos, d = (f[0] - p[0]) ** 2 + (f[1] - p[1]) ** 2 + (f[2] - p[2]) ** 2
       if (d < best) { best = d; a.target = f; a.plant = plant }
     }
@@ -133,11 +164,11 @@ export class Live {
 
   /** Picks out the nearest creature worth hunting and the nearest one to fear. */
   private sizeUp(a: Actor, p: Vec3, hidden: boolean): void {
-    const { params: { swallowing, biting, weed } } = this.habitat, me = a.creature, reach = largestPrey(me)
+    const { params: { swallowing, biting, weed } } = this.habitat, me = a.creature, reach = largestPrey(me), edge = this.habitat.waterline, far = me.willing() ? Infinity : edge, sense = senses(me, p[0] > edge)
     const { hunt, food } = me.genome.instincts
     if (!a.mood || this.habitat.rng.chance(0.1)) a.mood = [this.habitat.rng.next(), this.habitat.rng.next()]
     const hunts = a.mood[0] * (hunt + food) < hunt && me.form.mouths.length > 0 && me.chewing <= 0
-    let nearest = SENSE ** 2, feared = ALARM ** 2
+    let nearest = sense ** 2, feared = (ALARM + sight(me)) ** 2
     a.prey = a.threat = null
     for (const o of this.actors) {
       if (o === a || o.gone) continue
@@ -145,7 +176,7 @@ export class Live {
       if ((d >= nearest && d >= feared) || this.habitat.parted(me.pos, o.creature.pos)) continue
       if (weed.length && this.hidden(o) !== hidden) continue
       if (swallowing && d < feared && canSwallow(o.creature, me)) { feared = d; a.threat = o }
-      if (hunts && d < nearest && (biting || (swallowing && o.creature.form.cells <= reach)) && a.mood[1] < willingness(me.genome, o.creature.genome)) { nearest = d; a.prey = o }
+      if (hunts && q[0] <= far && d < nearest && (biting || (swallowing && o.creature.form.cells <= reach)) && a.mood[1] < willingness(me.genome, o.creature.genome)) { nearest = d; a.prey = o }
     }
     if (a.prey) a.zeal = hunt
   }
@@ -180,7 +211,7 @@ export class Live {
     // Work done so far must still be paid for at the next reckoning.
     const { pos, rot } = a.swimmer.poses()[0], work = a.swimmer.work - a.work, muscle = a.swimmer.muscleWork - a.muscle
     a.swimmer.remove()
-    a.swimmer = new Swimmer(this.world, a.creature.form, pos, rot)
+    a.swimmer = this.embody(a.creature, pos, rot)
     a.work = -work; a.muscle = -muscle
   }
 
@@ -196,7 +227,10 @@ export class Live {
   private look(a: Actor): void {
     const h = this.habitat, c = a.creature
     if (a.gone) return
+    const homing = c.homing > 0 && this.land > 0 && a.swimmer.position()[0] > h.waterline - 1
     const { flee } = c.genome.instincts, stem = h.flowing ? c.genome.instincts.upstream : 0, fear = 3 * flee * Math.max(c.hurt, a.threat && !a.threat.gone ? 1 : 0), hungry = !c.sated()
+    // A creature drying out drops everything and makes for the water.
+    if (homing) { a.want = [-1, 0, 0]; a.drive = 1; return }
     if (!c.form.mouths.length || (!hungry && fear < 1e-3 && !stem)) { a.drive = 0; return }
     if (a.prey && !a.prey.gone && hungry && c.chewing <= 0) this.strikeAt(a, a.prey)
     let to = a.wander
@@ -208,6 +242,7 @@ export class Live {
           if (at >= 0) {
             h.plants.splice(at, 1)
             const energy = plantEnergy(a.plant.tough)
+            sip(c, energy)
             a.eaten += energy; c.chewing = c.chewTime() * energy / h.params.foodEnergy
           }
           a.plant = a.target = null
@@ -225,7 +260,7 @@ export class Live {
           return
         }
         const at = h.food.indexOf(a.target)
-        if (at >= 0) { h.food.splice(at, 1); h.eaten++; a.eaten += h.params.foodEnergy * foodShare(c.genome); c.chewing = c.chewTime() }
+        if (at >= 0) { h.food.splice(at, 1); h.eaten++; sip(c, h.params.foodEnergy); a.eaten += h.params.foodEnergy * foodShare(c.genome); c.chewing = c.chewTime() }
         a.target = null
       }
     }
@@ -299,7 +334,7 @@ export class Live {
     c.chewing = Math.max(0, c.chewing - dt * c.vigour)
     const muscle = (s.muscleWork - a.muscle) / dt, thrust = (s.work - a.work) / dt - muscle
     a.work = s.work; a.muscle = s.muscleWork
-    const outcome = live(c, dt, h.heatAt(at), { thrust, muscle }, a.eaten, h.rng, h.rules)
+    const outcome = live(c, dt, h.heatAt(at), { thrust, muscle }, a.eaten, h.rng, h.rules, h.ashore(at))
     a.eaten = 0
     const child = h.apply(c, outcome)
     if (child) newborn.push(child)

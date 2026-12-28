@@ -5,11 +5,14 @@ import { type Creature, type Death, MUTATION_RATE, NATURE, type Outcome, type Ru
 import { averagePlant, type Plant, toughness } from './plants.ts'
 import { Rng } from './rng.ts'
 import { type SavedCreature, unpackCreature } from './save.ts'
+import { INLAND } from './swim.ts'
 import { CALM, effect, type Effect, SPELL, UPHEAVALS, type Upheaval } from './upheaval.ts'
 import { inWeed, outOfWeed, type Weed } from './weed.ts'
 
 export interface HabitatParams {
   size: Vec3
+  /** Share of the floor that is dry land at high water, at most `MOST_LAND`. It rises from the water on the right. */
+  land: number
   /** Water temperature at mid-depth, and how much warmer the surface is than the bottom. */
   temp: number
   gradient: number
@@ -73,14 +76,17 @@ export interface HabitatParams {
 }
 
 export const TANK: HabitatParams = {
-  size: [40, 20, 40], temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
+  size: [40, 20, 40], land: 0, temp: 18, gradient: 4, foodRate: 6, foodEnergy: 5, maxFood: 300, founders: 30, swallowing: false, biting: false, weed: [],
   plants: 0, toughest: 20, maxPlants: 120, sand: 0, deepest: 20, maxBuried: 120, darters: 0, swiftest: 1.1, maxDarters: 200,
   mutation: MUTATION_RATE, coldBlood: false, solid: false,
   season: 0, seasonLength: 1200, bloom: 0, bloomLength: 400, light: 0, acid: 0, strikes: 0, spores: 0, vents: 0, ventHeat: 14, current: 0, wall: false, contrast: 0, tide: 0, tideLength: 900, upheavals: 0,
 }
 
-/** How far a creature can sense food. */
-export const SENSE = 12
+/** The most land there can be, and how high the water stands beside it, as a share of the habitat's height. */
+export const MOST_LAND = 0.6
+const SEA = 0.6
+/** A beach slopes gently down to this far below high water, so that bodies can climb it whatever the tide. Below it the floor drops away. */
+const BEACH = 3.6, STRAND = 0.3, DROP = 1
 /** How far a strike reaches. */
 export const BLAST = 10
 /** Depth over which light fades to about a third, and leaf cells per square of surface that halve each other's light. */
@@ -121,7 +127,7 @@ export class Habitat {
   /** Pieces of food eaten, and darters caught. */
   eaten = 0
   caught = 0
-  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0, swept: 0 }
+  deaths: Record<Death, number> = { starved: 0, froze: 0, overheated: 0, 'old age': 0, unsound: 0, eaten: 0, struck: 0, dissolved: 0, swept: 0, dried: 0 }
   /** Where recent strikes landed, for drawing. */
   scars: { pos: Vec3; time: number }[] = []
   /** Genomes from this habitat's past, a random sample of all that ever lived here. */
@@ -193,6 +199,7 @@ export class Habitat {
     this.blow()
     // Whatever drifts goes down with the tide.
     if (this.params.tide) for (const p of [...this.food, ...this.darters.map(d => d.pos)]) p[1] = Math.min(p[1], this.surface)
+    if (this.params.land) this.lay()
   }
 
   /** Brings the weather into line with the upheaval under way. */
@@ -205,21 +212,83 @@ export class Habitat {
 
   /** Somewhere out of the weed. What needs strength to get at would be lost in there, where only single cells can go. */
   private clear(): Vec3 {
-    let p = this.anywhere()
-    for (let n = 0; n < 50 && this.params.weed.length && inWeed(p, this.params.weed); n++) p = this.anywhere()
+    let p = this.somewhere()
+    for (let n = 0; n < 50 && this.params.weed.length && inWeed(p, this.params.weed); n++) p = this.somewhere()
     return p
   }
 
-  anywhere(): Vec3 { return this.params.size.map((s, k) => this.rng.range(0, k === 1 ? this.surface : s)) as Vec3 }
+  /** Height of the water when it is highest. */
+  get brim(): number { return this.params.size[1] * (this.params.land ? SEA : 1) }
+
+  /** Height of the ground at a distance along the habitat. */
+  ground(x: number): number {
+    const { size, land } = this.params
+    if (!land) return 0
+    const inland = x - size[0] * (1 - land), wide = BEACH / STRAND
+    return Math.max(0, this.brim + (inland >= 0 ? inland * INLAND : inland > -wide ? inland * STRAND : (inland + wide) * DROP - BEACH))
+  }
+
+  /** The corners of the ground, from well before the habitat to well past it. */
+  corners(): [number, number][] {
+    const { size, land } = this.params, shore = size[0] * (1 - land), edge = shore - BEACH / STRAND, foot = edge - (this.brim - BEACH) / DROP, end = size[0] + 40
+    return [[foot - 80, 0], [foot, 0], [edge, this.brim - BEACH], [shore, this.brim], [end, this.ground(end)]]
+  }
+
+  /** How far along the habitat the water reaches now. All beyond is dry, and without land there is no beyond. */
+  get waterline(): number {
+    const { size, land } = this.params, out = this.brim - this.surface
+    return land ? size[0] * (1 - land) - Math.min(out, BEACH) / STRAND - Math.max(0, out - BEACH) / DROP : Infinity
+  }
+  ashore(p: Vec3): boolean { return p[0] > this.waterline }
+
+  /** Volume of water between two distances along the habitat. */
+  volume(from = 0, to = this.params.size[0]): number {
+    const { size, land } = this.params, top = this.surface
+    if (!land) return (to - from) * top * size[2]
+    // The whole depth between the start of the habitat and a point, less the ground that stands in it.
+    const edge = this.waterline, corners = this.corners()
+    const upTo = (x: number) => {
+      const end = Math.min(x, edge)
+      let sum = end * top
+      for (let i = 1; i < corners.length; i++) {
+        const a = Math.max(0, corners[i - 1][0]), b = Math.min(end, corners[i][0])
+        if (b > a) sum -= (b - a) * (this.ground(a) + this.ground(b)) / 2
+      }
+      return sum
+    }
+    return Math.max(1e-6, upTo(to) - upTo(from)) * size[2]
+  }
+
+  /** Keeps what cannot swim on the ground or in the water, and darters off the beach. */
+  private lay(): void {
+    for (const p of this.food) this.rest(p)
+    for (const d of this.darters) this.afloat(d.pos)
+  }
+  private rest(p: Vec3): void { const floor = this.ground(p[0]); p[1] = this.ashore(p) ? floor : Math.max(floor, p[1]) }
+  private afloat(p: Vec3): void { if (this.params.land) { p[0] = Math.min(p[0], this.waterline - 1); p[1] = Math.max(p[1], this.ground(p[0])) } }
+
+  /** Anywhere in the water. */
+  anywhere(): Vec3 {
+    let p = this.somewhere()
+    while (this.params.land && p[0] > this.waterline - 1) p = this.somewhere()
+    return p
+  }
+
+  /** Anywhere in the water or on the land, each square of floor being as likely. */
+  private somewhere(): Vec3 {
+    const p = this.params.size.map((s, k) => this.rng.range(0, k === 1 ? this.surface : s)) as Vec3
+    if (this.params.land) { const floor = this.ground(p[0]); p[1] = this.ashore(p) ? floor : floor + p[1] / this.surface * (this.surface - floor) }
+    return p
+  }
 
   /** Height of the water now. */
   get surface(): number {
-    const { size, tide, tideLength } = this.params
-    return tide ? size[1] * (1 - tide * (1 - Math.cos(2 * Math.PI * this.time / tideLength + this.shifts.tide)) / 2) : size[1]
+    const { tide, tideLength } = this.params
+    return tide ? this.brim * (1 - tide * (1 - Math.cos(2 * Math.PI * this.time / tideLength + this.shifts.tide)) / 2) : this.brim
   }
 
-  /** Whether the tide has left a point above the water. */
-  dry(p: Vec3): boolean { return p[1] > this.surface }
+  /** Whether the tide has left a point hanging above the water, where nobody can reach. What stands on dry land can be reached on foot. */
+  dry(p: Vec3): boolean { return p[1] > this.surface && !(this.ashore(p) && p[1] < this.ground(p[0]) + 1) }
 
   /** How much the season warms or cools the water now. */
   seasonal(): number { return this.params.season * Math.sin(2 * Math.PI * this.time / this.params.seasonLength + this.shifts.season) }
@@ -230,8 +299,8 @@ export class Habitat {
     return temp + this.now.heat + this.seasonal() + gradient * (y / this.surface - 0.5)
   }
 
-  /** Speed of the current at the surface, which a wall stops. */
-  get flowing(): number { return this.params.wall ? 0 : this.params.current }
+  /** Speed of the current at the surface, which a wall or a beach stops. */
+  get flowing(): number { return this.params.wall || this.params.land ? 0 : this.params.current }
 
   /** Speed at which the water at a point moves, always along x. */
   flowAt(p: Vec3): number {
@@ -288,14 +357,15 @@ export class Habitat {
       dart(d, creatures, seconds, this.rng)
       this.keepInside(d.pos)
       this.keepToSide(d.pos, right)
+      this.afloat(d.pos)
     }
   }
 
-  vents(): readonly Vec3[] { return this.spots.slice(0, this.params.vents) }
+  vents(): readonly Vec3[] { const open = this.spots.slice(0, this.params.vents); return this.params.land ? open.map(([x, , z]) => [x, this.ground(x), z] as Vec3) : open }
 
   /** Temperature at a point, with vents and contrast. */
   heatAt(p: Vec3): number {
-    return this.vents().reduce((sum, v) => sum + this.plume(p, v), this.waterAt(p[1]) - this.params.contrast / 2 * this.coldward(p))
+    return this.vents().reduce((sum, v) => sum + this.plume(p, v), this.waterAt(this.params.land ? Math.min(p[1], this.surface) : p[1]) - this.params.contrast / 2 * this.coldward(p))
   }
 
   private plume(p: Vec3, v: Vec3): number {
@@ -320,12 +390,13 @@ export class Habitat {
   private source(): Vec3 {
     const vents = this.vents()
     if (!vents.length || !this.rng.chance(VENTED)) {
-      const p = this.anywhere()
+      const p = this.somewhere()
       if (this.flowing && this.rng.chance(INFLOW)) p[0] *= 0.1
       return p
     }
     const [x, y, z] = this.rng.pick(vents), p: Vec3 = [x + SCATTER * this.rng.gauss(), y + Math.abs(1.6 * SCATTER * this.rng.gauss()), z + SCATTER * this.rng.gauss()]
     this.keepInside(p)
+    this.rest(p)
     return p
   }
 
@@ -336,7 +407,7 @@ export class Habitat {
     const wide = Math.ceil(size[0] / PLOT), deep = Math.ceil(size[2] / PLOT), leaves = new Float64Array(wide * deep)
     const plot = (c: Creature) => Math.min(wide - 1, Math.floor(c.pos[0] / PLOT)) + wide * Math.min(deep - 1, Math.floor(c.pos[2] / PLOT))
     for (const c of creatures) leaves[plot(c)] += c.form.leaves
-    return creatures.map(c => light * c.form.leaves * Math.exp((c.pos[1] - top) / MURK) / (1 + leaves[plot(c)] / (SHADE * PLOT * PLOT)))
+    return creatures.map(c => light * c.form.leaves * Math.exp(Math.min(0, c.pos[1] - top) / MURK) / (1 + leaves[plot(c)] / (SHADE * PLOT * PLOT)))
   }
 
   /** Kills everything near a point except those already gone, and returns who died. Removing them is up to the caller. */
@@ -359,6 +430,7 @@ export class Habitat {
       const p = pos.map(v => v + SPRINKLE * this.rng.gauss()) as Vec3
       this.keepInside(p)
       this.keepToSide(p, right)
+      this.rest(p)
       this.food.push(p)
     }
     return n
@@ -371,16 +443,17 @@ export class Habitat {
     const makeRoom = <T>(all: T[], alike: (x: T) => boolean, most: number) => { if (all.filter(alike).length >= (this.params.wall ? 1 : 2) * most) all.splice(all.findIndex(alike), 1) }
     for (let i = 0; i < n; i++) {
       let pos = at.map(v => v + SPRINKLE * this.rng.gauss()) as Vec3
-      const settle = () => { this.keepInside(pos); this.keepToSide(pos, right) }
+      const settle = () => { this.keepInside(pos); this.keepToSide(pos, right); this.rest(pos) }
       settle()
       if (meal === 'darters') {
         makeRoom(this.darters, d => !this.parted(d.pos, pos), maxDarters)
+        this.afloat(pos)
         this.darters.push({ pos, speed: swiftness(swiftest, this.rng), way: anyWay(this.rng) })
         continue
       }
       if (weed.length) { outOfWeed(pos, weed); settle() }
       for (let k = 0; k < 50 && inWeed(pos, weed); k++) { pos = this.clear(); settle() }
-      if (buried) pos[1] = 0
+      if (buried) pos[1] = this.ground(pos[0])
       makeRoom(this.plants, p => !!p.buried === buried && !this.parted(p.pos, pos), buried ? maxBuried : maxPlants)
       this.plants.push(buried ? { pos, tough: toughness(deepest, this.rng), buried } : { pos, tough: toughness(toughest, this.rng) })
     }
@@ -392,7 +465,7 @@ export class Habitat {
     const strikes = this.params.strikes + this.now.strikes, hit = new Set(this.doomed)
     this.doomed.clear()
     if (!strikes) return hit
-    for (let n = this.rng.poisson(strikes * seconds / 1000); n > 0; n--) for (const id of this.strike(this.anywhere(), hit)) hit.add(id)
+    for (let n = this.rng.poisson(strikes * seconds / 1000); n > 0; n--) for (const id of this.strike(this.somewhere(), hit)) hit.add(id)
     return hit
   }
 
@@ -415,9 +488,9 @@ export class Habitat {
     if (sand > 0) {
       const rate = fit * sand * foodRate * foodEnergy / averagePlant(deepest), full = this.fullness(this.plants.filter(p => p.buried).map(p => p.pos), maxBuried)
       for (let n = this.rng.poisson(rate * seconds); n > 0; n--) {
-        const [x, , z] = this.clear(), pos: Vec3 = [x, 0, z], tough = toughness(deepest, this.rng)
+        const [x, , z] = this.clear(), pos: Vec3 = [x, this.ground(x), z], tough = toughness(deepest, this.rng)
         // The oldest rots away to make room, or what lies too deep for anyone would in time keep everything else out.
-        if (!full.take(pos)) this.plants.splice(this.plants.findIndex(p => p.buried && !this.parted(p.pos, pos)), 1)
+        if (!full.take(pos)) this.plants.splice(this.plants.findIndex(p => p.buried && this.plot(p.pos) === this.plot(pos)), 1)
         this.plants.push({ pos, tough, buried: true })
       }
     }
@@ -437,14 +510,23 @@ export class Habitat {
     }
   }
 
-  /** Keeps count against a limit, of which each half has its own share if a wall parts them. */
+  /** Which part of the habitat a point is in, of those that nothing drifts between: either side of the glass, and dry land. */
+  private plot(p: Vec3): number { return +this.rightOf(p) + (this.ashore(p) ? 2 : 0) }
+
+  /** Keeps count against a limit, of which each part has its own share, or what nobody fetches from one would fill them all. */
   private fullness(there: Vec3[], most: number): { everywhere: () => boolean; take: (p: Vec3) => boolean } {
-    const room = this.params.wall ? [most / 2, most / 2] : [most, 0]
-    for (const p of there) room[+this.rightOf(p)]--
-    return { everywhere: () => room[0] < 1 && room[1] < 1, take: p => room[+this.rightOf(p)] >= 1 && room[+this.rightOf(p)]-- >= 1 }
+    const { size, wall, land } = this.params, dry = land ? Math.min(1, 1 - this.waterline / size[0]) : 0
+    const right = Math.min(0.5, dry), room = wall ? [0.5 - (dry - right), 0.5 - right, dry - right, right].map(s => s * most) : [most * (1 - dry), 0, most * dry, 0]
+    for (const p of there) room[this.plot(p)]--
+    return { everywhere: () => room.every(r => r < 1), take: p => room[this.plot(p)] >= 1 && room[this.plot(p)]-- >= 1 }
   }
 
-  keepInside(p: Vec3): void { this.params.size.forEach((s, k) => { p[k] = Math.min(k === 1 ? this.surface : s, Math.max(0, p[k])) }) }
+  /** Bodies on land stand above it, by however much they are tall. */
+  keepInside(p: Vec3): void {
+    const { size, land } = this.params
+    size.forEach((s, k) => { p[k] = Math.min(k === 1 && !land ? this.surface : s, Math.max(0, p[k])) })
+    if (land) { const floor = this.ground(p[0]); p[1] = Math.max(floor, this.ashore(p) ? p[1] : Math.min(Math.max(this.surface, floor + 1), p[1])) }
+  }
 
   /** Records what happened to a creature; returns its newborn, if any. Removing the dead is up to the caller. */
   apply(c: Creature, o: Outcome): Creature | null {
@@ -454,6 +536,8 @@ export class Habitat {
     const pos = c.pos.map(v => v + this.rng.range(-3, 3)) as Vec3
     this.keepInside(pos)
     this.keepToSide(pos, this.rightOf(c.pos))
+    // The young of those in the water are born there too.
+    if (this.params.land) { if (this.ashore(c.pos)) this.rest(pos); else pos[0] = Math.min(pos[0], this.waterline) }
     const child = born(this.nextId++, o.offspring, c.genome.invest, pos), paid = c.genome.invest + c.birthCost()
     // A mutant may need more building than its parent paid for. It is born smaller, or with less to live on.
     while (child.form.cells > 1 && paid - child.form.build < c.genome.invest / 2) child.lose(1)
@@ -475,6 +559,7 @@ export class Habitat {
       const c = unpackCreature({ ...saved, id: this.nextId++ }), at = this.anywhere()
       // On the wrong side of the glass, they take the same place mirrored.
       const pos: Vec3 = this.params.wall && this.rightOf(at) !== right ? [this.params.size[0] - at[0], at[1], at[2]] : at
+      this.afloat(pos)
       return Object.assign(c, { parent: 0, line, pos })
     })
   }

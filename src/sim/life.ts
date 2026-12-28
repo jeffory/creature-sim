@@ -16,7 +16,7 @@ const HOT = 44, NUMB = 15
 /** Average mutations per birth in ordinary water. */
 export const MUTATION_RATE = 0.7
 
-export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten' | 'struck' | 'dissolved' | 'swept'
+export type Death = 'starved' | 'froze' | 'overheated' | 'old age' | 'unsound' | 'eaten' | 'struck' | 'dissolved' | 'swept' | 'dried'
 export interface Effort { thrust: number; muscle: number }
 
 export class Creature {
@@ -52,6 +52,10 @@ export class Creature {
   mood = 0
   /** Pace of life: 1 at normal body heat, less when cold. Scales speed, upkeep and ageing. */
   vigour = 1
+  /** How moist it is, from 1 to 0. Out of the water it dries, and dry it dies. */
+  wet = 1
+  /** 1 while it is making for the water, until it is moist again. */
+  homing = 0
   pos: Vec3
   private bearing: number | null = null
 
@@ -88,6 +92,8 @@ export class Creature {
   bearable(): number { const { food, comfort } = this.genome.instincts; return UNEASY + food / Math.max(1e-6, comfort) }
   /** Pull towards warmer (+) or cooler (-) water. */
   unease(): number { return this.temp > UNEASY ? -(this.temp - UNEASY) / 3 : this.chill }
+  /** Whether it would go on to dry land now. */
+  willing(): boolean { return !this.homing && this.genome.instincts.ashore > 0 }
   sated(): boolean { return this.energy > 0.92 * this.form.store }
   /** Seconds to swallow one piece of food. Mouths are quicker than a bare core. */
   chewTime(): number { return 1 / this.form.mouths.reduce((sum, m) => sum + (m.core ? 0.4 : 0.8), 0) }
@@ -95,16 +101,30 @@ export class Creature {
 
 export const born = (id: number, genome: Genome, energy: number, pos: Vec3) => new Creature(id, genome, energy, pos)
 
+/** Share of its moisture that a creature loses per second out of the water for each bare face it has per cell, how fast it soaks up again, and what each unit of food energy gives back, shared among its cells. */
+const DRYING = 1 / 600, SOAK = 0.2, SIP = 0.08
+
+/** Food holds water, which is all that a creature on land can drink. */
+export const sip = (c: Creature, energy: number): void => { c.wet = Math.min(1, c.wet + SIP * energy / c.form.cells) }
+
+/** Lets a creature dry out of the water, or soak in it. Returns whether it is still moist enough to live. */
+function weather(c: Creature, dt: number, ashore: boolean): boolean {
+  c.wet = ashore ? c.wet - DRYING * c.form.skin / c.form.cells * dt : Math.min(1, c.wet + SOAK * dt)
+  if (ashore && c.wet < 1 - c.genome.instincts.ashore) c.homing = 1
+  else if (!ashore && c.wet > 0.95) c.homing = 0
+  return c.wet > 0
+}
+
 /** Whether creatures can die and breed. Studies of single bodies switch both off. */
 export interface Rules { mortal: boolean; fertile: boolean; mutation?: number; coldBlood?: boolean; acid?: number }
 export const NATURE: Rules = { mortal: true, fertile: true }
 
 export interface Outcome { death?: Death; offspring?: Genome; grew?: boolean }
 
-/** The rules of life, shared by live time and fast-forward. `water` is the temperature around the creature. */
+/** The rules of life, shared by live time and fast-forward. `water` is the temperature around the creature, and `ashore` whether it is out of the water. */
 export function live(
   c: Creature, dt: number, water: number, effort: Effort, eaten: number, rng: Rng,
-  rules: Rules = NATURE,
+  rules: Rules = NATURE, ashore = false,
 ): Outcome {
   const { form } = c, out: Outcome = {}
   // Living slows by half for every ten degrees of body heat lost. It never quickens, or heat would feed on itself.
@@ -125,9 +145,11 @@ export function live(
   c.hurt *= Math.exp(-dt / 8)
   c.wear += c.vigour * (1 - EASE * c.mood) * dt
   c.mood *= Math.exp(-dt / MEMORY)
+  const moist = weather(c, dt, ashore)
 
   if (rules.mortal) {
     if (c.energy <= 0) { out.death = corroded > 0.35 * spending ? 'dissolved' : c.chill > 0.35 ? 'froze' : 'starved'; return out }
+    if (!moist) { out.death = 'dried'; return out }
     if (rng.chance(1 - Math.exp(-Math.max(0, c.temp - HOT) * 0.05 * dt))) { out.death = 'overheated'; return out }
     if (rng.chance(1 - Math.exp(-Math.max(0, NUMB - c.temp) * 0.05 * dt))) { out.death = 'froze'; return out }
     // Bigger bodies age more slowly, as they do in nature.

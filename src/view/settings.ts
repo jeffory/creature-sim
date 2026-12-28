@@ -1,4 +1,4 @@
-import { type HabitatParams, MOST_VENTS } from '../sim/habitat.ts'
+import { type HabitatParams, MOST_LAND, MOST_VENTS } from '../sim/habitat.ts'
 
 type Numbers = { [K in keyof HabitatParams]: HabitatParams[K] extends number ? K : never }[keyof HabitatParams]
 type Switches = { [K in keyof HabitatParams]: HabitatParams[K] extends boolean ? K : never }[keyof HabitatParams]
@@ -32,6 +32,7 @@ export const CONTROLS: readonly Control[] = [
   { kind: 'switch', key: 'wall', name: 'Glass wall', hint: 'Keeps the two halves apart.' },
   { kind: 'range', key: 'season', name: 'Seasons', hint: 'How far summer and winter swing.', min: 0, max: 15, step: 1, show: offOr(v => `${v}° either way`) },
   { kind: 'range', key: 'seasonLength', needs: 'season', name: 'Length of a year', hint: '', min: 4, max: 60, step: 2, scale: 1 / 60, show: minutes },
+  { kind: 'range', key: 'land', name: 'Dry land', hint: 'Share of the floor above the water.', min: 0, max: 100 * MOST_LAND, step: 5, scale: 100, show: offOr(percent) },
   { kind: 'range', key: 'tide', name: 'Tides', hint: 'How much of the depth low tide takes.', min: 0, max: 80, step: 5, scale: 100, show: offOr(percent) },
   { kind: 'range', key: 'tideLength', needs: 'tide', name: 'Time between high tides', hint: '', min: 2, max: 60, step: 1, scale: 1 / 60, show: minutes },
   { kind: 'range', key: 'vents', name: 'Hot vents', hint: 'Warm spots where half the food rises.', min: 0, max: MOST_VENTS, step: 1, show: offOr(v => String(v)) },

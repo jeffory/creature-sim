@@ -24,7 +24,7 @@ function colour(g: Genome): number[] {
 test('every kind of feature comes from the shapes that bodies grow', () => {
   const cases: [Kind, Partial<Gene>][] = [
     ['belly', { size: [2, 2, 2] }], ['limb', { size: [3, 1, 1], tissue: 'muscle' }], ['muscle', { size: [1, 2, 2], tissue: 'muscle' }], ['tail', { size: [2, 1, 1], tissue: 'flagellum' }],
-    ['fin', { size: [2, 3, 1], tissue: 'flagellum' }], ['leaf', { size: [3, 1, 2], tissue: 'leaf' }], ['jaws', { tissue: 'mouth' }], ['fur', { tissue: 'insulation' }], ['shell', { tissue: 'armour' }], ['horns', { tissue: 'spike' }],
+    ['fin', { size: [2, 3, 1], tissue: 'flagellum' }], ['leaf', { size: [3, 1, 2], tissue: 'leaf' }], ['jaws', { tissue: 'mouth' }], ['fur', { tissue: 'insulation' }], ['shell', { tissue: 'armour' }], ['horns', { tissue: 'spike' }], ['eye', { tissue: 'eye' }],
   ]
   for (const [kind, g] of cases) expect(kinds(made(g))).toEqual(['head', kind])
   expect(kinds(made({ size: [2, 2, 2], tissue: 'muscle' }))).toContain('muscle')
@@ -32,7 +32,7 @@ test('every kind of feature comes from the shapes that bodies grow', () => {
 })
 
 test('a feature is drawn only where there are cells of its tissue', () => {
-  const needs: Partial<Record<Kind, Tissue>> = { jaws: 'mouth', leaf: 'leaf', fur: 'insulation', shell: 'armour', horns: 'spike', tail: 'flagellum', fin: 'flagellum', head: 'core', belly: 'flesh', muscle: 'muscle' }
+  const needs: Partial<Record<Kind, Tissue>> = { jaws: 'mouth', leaf: 'leaf', fur: 'insulation', shell: 'armour', horns: 'spike', eye: 'eye', tail: 'flagellum', fin: 'flagellum', head: 'core', belly: 'flesh', muscle: 'muscle' }
   for (const g of drifted(60)) {
     const body = grow(g), list = features(body, g)
     for (const f of list) expect(f.cells.every(c => c.tissue === (needs[f.kind] ?? f.tissue))).toBe(true)

@@ -11,7 +11,7 @@ import { AbilityCache } from '../src/sim/trial.ts'
 let cache: AbilityCache
 beforeAll(async () => { await initPhysics(); cache = new AbilityCache() })
 const gene = (g: Partial<Gene>): Gene => ({ parent: 0, dir: 1, size: [1, 1, 1], tissue: 'flesh', repeat: 1, mirror: false, shift: [0, 0], joint: null, ...g })
-const STILL = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0 }
+const STILL = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0, ashore: 0 }
 const HUNTER = [gene({ dir: 0, tissue: 'mouth' }), gene({ tissue: 'flagellum', size: [2, 2, 1] })]
 function creature(id: number, genes: Gene[], instincts: Partial<typeof STILL>, pos: Vec3): Creature {
   const c = born(id, { ...ancestor(), genes, instincts: { ...STILL, ...instincts } }, 1e4, pos)

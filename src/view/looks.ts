@@ -7,7 +7,7 @@ import type { Genome } from '../sim/genome.ts'
 import { type Body, type Cell, DIRS, type Vec3 } from '../sim/growth.ts'
 import type { Tissue } from '../sim/tissue.ts'
 
-export type Kind = 'head' | 'belly' | 'muscle' | 'limb' | 'tail' | 'fin' | 'leaf' | 'jaws' | 'fur' | 'shell' | 'horns'
+export type Kind = 'head' | 'belly' | 'muscle' | 'limb' | 'tail' | 'fin' | 'leaf' | 'jaws' | 'fur' | 'shell' | 'horns' | 'eye'
 export type LeafKind = 'oval' | 'kelp' | 'fern' | 'fan' | 'lobed' | 'pad'
 /** Touching cells of one tissue that grew the same way on one rigid part. */
 export interface Feature { kind: Kind; leaf: LeafKind; tissue: Tissue; part: number; dir: number; cells: Cell[]; lo: Vec3; hi: Vec3 }
@@ -17,7 +17,7 @@ export interface PartMesh { position: Float32Array; normal: Float32Array; color:
 /** Hue in degrees, saturation and lightness of each tissue. They match the legend. */
 const BASE: Record<Tissue, [number, number, number]> = {
   core: [44, 0.95, 0.60], flesh: [4, 0.72, 0.72], muscle: [6, 0.62, 0.46], flagellum: [206, 0.72, 0.56], mouth: [286, 0.42, 0.48],
-  insulation: [42, 0.55, 0.94], leaf: [96, 0.58, 0.48], armour: [208, 0.13, 0.53], spike: [207, 0.22, 0.21],
+  insulation: [42, 0.55, 0.94], leaf: [96, 0.58, 0.48], armour: [208, 0.13, 0.53], spike: [207, 0.22, 0.21], eye: [173, 0.8, 0.36],
 }
 const hash = (x: number, y: number, z: number) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -50,6 +50,7 @@ function kindOf(o: Feature, jointed: boolean): Kind {
     case 'core': return 'head'
     case 'mouth': return 'jaws'
     case 'spike': return 'horns'
+    case 'eye': return 'eye'
     case 'armour': return 'shell'
     case 'insulation': return 'fur'
     case 'leaf': return 'leaf'
@@ -179,6 +180,14 @@ function shape(o: Feature, g: Genome): (p: Vec3) => Paint {
       if (t < -0.4 || s > 1 || Math.abs(u(p)) > 1 || Math.abs(v(p)) > 1) return NO
       return { inside: Math.hypot(x, y) < Math.max(0.1, 0.5 * (1 - Math.max(0, s))), l: 0.5 * Math.max(0, s - 0.45) }
     }
+    case 'eye': return (p: Vec3): Paint => {
+      // A globe for each cell, looking the way it grew, with a coloured ring round its pupil, on a short stalk.
+      const c = p.map((v, k) => (k === a ? v : Math.round(v))), cell = Math.round(p[a]), d = [p[0] - (a === 0 ? cell : c[0]), p[1] - (a === 1 ? cell : c[1]), p[2] - (a === 2 ? cell : c[2])], r = Math.hypot(...d), t = along(p)
+      if (t < -0.45 || Math.abs(u(p)) > 1.15 || Math.abs(v(p)) > 1.15) return NO
+      if (t < 0.15) return { inside: Math.hypot(...d.filter((_, k) => k !== a)) < 0.22, l: 0.2 }
+      const ahead = d[a] * sign / Math.max(r, 1e-6)
+      return { inside: r < 0.54, ...(ahead > 0.88 ? { raw: PUPIL } : ahead > 0.62 ? {} : { raw: [0.97, 0.97, 0.94] as Vec3 }) }
+    }
     case 'jaws': return (p: Vec3): Paint => {
       // A rounded snout split from the hinge forwards, opening wider with an inherited wide gape. The upper jaw overhangs.
       const t = along(p), k = across.includes(1) ? 1 : across[0], q = across.find(c => c !== k)!, y = p[k] - mid[k], x = p[q] - mid[q], up = y > 0, reach = len + (up ? 0.5 : 0.3)
@@ -199,7 +208,7 @@ function shape(o: Feature, g: Genome): (p: Vec3) => Paint {
 }
 
 /** Solid features are built before thin ones, so that thin ones never cut into them. */
-const ORDER: readonly Kind[] = ['head', 'jaws', 'shell', 'belly', 'muscle', 'limb', 'fur', 'horns', 'tail', 'fin', 'leaf']
+const ORDER: readonly Kind[] = ['head', 'jaws', 'shell', 'belly', 'muscle', 'limb', 'fur', 'horns', 'eye', 'tail', 'fin', 'leaf']
 
 /** The features a body shows at a stage of growth. The grown body settles what each is, so that nothing changes kind while it grows or heals. */
 export function features(body: Body, genome: Genome, count = body.cells.length): Feature[] {

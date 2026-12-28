@@ -9,7 +9,7 @@ import { initPhysics } from '../src/sim/swim.ts'
 import { AbilityCache } from '../src/sim/trial.ts'
 
 beforeAll(initPhysics)
-const still = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0 }
+const still = { food: 0, comfort: 0, hunt: 0, flee: 0, restraint: 0, light: 0, upstream: 0, ashore: 0 }
 const mouth: Gene = { parent: 0, dir: 1, size: [1, 1, 1], tissue: 'mouth', repeat: 1, mirror: false, shift: [0, 0], joint: null }
 const water = (p: Partial<HabitatParams> = {}) => {
   const h = new Habitat({ ...TANK, founders: 0, foodRate: 0, ...p }, 5)
