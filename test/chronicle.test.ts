@@ -26,9 +26,9 @@ test('a feature is noted once when it catches on, and again only if it is lost',
   s.at(20, [...some(25), ...some(15, [gene('leaf')])])
   s.at(30, [...some(33), ...some(7, [gene('leaf')])])
   s.at(40, [...some(20), ...some(20, [gene('leaf')])])
-  expect(s.texts()).toEqual(['Leaves caught on.'])
+  expect(s.texts()).toEqual(['Leaves became common.'])
   s.at(50, some(40))
-  expect(s.texts()).toEqual(['Leaves caught on.', 'Leaves died out.'])
+  expect(s.texts()).toEqual(['Leaves became common.', 'Leaves died out.'])
 })
 
 test('size is noted as it passes each milestone, once each', () => {
@@ -75,7 +75,7 @@ test('a crash is noted once, when the population halves within a couple of minut
 test('dying out and coming back are noted, and a new population starts its own list of firsts', () => {
   const s = story()
   s.at(0, some(40, [gene('leaf')])); s.at(10, []); s.at(20, []); s.at(30, some(1)); s.at(40, some(30, [gene('leaf')]))
-  expect(s.texts()).toEqual(['Leaves caught on.', 'The population died out.', 'Life returned from a spore.', 'Leaves caught on.'])
+  expect(s.texts()).toEqual(['Leaves became common.', 'The population died out.', 'Life returned from a spore.', 'Leaves became common.'])
 })
 
 test('what the player does is noted, and dragging a slider makes one entry', () => {

@@ -15,6 +15,8 @@ export interface Series { name: string; short: string; colour: string; points: H
 
 /** How near the pointer must be to a mark to read it, in pixels, and the most read at once for each habitat. */
 const NEAR = 5, MOST_NOTES = 3
+/** Seconds between the rows of the table, and the most rows. */
+const STEPS = [5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400, 43200], MOST_ROWS = 12
 const NS = 'http://www.w3.org/2000/svg'
 function add(parent: Element, tag: string, attrs: Record<string, string | number>, text?: string): Element {
   const e = document.createElementNS(NS, tag)
@@ -46,10 +48,12 @@ export class Trend {
     this.last = [series, trait, table]
     const { value, percent } = SHOWN[trait], show = (v: number) => percent ? `${v.toFixed(0)}%` : v.toFixed(1)
     const end = Math.max(60, ...series.map(s => s.points.at(-1)?.time ?? 0))
-    const nearest = (s: Series, t: number) => s.points.reduce<HistoryPoint | null>((b, p) => (!b || Math.abs(p.time - t) < Math.abs(b.time - t) ? p : b), null)
-    if (table) { this.table(series, end, (s, t) => { const p = nearest(s, t); return p ? show(value(p)) : '' }); return }
+    const spacing = (s: Series) => (s.points.at(-1)?.time ?? 0) / Math.max(1, s.points.length - 1)
+    // Nothing is known of a habitat after its own time ends.
+    const nearest = (s: Series, t: number) => t > (s.points.at(-1)?.time ?? 0) + Math.max(5, spacing(s)) ? null : s.points.reduce<HistoryPoint | null>((b, p) => (!b || Math.abs(p.time - t) < Math.abs(b.time - t) ? p : b), null)
+    if (table) { this.table(series, end, (s, t) => { const p = nearest(s, t); return p ? show(value(p)) : '–' }); return }
 
-    const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, label = (s: Series) => (w < 520 ? s.short : s.name)
+    const w = this.box.clientWidth, h = this.box.clientHeight, left = 40, label = (s: Series) => (w < 520 && s.name.length > 12 ? s.short : s.name)
     const right = w - 72 - 7.2 * Math.max(...series.map(s => label(s).length)), marks = series.map(s => s.story.filter(e => e.cause && e.time <= end)), top = marks.some(m => m.length) ? 24 : 10, bottom = h - 22
     const peak = Math.max(percent ? 20 : 4, ...series.flatMap(s => s.points.map(value))) * 1.08
     const step = [1, 2, 5, 10, 20, 25, 50].find(s => peak / s <= 4) ?? 50
@@ -64,8 +68,13 @@ export class Trend {
     for (const t of [0, end / 2, end]) add(svg, 'text', { x: x(t), y: h - 5, 'text-anchor': t ? (t === end ? 'end' : 'middle') : 'start' }, clock(t))
     // What was done to each habitat, in a row of its own above the lines.
     marks.forEach((m, i) => m.forEach(e => {
+      const said = add(svg, 'g', {})
+      add(said, 'title', {}, `${clock(e.time)}: ${e.text}`)
       const to = x(e.time), from = Math.min(to - 3, x(e.since ?? e.time))
-      add(svg, 'rect', { x: Math.max(left, from), y: 4 + 9 * i, width: Math.max(3, to - Math.max(left, from)), height: 6, rx: 1.5, fill: series[i].colour })
+      // A dotted line ties each to the lines below, and a flag shows whose it is.
+      add(svg, 'line', { x1: to, x2: to, y1: 10 + 9 * i, y2: bottom, stroke: series[i].colour, 'stroke-dasharray': '2 3', opacity: 0.6 })
+      add(said, 'rect', { x: Math.max(left, from), y: 4 + 9 * i, width: Math.max(3, to - Math.max(left, from)), height: 6, rx: 1.5, fill: series[i].colour })
+      add(said, 'path', { d: `M${to} ${4 + 9 * i}h8l-2.5 3l2.5 3h-8z`, fill: series[i].colour })
     }))
     const ends = series.map(s => (s.points.length ? y(value(s.points.at(-1)!)) : bottom))
     // Keep the two end labels from overlapping.
@@ -108,8 +117,10 @@ export class Trend {
   private table(series: Series[], end: number, cell: (s: Series, t: number) => string): void {
     const table = document.createElement('table'), head = table.createTHead().insertRow(), body = table.createTBody()
     for (const h of ['Time', ...series.map(s => s.name)]) { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.append(th) }
-    for (let i = 0; i <= 10; i++) {
-      const t = end * i / 10, row = body.insertRow()
+    // Round times, so that what was read once still stands when more has passed.
+    const step = STEPS.find(s => end / s <= MOST_ROWS) ?? 86400
+    for (let t = 0; t <= end; t += step) {
+      const row = body.insertRow()
       for (const v of [clock(t), ...series.map(s => cell(s, t))]) row.insertCell().textContent = v
     }
     const scroll = this.box.scrollTop

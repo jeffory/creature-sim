@@ -41,6 +41,8 @@ const ROW = 26
 export class Tree {
   readonly list = document.createElement('ol')
   private rows = new Map<number, HTMLLIElement>()
+  /** The same scale for both habitats, so that their lines can be compared. */
+  private scale = Object.assign(document.createElement('li'), { className: 'scale' })
   private rest = Object.assign(document.createElement('li'), { className: 'rest' })
 
   constructor(label: string, picked: (kind: number) => void) {
@@ -48,9 +50,9 @@ export class Tree {
     this.list.onclick = e => { const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (b) picked(Number(b.dataset.kind)) }
   }
 
-  draw(all: readonly Kind[], now: number): void {
+  draw(all: readonly Kind[], now: number, longest = now): void {
     const kinds = worthShowing(all), hidden = all.length - kinds.length
-    const rows = layOut(kinds), end = Math.max(60, now), across = (t: number) => `${100 * Math.min(1, t / end)}%`
+    const rows = layOut(kinds), end = Math.max(60, longest), across = (t: number) => `${100 * Math.min(1, t / end)}%`
     for (const [id, li] of this.rows) if (!kinds.some(k => k.id === id)) { li.remove(); this.rows.delete(id) }
     rows.forEach(({ kind: k, up }, i) => {
       let li = this.rows.get(k.id)
@@ -69,8 +71,13 @@ export class Tree {
       name.textContent = k.name; count.textContent = k.alive ? String(k.alive) : ''; how.textContent = describe(k)
       line.style.left = link.style.left = across(k.at)
       line.style.width = `calc(${100 * Math.max(0, until - k.at) / end}% + 2px)`
+      // It breaks off wherever nobody was alive.
+      const lasted = Math.max(1, until - k.at), part = (t: number) => `${(100 * Math.min(1, Math.max(0, (t - k.at) / lasted))).toFixed(1)}%`
+      line.style.background = k.gaps?.length ? `linear-gradient(90deg, ${k.gaps.map(([a, b]) => `var(--hue) ${part(a)}, transparent ${part(a)} ${part(b)}, var(--hue) ${part(b)}`).join(', ')})` : ''
       link.style.height = `${up * ROW}px`
     })
+    this.scale.innerHTML = kinds.length ? `<span></span><span class="ends"><span>0</span><span>${clock(end)}</span></span>` : ''
+    this.list.insertBefore(this.scale, this.list.children[rows.length] ?? null)
     if (!hidden) this.rest.remove()
     else { this.rest.textContent = `${hidden} more died out earlier`; if (this.list.lastChild !== this.rest) this.list.append(this.rest) }
   }

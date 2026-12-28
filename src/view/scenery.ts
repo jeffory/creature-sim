@@ -29,7 +29,7 @@ const mix = (stops: [number, string][]) => {
   }
 }
 /** Colour of water by its temperature. */
-const waterColour = mix([[-5, '#5468cf'], [4, '#3d86dc'], [11, '#58b0a4'], [18, '#e8933f'], [32, '#d8482c']])
+const waterColour = mix([[-5, '#5468cf'], [4, '#3a7bdc'], [11, '#3a9bd2'], [18, '#3fb0b4'], [25, '#a9b070'], [32, '#e07a45']])
 const SOFT = new THREE.Color('#7fb08c'), TOUGH = new THREE.Color('#1c4f45'), SHALLOW = new THREE.Color('#e9cf94'), DEEP = new THREE.Color('#8d6236'), SOUR = new THREE.Color('#b9c22a'), SLOW = new THREE.Color('#ffd0b0'), SWIFT = new THREE.Color('#e2432a')
 /** A fixed pseudo-random number from 0 to 1 for a place, so that scenery holds still between frames. */
 const quirk = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
@@ -96,7 +96,7 @@ export class Scenery {
     // Cut into strips along its length, so that warm and cold sides can differ in colour.
     const strips = new THREE.BoxGeometry(w - 2 * FLOOR, h - 2 * FLOOR, d - 2 * FLOOR, STRIPS, 1, 1)
     strips.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * strips.getAttribute('position').count), 3))
-    this.water = new THREE.Mesh(strips, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false }))
+    this.water = new THREE.Mesh(strips, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.26, side: THREE.BackSide, depthWrite: false }))
     // Only a moving surface needs showing: a full tank ends at its rim.
     this.top = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * FLOOR, d - 2 * FLOOR).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }))
     this.top.visible = false
@@ -153,7 +153,7 @@ export class Scenery {
     this.top.visible = f.surface < h - 0.05
     this.top.position.set(w / 2, f.surface, d / 2)
     const top = this.top.material as THREE.MeshBasicMaterial
-    top.color.set(f.land ? SEA : '#ffffff'); top.opacity = f.land ? 0.42 : 0.2
+    top.color.set(SEA); top.opacity = f.land ? 0.42 : 0.16
     this.sea.visible = !!f.land
     if (f.land) this.fill(f)
     this.tint(f, acid)

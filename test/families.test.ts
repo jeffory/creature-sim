@@ -36,7 +36,7 @@ test('a branch that lasts and lives differently becomes a species, and the large
   const { f, pass, as, bs } = forked(20, 10, 'light', 'food'), old = f.kindOf(as[0].id)!.name
   expect(pass(APART - 10)).toEqual([])
   const news = pass(30), made = f.kindOf(bs[3].id)!
-  expect(news).toEqual([`${made.name}, a branch of ${old}, is now a species of its own.`])
+  expect(news).toEqual([expect.stringMatching(new RegExp(`^${made.name}, which split from ${old} at .+, is now a species of its own.$`))])
   expect(f.kindOf(as[5].id)!.name).toBe(old)
   expect(made).toMatchObject({ from: f.kindOf(as[0].id)!.id, alive: 10, living: 'food' })
   expect(made.hue).not.toBe(f.kindOf(as[0].id)!.hue)
@@ -84,6 +84,10 @@ test('a species dies out, and returns from a spore as itself', () => {
   expect(pass(5)).toEqual([])
   for (let i = 0; i < 5; i++) birth(null, 'food', bs[4].genome)
   expect(pass(10)).toEqual([`${name} returned from a spore.`])
+  const { gaps, gone } = f.list(h).find(k => k.id === id)!
+  expect(gone).toBeUndefined()
+  expect(gaps!.length).toBe(2)
+  for (const [from, to] of gaps!) expect(to).toBeGreaterThan(from)
 })
 
 test('when everyone dies no species is told of, and life from a spore keeps its name', () => {

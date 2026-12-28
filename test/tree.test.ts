@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Kind } from '../src/view/families.ts'
 import { describe, layOut, worthShowing } from '../src/view/tree.ts'
 
-const kind = (id: number, from: number, at: number, more: Partial<Kind> = {}): Kind => ({ id, name: `K${id}`, hue: 0, from, at, alive: 5, living: 'food', cells: 3, ...more })
+const kind = (id: number, from: number, at: number, more: Partial<Kind> = {}): Kind => ({ id, uid: String(id), name: `K${id}`, hue: 0, from, at, alive: 5, living: 'food', cells: 3, ...more })
 
 test('each species comes below the one it split from, the latest split first', () => {
   const rows = layOut([kind(1, 0, 0), kind(2, 1, 100), kind(3, 1, 300), kind(4, 2, 200), kind(5, 0, 400)])

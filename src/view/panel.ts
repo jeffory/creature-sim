@@ -30,9 +30,13 @@ export class SettingsPanel {
   private undo = make('button', { textContent: 'Undo changes' })
   private rows: { row: HTMLElement; show: (s: TankSettings) => void }[] = []
   private closed: () => void
+  private title: HTMLElement
+  private side: string
 
   constructor(box: HTMLElement, side: string, on: PanelHandlers) {
     this.box = box
+    this.side = side
+    this.title = make('h2', { id: `${box.id}-title` })
     this.closed = on.closed
     const close = make('button', { textContent: 'Close', onclick: () => this.close() })
     const restart = (seed: number) => on.restart(Math.max(1, Math.floor(seed) || 1))
@@ -40,7 +44,7 @@ export class SettingsPanel {
     this.seed.onkeydown = e => { if (e.key === 'Enter') restart(this.seed.valueAsNumber) }
     box.onkeydown = e => { if (e.key === 'Escape') this.close() }
     box.append(
-      make('header', {}, make('h2', { id: `${box.id}-title`, textContent: `${side} habitat` }), close),
+      make('header', {}, this.title, close),
       this.about,
       make('div', { className: 'again' },
         make('label', { title: 'The same seed and settings always start the same way' }, 'Seed ', this.seed),
@@ -92,6 +96,7 @@ export class SettingsPanel {
   update(s: TankSettings): void {
     this.about.textContent = s.changed ? `${s.scenario.name}, with your changes.` : s.scenario.about
     this.undo.disabled = !s.changed
+    this.title.textContent = `${s.scenario.name}, ${this.side.toLowerCase()}`
     if (document.activeElement !== this.seed) this.seed.value = String(s.seed)
     CONTROLS.forEach((c, i) => { this.rows[i].row.hidden = !shown(c, s.params); this.rows[i].show(s) })
   }

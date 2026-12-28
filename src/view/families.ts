@@ -1,12 +1,16 @@
+import { clock } from './trend.ts'
 import type { Genome } from '../sim/genome.ts'
 import type { Habitat } from '../sim/habitat.ts'
 import type { Creature } from '../sim/life.ts'
 import { type Living, livingOf } from './chronicle.ts'
 
 /** Colours for species, told apart from each other and from the water. */
-export const HUES = ['#d1495b', '#2478b5', '#e5a11a', '#4f8f2c', '#8a46b0', '#1a9c8c', '#e06a1b', '#c04f9c', '#5d4a3a', '#4b57c4']
+/** Neither the orange nor the blue that stand for the two habitats. */
+export const HUES = ['#d1495b', '#1a9c8c', '#c9b21a', '#4f8f2c', '#8a46b0', '#8d9aa0', '#5d4a3a', '#d977b8', '#3b2a66', '#9fc24a']
 /** The share of the population that each side of a split must hold, and the fewest creatures. */
 const SHARE = 0.1, FEWEST = 5
+/** The latest absences of a species that are remembered. */
+const MOST_GAPS = 20
 /** Seconds that both sides must have held it. */
 export const APART = 900
 /** How unlike two branches must be: in the share living on light or prey, in doublings of size, or in the share of the body that is of other tissues. */
@@ -18,15 +22,18 @@ const MOST = 30
 
 /** A species as the page shows it. `from` is the species it split from, or 0. */
 export interface Kind {
-  id: number; name: string; hue: number; from: number; at: number
+  id: number; /** The same wherever it is sent. */ uid: string; name: string; hue: number; from: number; at: number
   /** When its last member died, or was sent away. */
   gone?: number; left?: boolean
+  /** Spells with nobody alive, from which it came back. */
+  gaps?: [number, number][]
   alive: number; living: Living; cells: number
 }
 /** What a creature sent elsewhere shows on arrival. */
 export interface Pass { uid: string; name: string }
 /** `faint` is one that came back from a spore, but has yet to gain a foothold. Its comings and goings are not news. */
-type Species = Kind & { uid: string; faint?: boolean }
+/** `specimen` is the genome of a typical member, and `most` is how many there were at its height. */
+type Species = Kind & { uid: string; faint?: boolean; specimen?: Genome; most?: number }
 /**
  * A creature that is alive, or left a spore, or from which living branches part. Those between are dropped, and `at` is
  * then when the first of them was born. `since` is when its branch and the rest of its species both became sizeable.
@@ -92,18 +99,22 @@ export class Families {
     for (const s of [...this.species.values()]) {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)
       const made = this.split(s, members, alive.length, h.time)
-      if (made) news.push(`${made.name}, a branch of ${s.name}, is now a species of its own.`)
+      if (made) news.push(`${made.name}, which split from ${s.name} at ${clock(made.at)}, is now a species of its own.`)
     }
     for (const s of this.species.values()) {
       const members = alive.filter(c => this.nodes.get(c.id)!.species === s.id)
       s.alive = members.length
       if (members.length) {
-        if (s.gone !== undefined) { delete s.gone; delete s.left; s.faint = true }
+        if (s.gone !== undefined) { s.gaps = [...s.gaps ?? [], [s.gone, h.time] as [number, number]].slice(-MOST_GAPS); delete s.gone; delete s.left; s.faint = true }
         if (s.faint && members.length >= FEWEST) { delete s.faint; news.push(`${s.name} returned from a spore.`) }
         const ways: Record<Living, number> = { light: 0, prey: 0, food: 0 }
         for (const c of members) if (c.eaten > 0) ways[livingOf(c)]++
         s.living = (Object.keys(ways) as Living[]).reduce((a, b) => (ways[b] > ways[a] ? b : a), 'food')
         s.cells = members.reduce((n, c) => n + c.body.cells.length, 0) / members.length
+        s.most = Math.max(s.most ?? 0, members.length)
+        const off = (c: Creature) => Math.abs(c.body.cells.length - s.cells)
+        // Once only a few are left, they may no longer be typical.
+        if (!s.specimen || members.length >= FEWEST) s.specimen = members.reduce((a, b) => (off(b) < off(a) ? b : a)).genome
       } else if (s.gone === undefined) {
         s.gone = h.time
         // When everyone dies, that is told once.
@@ -118,7 +129,7 @@ export class Families {
   /** The species of a creature, if it has been seen. */
   kindOf(id: number): Kind | undefined { return this.species.get(this.nodes.get(id)?.species ?? 0) }
   /** Every species remembered, with how many of each are alive now. */
-  list(h: Habitat): Kind[] { this.count(h); return [...this.species.values()].map(({ uid: _, faint: __, ...k }) => k) }
+  list(h: Habitat): Kind[] { this.count(h); return [...this.species.values()].map(({ faint: _, specimen: __, most: ___, ...k }) => k) }
 
   pass(id: number): Pass | undefined {
     const s = this.species.get(this.nodes.get(id)?.species ?? 0)
@@ -129,6 +140,7 @@ export class Families {
     came.forEach((c, i) => {
       const pass = passes[i]
       const s = !pass ? this.add(0, h.time) : [...this.species.values()].find(s => s.uid === pass.uid) ?? this.add(0, h.time, pass)
+      if (s.gone !== undefined) s.gaps = [...s.gaps ?? [], [s.gone, h.time] as [number, number]].slice(-MOST_GAPS)
       delete s.gone; delete s.left; delete s.faint
       this.root ||= s.id
       this.nodes.set(c.id, { parent: 0, at: h.time, species: s.id })

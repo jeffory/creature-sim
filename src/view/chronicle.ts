@@ -104,6 +104,13 @@ export class Chronicle {
     this.alive = true
   }
 
+  /** `n` of a species were brought back from the fossil record. */
+  returned(h: Habitat, n: number, name: string, natives: number): void {
+    this.cause(h, `${n} ${name} were brought back from the fossil record.`)
+    if (this.newcomers === 'none') this.newcomers = natives ? 'here' : 'over'
+    this.alive = true
+  }
+
   putBack(h: Habitat): void { this.cause(h, 'Settings put back.') }
 
   struck(h: Habitat, killed: number): void { this.cause(h, killed ? `Your lightning killed ${killed}.` : 'Your lightning hit nobody.'); this.recent = [] }
@@ -164,7 +171,7 @@ export class Chronicle {
     for (const c of h.creatures) for (const t of new Set(c.body.cells.map(x => x.tissue))) carriers.set(t, (carriers.get(t) ?? 0) + 1)
     for (const [tissue, name] of Object.entries(FEATURES) as [Tissue, string][]) {
       const has = carriers.get(tissue) ?? 0
-      if (!this.common.has(tissue) && n >= CROWD && has >= COMMON * n) { this.common.add(tissue); this.add(h, `${name} caught on.`) }
+      if (!this.common.has(tissue) && n >= CROWD && has >= COMMON * n) { this.common.add(tissue); this.add(h, `${name} became common.`) }
       if (this.common.has(tissue) && !has) { this.common.delete(tissue); this.add(h, `${name} died out.`) }
     }
   }

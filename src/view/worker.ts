@@ -1,8 +1,10 @@
 import type { Upheaval } from '../sim/upheaval.ts'
 import type { Vec3 } from '../sim/growth.ts'
+import type { Genome } from '../sim/genome.ts'
 import type { Touch } from '../sim/handling.ts'
 import type { HabitatParams, Meal } from '../sim/habitat.ts'
 import { initPhysics } from '../sim/swim.ts'
+import type { Pass } from './families.ts'
 import { type Frame, type Mode, type SavedSession, Session, type Traveller } from './session.ts'
 
 export type ToWorker =
@@ -24,6 +26,10 @@ export type ToWorker =
   | { type: 'strike'; pos: Vec3 }
   | { type: 'feed'; pos: Vec3; meal: Meal }
   | { type: 'upheave'; kind: Upheaval }
+  /** Brings back some of a species from the fossil record. */
+  | { type: 'revive'; genome: Genome; species: Pass }
+  /** Plays out seconds during which nobody was watching. */
+  | { type: 'away'; seconds: number }
   /** Asks for the genomes of everyone again. */
   | { type: 'describe' }
 
@@ -56,6 +62,8 @@ function handle(m: ToWorker): void {
     case 'save': if (session) postMessage({ type: 'saved', run, saved: session.save() } satisfies FromWorker); break
     case 'send': if (session) postMessage({ type: 'sent', run, creatures: session.send(m.id, m.relatives) } satisfies FromWorker); break
     case 'receive': if (session) postMessage({ type: 'arrived', run, id: session.receive(m.creatures) } satisfies FromWorker); break
+    case 'revive': if (session) postMessage({ type: 'arrived', run, id: session.revive(m.genome, m.species) } satisfies FromWorker); break
+    case 'away': session?.playOut(m.seconds); break
     case 'handle': session?.handle(m.id, m.touch); break
     case 'mode': session?.setMode(m.mode); break
     case 'select': session?.select(m.id); break

@@ -23,12 +23,14 @@ Then open the address it prints.
 
 ## What you can do
 
-- **Pick from 18 scenarios,** from plain warm water to reefs, hot springs, tidal pools and a tank split between warm and cold.
+- **Pick from 20 scenarios,** from plain warm water to reefs, hot springs, tidal pools, a tank split between warm and cold, and shores where life can leave the sea.
 - **Change the water while it runs:** temperature, light, food, sand, currents, tides, seasons, acid, radiation, storms and more.
 - **Use your hand.** Drop in food, strike with lightning, pet or bully creatures, or send them across to the other tank.
 - **Watch or skip ahead.** Live moves every body with real physics. Fast-forward passes generations in minutes.
 - **Read a body at a glance.** Jaws, leaves, fins, fur, limbs and shells are drawn from the cells a creature really has. Relatives share colours and markings. Switch to Cubes to see the exact cells.
 - **See what happened.** A chart follows how bodies change, and each tank tells its own story.
+- **Fill the field guide.** It records what your creatures have achieved and keeps fossils of notable species, which you can bring back.
+- **Come back later.** The page can play out the time you were away.
 
 Both tanks are kept in your browser between visits. You can also save one to a file.
 
@@ -38,6 +40,7 @@ Both tanks are kept in your browser between visits. You can also save one to a f
 2. Remove the wall in Divided's settings and see who wins.
 3. In Warm, choose Food, then Buried food, and keep dropping it. Only muscle can dig it out, so muscle evolves.
 4. Open Tidal pools and watch life boom at low tide.
+5. Fast-forward Shore and see who moves onto the land.
 
 ## For developers
 
