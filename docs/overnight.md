@@ -51,6 +51,7 @@ Mutation is never steered towards a useful result, so the rule in ADR 0002 still
 
 **The page**
 
+- **Species have names and colours.** The Species tab shows who split from whom and how each lives, and the Species switch paints every creature in the colour of its own.
 - **Each habitat tells its story**, and the chart marks what you did and when.
 - **Habitats survive a reload,** and can be saved to a file and opened again.
 

@@ -6,6 +6,7 @@ import type { Tissue } from '../sim/tissue.ts'
 import { FINE, Pace } from './pace.ts'
 import { lights, Portrait, type Sitter } from './portrait.ts'
 import { Scenery, SIZE } from './scenery.ts'
+import { HUES } from './families.ts'
 import type { FromTailor } from './tailor.ts'
 import { nearestTo } from './tap.ts'
 import { Wardrobe } from './wardrobe.ts'
@@ -15,6 +16,9 @@ export const TISSUE_COLOUR: Record<Tissue, string> = {
   core: '#ffc928', flesh: '#f08a8a', muscle: '#b8322a', flagellum: '#3f9be0', mouth: '#8e44ad', insulation: '#fbf6ea', leaf: '#6cc936', armour: '#7a8691', spike: '#26313a',
 }
 const COLOURS = TISSUE_ORDER.map(t => new THREE.Color(TISSUE_COLOUR[t]))
+const KINDS = HUES.map(h => new THREE.Color(h))
+/** How creatures are drawn: with their looks, or as cubes coloured by tissue or by species. */
+export type Dress = 'creatures' | 'cubes' | 'species'
 /** Room for 150 creatures of the largest size, 200 cells. */
 const MOST_CELLS = 30000, MOST_FOOD = 700, GAP = 9
 
@@ -63,7 +67,7 @@ class Tank {
   }
 
   /** Shows a frame, with looks or as cubes. Returns whether somebody in it has never been described. */
-  show(f: Frame, camera: THREE.Camera, dressed: boolean): boolean {
+  show(f: Frame, camera: THREE.Camera, dress: Dress): boolean {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3()
     this.surface = f.surface
     const n = Math.min(MOST_CELLS, f.owners.length)
@@ -73,13 +77,13 @@ class Tank {
       if (i === 0 || f.owners[i] !== f.owners[i - 1]) core.copy(p)
       p.sub(core).multiplyScalar(SIZE).add(core)
       this.cells.setMatrixAt(i, m.compose(p, q, one))
-      this.cells.setColorAt(i, COLOURS[f.cells[o + 7]])
+      this.cells.setColorAt(i, dress === 'species' ? KINDS[f.hues[i]] : COLOURS[f.cells[o + 7]])
     }
     this.cells.count = n
     send(this.cells.instanceMatrix, n); send(this.cells.instanceColor!, n)
     this.cells.boundingSphere = null
     // Bodies change too often to dress in fast-forward, and nobody could follow it.
-    const looks = dressed && f.mode !== 'fast'
+    const looks = dress === 'creatures' && f.mode !== 'fast'
     let unknown = false
     this.cells.visible = !looks
     this.bare.visible = this.wardrobe.group.visible = looks
@@ -151,8 +155,7 @@ export class Tabletop {
   private size: Vec3
   private handlers: Handlers
   private away = 0
-  /** Whether creatures are drawn with their looks. */
-  dressed = true
+  dress: Dress = 'creatures'
   private tailor = new Worker(new URL('./tailor.ts', import.meta.url), { type: 'module' })
   private orders = 0
   private detail = FINE
@@ -311,7 +314,7 @@ export class Tabletop {
 
   /** Shows a tank's frame. Returns whether to ask for its creatures to be described again. */
   show(tank: number, f: Frame, light: number, acid: number, now: number): boolean {
-    const unknown = this.tanks[tank].show(f, this.camera, this.dressed) && now - this.describedAt > 1000
+    const unknown = this.tanks[tank].show(f, this.camera, this.dress) && now - this.describedAt > 1000
     if (unknown) this.describedAt = now
     this.order()
     // The aim follows a falling tide down.

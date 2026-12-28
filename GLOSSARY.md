@@ -67,7 +67,7 @@ How fast and how efficiently a body design moves in a given way, as measured by 
 _Avoid_: Stat, skill
 
 **Species**:
-A cluster of creatures with similar genomes, recognised and named by observation. It does not restrict who may do what.
+A branch of the family tree that has lasted beside the rest and lives or is built differently, recognised and named by observation. It does not restrict who may do what.
 _Avoid_: Breed, type, class
 
 **Population**:

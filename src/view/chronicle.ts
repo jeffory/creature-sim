@@ -23,10 +23,12 @@ const FEATURES: Partial<Record<Tissue, string>> = {
 }
 const LIVINGS: Record<Living, string> = { light: 'light', prey: 'each other', food: 'food and plants' }
 
+/** What a creature that has eaten has lived on most. */
+export const livingOf = (c: Creature): Living => (c.sunned > c.eaten / 2 ? 'light' : c.hunted > c.eaten / 2 ? 'prey' : 'food')
 /** What each creature has lived on most. */
 export function livings(h: Habitat): Record<Living, number> {
   const n = { light: 0, prey: 0, food: 0 }
-  for (const c of h.creatures) if (c.eaten > 0) n[c.sunned > c.eaten / 2 ? 'light' : c.hunted > c.eaten / 2 ? 'prey' : 'food']++
+  for (const c of h.creatures) if (c.eaten > 0) n[livingOf(c)]++
   return n
 }
 
@@ -108,6 +110,9 @@ export class Chronicle {
     const n = before + pieces
     this.cause(h, start + n + (n === 1 ? end.replace('pieces', 'piece') : end), before ? last!.since ?? last!.time : undefined)
   }
+
+  /** News from elsewhere that belongs in the story. */
+  tell(h: Habitat, text: string): void { this.add(h, text) }
 
   private cause(h: Habitat, text: string, since?: number): void { this.add(h, text, { cause: true, ...(since === undefined ? {} : { since }) }) }
 

@@ -2,10 +2,12 @@ import type { Touch } from '../sim/handling.ts'
 import type { Death } from '../sim/life.ts'
 import { type Meal, TANK } from '../sim/habitat.ts'
 import { keep, type Kept, matches, readKept } from './keeping.ts'
+import { HUES } from './families.ts'
 import { SettingsPanel, type TankSettings } from './panel.ts'
 import { DEFAULT_PAIR, paramsOf, type Scenario, scenario, SCENARIOS } from './scenarios.ts'
 import { type Details, type Frame, type Mode, TISSUE_ORDER } from './session.ts'
-import { Tabletop, TISSUE_COLOUR, type Tool } from './tanks.ts'
+import { type Dress, Tabletop, TISSUE_COLOUR, type Tool } from './tanks.ts'
+import { Tree } from './tree.ts'
 import { clock, SHOWN, Trend } from './trend.ts'
 import type { FromWorker, ToWorker } from './worker.ts'
 
@@ -152,6 +154,12 @@ function watch(tank: number, id: number): void {
   tanks.forEach((t, i) => tell(t, { type: 'select', id: i === tank ? id : 0 }))
 }
 
+/** Picks out one of a species. */
+function find(tank: number, kind: number): void {
+  watching = tank
+  tanks.forEach((t, i) => tell(t, i === tank ? { type: 'find', kind } : { type: 'select', id: 0 }))
+}
+
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('#time button')]
 for (const b of buttons) b.onclick = () => {
   mode = b.dataset.mode as Mode
@@ -190,11 +198,15 @@ for (const t of TISSUE_ORDER) {
   get('key').append(li)
 }
 
-/** Whether creatures are drawn with their looks or as the plain cubes of their cells. The browser remembers. */
+/** How creatures are drawn. The browser remembers. */
+let ready = false
 const LOOKS_KEPT = 'sim-engine-looks', lookers = [...document.querySelectorAll<HTMLButtonElement>('#looks button')]
 function look(as: string): void {
-  top.dressed = as !== 'cubes'
-  lookers.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.looks === 'cubes') === !top.dressed)))
+  top.dress = lookers.some(b => b.dataset.looks === as) ? as as Dress : 'creatures'
+  lookers.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.looks === top.dress)))
+  // The colours mean species now, which the tags explain.
+  get('key').hidden = top.dress === 'species'
+  if (ready) drawDock()
 }
 for (const b of lookers) b.onclick = () => { look(b.dataset.looks!); try { localStorage.setItem(LOOKS_KEPT, b.dataset.looks!) } catch { /* It just will not be remembered. */ } }
 try { look(localStorage.getItem(LOOKS_KEPT) ?? 'creatures') } catch { look('creatures') }
@@ -207,10 +219,14 @@ for (const b of views) b.onclick = () => {
   view = b.dataset.view!
   views.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
   for (const id of ['story', 'story-title']) get(id).hidden = view !== 'story'
-  for (const id of ['plot', 'which']) get(id).hidden = view === 'story'
+  for (const id of ['species', 'species-title']) get(id).hidden = view !== 'species'
+  for (const id of ['plot', 'which']) get(id).hidden = view === 'story' || view === 'species'
   drawDock()
 }
 trait.onchange = drawDock
+
+const trees = tanks.map((t, i) => new Tree(`Species of the ${t.side} habitat`, kind => find(i, kind)))
+get('species').append(...trees.map(t => t.list))
 
 /** What each habitat's list was last built from, so that reading or scrolling it is not disturbed for nothing. */
 const told = ['', '']
@@ -263,6 +279,8 @@ function drawReport(t: TankState, f: Frame): void {
   t.report.querySelector('.causes')!.scrollTop = scroll
 }
 
+/** The most species named above a habitat. */
+const MOST_NAMED = 4
 /** How far the tide has gone out, from 0 to 1. */
 const fallen = (f: Frame, tide: number) => (1 - f.surface / TANK.size[1]) / tide
 function drawTag(t: TankState, f: Frame): void {
@@ -273,6 +291,16 @@ function drawTag(t: TankState, f: Frame): void {
   if (Math.abs(f.plenty - 1) > 0.3 && f.upheaval !== 'famine' && f.upheaval !== 'feast') notes.push(f.plenty > 1 ? 'food plentiful' : 'food scarce')
   t.tag.querySelector('b')!.textContent = `${t.scenario.name}${t.changed ? ', changed' : ''}, ${Math.round(f.water)}°`
   t.tag.querySelector('span')!.textContent = notes.join(', ')
+  const names = t.tag.querySelector('p')!
+  names.hidden = top.dress !== 'species'
+  if (names.hidden) return
+  const living = f.kinds.filter(k => k.alive).sort((a, b) => b.alive - a.alive), more = living.length - MOST_NAMED
+  names.replaceChildren(...living.slice(0, MOST_NAMED).map(k => {
+    const name = document.createElement('small'), i = document.createElement('i')
+    i.style.background = HUES[k.hue]
+    name.append(i, k.name)
+    return name
+  }), ...(more > 0 ? [Object.assign(document.createElement('small'), { textContent: `and ${more} more` })] : []))
 }
 
 const likeness = get<HTMLCanvasElement>('likeness')
@@ -286,7 +314,7 @@ function drawCreature(d: Details | null, t?: TankState): void {
   const { params } = t, cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`
   const body = Object.entries(d.tissues).map(([t, n]) => `${n} ${t}`).join(', ')
   const rows: [string, string][] = [
-    ['Body', body], ['Grown', `${d.cells} of ${cells(d.adultCells)}`], ['Age', clock(d.age)], ['Energy', `${d.energy.toFixed(0)} of ${d.store.toFixed(0)}`],
+    ...(d.species ? [['Species', d.species.name] as [string, string]] : []), ['Body', body], ['Grown', `${d.cells} of ${cells(d.adultCells)}`], ['Age', clock(d.age)], ['Energy', `${d.energy.toFixed(0)} of ${d.store.toFixed(0)}`],
     ['Body heat', params.coldBlood ? `${d.temp.toFixed(0)}°, keeps ${d.warmth.toFixed(0)}°` : `${d.temp.toFixed(0)}°`],
     ['Offspring', String(d.children)], ['Parent', d.parent ? `No. ${d.parent}` : 'None'],
     ['Young are born with', cells(Math.min(d.hatch, d.adultCells))], ['Energy given to young', d.invest.toFixed(0)],
@@ -325,10 +353,12 @@ function drawDock(): void {
     else if (t.frame) { drawReport(t, t.frame); drawTag(t, t.frame) }
   }
   if (view === 'story') { drawStory(); return }
+  if (view === 'species') { tanks.forEach((t, i) => trees[i].draw(t.frame?.kinds ?? [], t.frame?.time ?? 0)); return }
   const same = tanks[0].scenario === tanks[1].scenario
   trend.draw(tanks.map(t => ({ name: same ? `${t.scenario.name}, ${t.side}` : t.scenario.name, short: cap(t.side), colour: t.colour, points: t.frame?.history ?? [], story: t.frame?.story ?? [] })), Number(trait.value), view === 'table')
 }
 
+ready = true
 for (const t of tanks) {
   const k = kept(t)
   if (k && matches(k, asked.get(t.side), asked.get(`${t.side}-seed`) ?? asked.get('seed'))) resume(t, k); else start(t)
