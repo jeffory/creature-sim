@@ -26,6 +26,9 @@ export type Mode = 'paused' | 'live' | 'fast'
 export const TISSUE_ORDER: readonly Tissue[] = ['core', 'flesh', 'muscle', 'flagellum', 'mouth', 'insulation', 'leaf', 'armour', 'spike', 'eye']
 /** Numbers per cell in a frame: position, rotation quaternion, tissue index. */
 export const CELL_STRIDE = 8
+/** Numbers per creature in `Frame.kin`: id, position, species colour, adult cells, how far it reaches from its core,
+ * then how many of each tissue but core. */
+export const KIN_STRIDE = 16
 /** Simulated seconds per tick in fast-forward, unless the time budget runs out first. */
 const FAST_STEPS = 5, BUDGET_MS = 28
 /** The most that are introduced at once, and how alike in scent they must be to go together. */
@@ -62,6 +65,8 @@ export interface Frame {
   cells: Float32Array; owners: Int32Array; food: Float32Array
   /** For each creature: its id, cells and rigid parts, then the position and rotation of each part. Empty in fast-forward. */
   bodies: Float32Array
+  /** What tells kinds apart, for each creature: see `KIN_STRIDE`. */
+  kin: Float32Array
   /** Genomes of creatures not described before. Each is sent once, unless `describe` asks for them again. */
   fresh: { id: number; genome: Genome }[]
   /** Position and toughness of each plant. */
@@ -328,13 +333,18 @@ export class Session {
       }
       this.met = new Set(views.map(v => v.creature.id))
     }
+    const kin = new Float32Array(views.length * KIN_STRIDE)
+    views.forEach(({ creature: c, poses }, i) => {
+      kin.set([c.id, ...(poses?.[0].pos ?? c.pos), this.families.kindOf(c.id)?.hue ?? 0, c.body.cells.length, Math.max(1, ...c.body.cells.map(x => Math.hypot(x.x, x.y, x.z)))], i * KIN_STRIDE)
+      for (const x of c.body.cells) if (x.tissue !== 'core') kin[i * KIN_STRIDE + 6 + TISSUE_ORDER.indexOf(x.tissue)]++
+    })
     const before = this.tolls[0]?.deaths
     const recentDeaths = Object.fromEntries(Object.entries(h.deaths)
       .map(([k, v]) => [k, v - (before?.[k as Death] ?? 0)])) as Record<Death, number>
     return {
       livings: livings(h), newcomers: views.filter(v => v.creature.line).length / Math.max(1, views.length), time: h.time, mode: this.mode, population: views.length,
       generation: h.creatures.reduce((m, c) => Math.max(m, c.generation), 0),
-      kinds: this.families.list(h), hues, cells, owners, bodies: new Float32Array(bodies), fresh, food: new Float32Array(h.food.flat()),
+      kinds: this.families.list(h), hues, cells, owners, kin, bodies: new Float32Array(bodies), fresh, food: new Float32Array(h.food.flat()),
       plants: new Float32Array(h.plants.filter(p => !p.buried).flatMap(p => [...p.pos, p.tough])), sand: h.params.sand > 0 || h.plants.some(p => p.buried), buried: new Float32Array(h.plants.filter(p => p.buried).flatMap(p => [p.pos[0], p.pos[2], p.tough])), darters: new Float32Array(h.darters.flatMap(d => [...d.pos, d.speed, ...d.way])), weed: h.params.weed, vents: h.vents(), upheaval: h.upheaval?.kind ?? null, light: h.shining, acid: h.rules.acid ?? 0, current: h.flowing, seasonal: h.seasonal(), surface: h.surface, wall: h.params.wall, contrast: h.params.contrast, scars: h.scars,
       land: h.params.land ? { corners: h.corners(), waterline: h.waterline, dwellers: dwellers(h) } : null, brim: h.brim,
       water: h.waterAt(h.surface / 2), plenty: h.plenty(),

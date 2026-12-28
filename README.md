@@ -28,6 +28,7 @@ Then open the address it prints.
 - **Use your hand.** Drop in food, strike with lightning, pet or bully creatures, or send them across to the other tank.
 - **Watch or skip ahead.** Live moves every body with real physics. Fast-forward passes generations in minutes.
 - **Read a body at a glance.** Jaws, leaves, fins, fur, limbs and shells are drawn from the cells a creature really has. Relatives share colours and markings. Switch to Cubes to see the exact cells.
+- **See the wood for the trees.** Creatures that are alike and close together are drawn as one larger body with a count. Zoom in or click to see who is in it, or switch it off.
 - **See what happened.** A chart follows how bodies change, and each tank tells its own story.
 - **Fill the field guide.** It records what your creatures have achieved and keeps fossils of notable species, which you can bring back.
 - **Come back later.** The page can play out the time you were away.

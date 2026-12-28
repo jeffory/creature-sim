@@ -27,7 +27,7 @@
     <div id="hand" hidden>
       <label id="meals">Food to drop <select id="meal" aria-describedby="meal-does"></select></label>
       <p id="meal-does"></p>
-      <p id="tool-help"><span class="mouse">Click</span><span class="finger">Tap</span> in a tank to <span id="tool-does">strike</span>.<span class="keys"> Or press Tab until you reach it, then use the arrow keys, Page up or down, and Enter. Escape puts it away.</span></p>
+      <p id="tool-help"><span class="mouse">Click</span><span class="finger">Tap</span> in a tank to <span id="tool-does">strike</span>. Everyone shows while you aim.<span class="keys"> Or press Tab until you reach it, then use the arrow keys, Page up or down, and Enter. Escape puts it away.</span></p>
     </div>
     <p id="notice" role="status"></p>
     <span id="feed-does" hidden>Drops food where you point.</span><span id="strike-does" hidden>Strikes where you point.</span>
@@ -38,6 +38,7 @@
         <button data-looks="cubes" aria-pressed="false" title="The exact cells each body is made of. Fast-forward always shows these.">Cubes</button>
         <button data-looks="species" aria-pressed="false" title="The same cells, in the colour of each creature's species.">Species</button>
       </div>
+      <button id="group" aria-pressed="true" title="Draws creatures that are alike and close together as one larger body. Zoom in, or click one, to see who is in it. While you aim food or lightning, everyone shows.">Group<span class="rest"> alike</span></button>
       <button id="open-guide" aria-haspopup="dialog">Field guide <span id="guide-count"></span></button>
       <ul class="key" aria-label="What the colours of a body mean"></ul>
     </div>

@@ -9,7 +9,8 @@ import { Scenery, SIZE } from './scenery.ts'
 import { HUES } from './families.ts'
 import type { FromTailor } from './tailor.ts'
 import { nearestTo } from './tap.ts'
-import { Wardrobe } from './wardrobe.ts'
+import { type Place, type Seen, Shoals } from './shoals.ts'
+import { HIDDEN, Wardrobe } from './wardrobe.ts'
 import { CELL_STRIDE, type Frame, TISSUE_ORDER } from './session.ts'
 
 export const TISSUE_COLOUR: Record<Tissue, string> = {
@@ -33,6 +34,10 @@ const BREADTH = [50, 24], HEIGHT = [17.5, 38], FRONT = 22
 const CLEAR = { top: [58, 100], bottom: 72 }
 /** The least size on screen of the ring round the chosen creature, in pixels from its middle, and how quickly the view makes room for a card. */
 const LEAST_RING = 17, EASE = 0.2
+/** Pixels that the count of a shoal takes and that its picture does, how many rows it may move up out of the way of another, and the fewest worth counting. */
+const COUNT = [30, 15], PICTURE = [40, 20], ROWS = [0, 1], FEW = 3
+/** On screens narrower than this they are drawn smaller, by this much. */
+const NARROW = 860, SMALLER = 0.75
 /** How far beyond the middle things fade out, which tells near creatures from far ones. */
 const HAZE = 105
 /** How long the mark of a tool flares after use. */
@@ -46,6 +51,20 @@ function send(a: THREE.InstancedBufferAttribute, n: number): void {
   a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true
 }
 
+const NUMERALS = new Map<number, THREE.Texture>()
+/** A picture of how many a shoal stands for. */
+function numeral(n: number): THREE.Texture {
+  let t = NUMERALS.get(n)
+  if (t) return t
+  const c = document.createElement('canvas'), g = c.getContext('2d')!
+  c.width = 160; c.height = 80
+  g.font = '700 52px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
+  g.lineWidth = 14; g.strokeStyle = '#ffffff'; g.strokeText(`×${n}`, 80, 42); g.fillStyle = '#17302f'; g.fillText(`×${n}`, 80, 42)
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+  NUMERALS.set(n, t)
+  return t
+}
+
 /** One tank: its scenery, its creatures and its food. */
 class Tank {
   readonly group = new THREE.Group()
@@ -56,6 +75,8 @@ class Tank {
   private bare: THREE.InstancedMesh
   owners: Int32Array = new Int32Array(0)
   watched = 0
+  readonly shoals = new Shoals()
+  private counts: THREE.Sprite[] = []
   private food: THREE.InstancedMesh
   private ring = new THREE.Group()
   private ringSize = 1
@@ -89,27 +110,34 @@ class Tank {
   }
 
   /** Shows a frame, with looks or as cubes. Returns whether somebody in it has never been described. */
-  show(f: Frame, dress: Dress): boolean {
+  show(f: Frame, dress: Dress, now: number, view: Pick<Seen, 'eye' | 'calm' | 'apart'> | null): boolean {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(SIZE, SIZE, SIZE), core = new THREE.Vector3(), tint = new THREE.Color()
     this.surface = f.surface
     this.scenery.settle(f)
-    const shifts = this.shifts(f)
-    const n = Math.min(MOST_CELLS, f.owners.length)
+    if (!view) this.shoals.clear()
+    const zone = (p: Vec3) => Number(!!f.land && p[0] > f.land.waterline) + 2 * Number(f.wall && p[0] > this.size[0] / 2)
+    const places = view ? this.shoals.update(f.kin, now, { ...view, selected: f.selected?.id ?? 0, quick: f.mode === 'fast', zone }) : new Map<number, Place>(), sizes = new Map([...places].map(([id, p]) => [id, p.scale]))
+    const { shifts, tops } = this.shifts(f, places)
+    const n = Math.min(MOST_CELLS, f.owners.length), owners = new Int32Array(n)
+    let k = 0, scale = 1
     for (let i = 0, o = 0; i < n; i++, o += CELL_STRIDE) {
       p.fromArray(f.cells, o); q.fromArray(f.cells, o + 3)
       // A creature's first cell is its core.
-      if (i === 0 || f.owners[i] !== f.owners[i - 1]) core.copy(p)
-      p.sub(core).multiplyScalar(SIZE).add(core)
+      if (i === 0 || f.owners[i] !== f.owners[i - 1]) { core.copy(p); scale = sizes.get(f.owners[i]) ?? 1 }
+      if (scale <= HIDDEN) continue
+      owners[k] = f.owners[i]
+      p.sub(core).multiplyScalar(SIZE * scale).add(core)
       const by = shifts.get(f.owners[i])
       if (by) { p.x += by[0]; p.y += by[1]; p.z += by[2] }
-      this.cells.setMatrixAt(i, m.compose(p, q, one))
+      this.cells.setMatrixAt(k, m.compose(p, q, one.setScalar(SIZE * scale)))
       tint.copy(dress === 'species' ? KINDS[f.hues[i]] : COLOURS[f.cells[o + 7]])
       if (dress === 'species') tint.multiplyScalar(shade(f.owners[i]))
       if (f.selected && f.owners[i] !== f.selected.id) tint.lerp(PALE, FADE)
-      this.cells.setColorAt(i, tint)
+      this.cells.setColorAt(k++, tint)
     }
-    this.cells.count = n
-    send(this.cells.instanceMatrix, n); send(this.cells.instanceColor!, n)
+    const seen = k
+    this.cells.count = seen
+    send(this.cells.instanceMatrix, seen); send(this.cells.instanceColor!, seen)
     this.cells.boundingSphere = null
     // Bodies change too often to dress in fast-forward, and nobody could follow it.
     const looks = dress === 'creatures' && f.mode !== 'fast'
@@ -117,14 +145,15 @@ class Tank {
     this.cells.visible = !looks
     this.bare.visible = this.wardrobe.group.visible = looks
     if (f.mode !== 'fast') {
-      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, shifts, f.selected?.id)
+      const { bare, unknown: missed } = this.wardrobe.pose(f.bodies, shifts, f.selected?.id, sizes)
       unknown = missed
       let k = 0
-      for (let i = 0; i < n; i++) if (bare.has(f.owners[i])) { this.cells.getMatrixAt(i, m); this.bare.setMatrixAt(k, m); this.cells.getColorAt(i, tint); this.bare.setColorAt(k++, tint) }
+      for (let i = 0; i < seen; i++) if (bare.has(owners[i])) { this.cells.getMatrixAt(i, m); this.bare.setMatrixAt(k, m); this.cells.getColorAt(i, tint); this.bare.setColorAt(k++, tint) }
       this.bare.count = k
       send(this.bare.instanceMatrix, k); send(this.bare.instanceColor!, k)
     }
-    this.owners = f.owners
+    this.owners = owners
+    this.count(tops, !!f.selected)
     this.food.count = Math.min(MOST_FOOD, f.food.length / 3)
     for (let i = 0; i < this.food.count; i++) this.food.setMatrixAt(i, m.makeScale(SIZE, SIZE, SIZE).setPosition(f.food[3 * i], f.land ? Math.max(f.food[3 * i + 1], this.scenery.floor(f.food[3 * i]) + 0.2) : f.food[3 * i + 1], f.food[3 * i + 2]))
     this.food.instanceMatrix.needsUpdate = true
@@ -138,41 +167,76 @@ class Tank {
     return unknown
   }
 
+  /** Writes over each shoal how many it stands for. */
+  private count(tops: Map<number, Vec3>, watching: boolean): void {
+    const shown = this.shoals.shown.filter(s => s.count >= FEW)
+    while (this.counts.length < shown.length) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, sizeAttenuation: false, fog: false })); s.renderOrder = 4; this.counts.push(s); this.group.add(s) }
+    this.counts.forEach((s, i) => {
+      const at = shown[i] && tops.get(shown[i].leader)
+      s.userData.shown = !!at
+      s.material.opacity = watching ? 0.35 : 1
+      if (at) { s.position.set(...at); const map = numeral(shown[i].count); if (s.material.map !== map) { s.material.map = map; s.material.needsUpdate = true } }
+    })
+  }
+
+  /** Keeps the counts from covering each other: one in the way of a larger shoal's moves up, or goes if there is no room. */
+  private spread(camera: THREE.Camera, pixel: number, aspect: number): void {
+    const taken: [number, number][] = [], p = new THREE.Vector3(), tall = 2 * Math.tan((camera as THREE.PerspectiveCamera).fov * Math.PI / 360) / pixel
+    const less = tall * aspect < NARROW ? SMALLER : 1, [w, h] = COUNT.map(x => x * less), [wide, high] = PICTURE.map(x => x * less)
+    const spot = (o: THREE.Object3D): [number, number] => { this.group.localToWorld(p.copy(o.position)).project(camera); return [p.x / 2 * tall * aspect, p.y / 2 * tall] }
+    // A count within the ring would seem to be about the one chosen.
+    const chosen = this.ring.visible ? spot(this.ring) : null
+    for (const s of this.counts) {
+      s.visible = false
+      if (!s.userData.shown) continue
+      const [x, y] = spot(s)
+      if (chosen && Math.hypot(x - chosen[0], y - chosen[1]) < 3 * LEAST_RING) continue
+      const row = ROWS.find(r => taken.every(([tx, ty]) => Math.abs(tx - x) >= w || Math.abs(ty - y - r * h) >= h))
+      if (row === undefined) continue
+      taken.push([x, y + row * h])
+      s.visible = true
+      s.center.set(0.5, 0.5 - row * h / high)
+      s.scale.set(wide * pixel, high * pixel, 1)
+    }
+  }
+
   /** Turns the ring to the viewer, and keeps it big enough to see. `pixel` is the size of one at a distance of 1. */
-  face(camera: THREE.Camera, pixel: number): void {
+  face(camera: THREE.Camera, pixel: number, aspect: number): void {
+    this.spread(camera, pixel, aspect)
     if (!this.ring.visible) return
     this.ring.quaternion.copy(camera.quaternion)
     this.ring.scale.setScalar(Math.max(this.ringSize, LEAST_RING * pixel * this.ring.getWorldPosition(new THREE.Vector3()).distanceTo(camera.position)))
   }
 
   /** How far to move each creature from where it is, so that nobody hovers over the ground or sticks out through the glass. */
-  private shifts(f: Frame): Map<number, Vec3> {
-    const shifts = new Map<number, Vec3>(), lifts = this.lifts(f), half = SIZE / 2
+  private shifts(f: Frame, places: Map<number, Place>): { shifts: Map<number, Vec3>; tops: Map<number, Vec3> } {
+    const shifts = new Map<number, Vec3>(), tops = new Map<number, Vec3>(), lifts = this.lifts(f, places)
     for (let i = 0; i < f.owners.length;) {
-      const id = f.owners[i], o = i * CELL_STRIDE, core = [f.cells[o], f.cells[o + 1], f.cells[o + 2]], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]
+      const id = f.owners[i], o = i * CELL_STRIDE, core = [f.cells[o], f.cells[o + 1], f.cells[o + 2]], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity], place = places.get(id), size = SIZE * (place?.scale ?? 1), half = size / 2, moved = place?.by ?? [0, 0, 0]
       for (; i < f.owners.length && f.owners[i] === id; i++) for (let a = 0; a < 3; a++) {
-        const at = core[a] + SIZE * (f.cells[i * CELL_STRIDE + a] - core[a])
+        const at = core[a] + moved[a] + size * (f.cells[i * CELL_STRIDE + a] - core[a])
         low[a] = Math.min(low[a], at - half); high[a] = Math.max(high[a], at + half)
       }
-      const by = [0, 1, 2].map(a => Math.max(0, -low[a]) || Math.min(0, this.size[a] - high[a])) as Vec3
+      const by = [0, 1, 2].map(a => moved[a] + (Math.max(0, -low[a]) || Math.min(0, this.size[a] - high[a]))) as Vec3
       const lift = lifts.get(id)
-      if (lift !== undefined) by[1] = lift
+      if (lift !== undefined) by[1] = moved[1] + lift
       if (by.some(Boolean)) shifts.set(id, by)
+      tops.set(id, [core[0] + by[0], core[1] + by[1] + size * 1.4, core[2] + by[2]])
     }
-    return shifts
+    return { shifts, tops }
   }
 
   /** How much higher to draw those on land. Drawn smaller about their cores, they would hover; in fast-forward, which does not know how they lie, they would sink in. */
-  private lifts(f: Frame): Map<number, number> {
+  private lifts(f: Frame, places: Map<number, Place>): Map<number, number> {
     const lifts = new Map<number, number>()
     if (!f.land) return lifts
     for (let i = 0; i < f.owners.length;) {
-      const id = f.owners[i], x = f.cells[i * CELL_STRIDE], y = f.cells[i * CELL_STRIDE + 1], near = Math.min(1, (x - f.land.waterline) / 2 + 1)
+      const id = f.owners[i], x = f.cells[i * CELL_STRIDE], y = f.cells[i * CELL_STRIDE + 1], place = places.get(id), size = SIZE * (place?.scale ?? 1), [mx, my] = place?.by ?? [0, 0], near = Math.min(1, (x + mx - f.land.waterline) / 2 + 1)
       let gap = Infinity, drawn = Infinity
       for (; i < f.owners.length && f.owners[i] === id; i++) {
         const o = i * CELL_STRIDE, cx = f.cells[o], cy = f.cells[o + 1]
         gap = Math.min(gap, cy - 0.5 - this.scenery.floor(cx))
-        drawn = Math.min(drawn, y + SIZE * (cy - 0.5 - y) - this.scenery.floor(x + SIZE * (cx - x)))
+        drawn = Math.min(drawn, y + my + size * (cy - 0.5 - y) - this.scenery.floor(x + mx + size * (cx - x)))
       }
       if (near > 0) lifts.set(id, near * (Math.max(0, gap) - drawn))
     }
@@ -253,6 +317,8 @@ export class Tabletop {
   covered: [number, number] = [0, 0]
   private room: [number, number] = [0, 0]
   dress: Dress = 'creatures'
+  /** Whether creatures that are alike and close together are drawn as one. */
+  grouped = true
   private tailor = new Worker(new URL('./tailor.ts', import.meta.url), { type: 'module' })
   private orders = 0
   private detail = FINE
@@ -435,7 +501,7 @@ export class Tabletop {
 
   /** Shows a tank's frame. Returns whether to ask for its creatures to be described again. */
   show(tank: number, f: Frame, light: number, acid: number, now: number): boolean {
-    const unknown = this.tanks[tank].show(f, this.dress) && now - this.describedAt > 1000
+    const unknown = this.tanks[tank].show(f, this.dress, now, this.grouped ? { eye: this.tanks[tank].group.worldToLocal(this.camera.position.clone()).toArray() as Vec3, calm: this.calm.matches, apart: !!this.aiming } : null) && now - this.describedAt > 1000
     if (unknown) this.describedAt = now
     this.order()
     // The aim follows a falling tide down.
@@ -452,7 +518,7 @@ export class Tabletop {
     this.controls.update()
     const distance = this.camera.position.distanceTo(this.controls.target), fog = this.scene.fog as THREE.Fog, pixel = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.canvas.clientHeight
     fog.near = Math.max(1, distance - FRONT); fog.far = distance + HAZE
-    for (const t of this.tanks) { t.scenery.animate(performance.now()); t.face(this.camera, pixel); t.flare(Math.max(0, 1 - (performance.now() - this.usedAt) / FLARE_MS)) }
+    for (const t of this.tanks) { t.scenery.animate(performance.now()); t.face(this.camera, pixel, this.camera.aspect); t.flare(Math.max(0, 1 - (performance.now() - this.usedAt) / FLARE_MS)) }
     if (this.frame) this.portrait.draw(this.renderer, this.frame, now, this.calm.matches)
     this.renderer.render(this.scene, this.camera)
     this.tanks.forEach((t, i) => {
